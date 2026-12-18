@@ -10,7 +10,7 @@ const envRepo =
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_GITHUB_REPO?.trim() ||
   '';
 
-export const GITHUB_REPO = envRepo || PLACEHOLDER_REPO;
+export const GITHUB_REPO = envRepo || 'itsmeghostriderr/droppdf';
 
 export interface ReleaseUrls {
   releasesPageUrl: string;
