@@ -1,0 +1,263 @@
+import { Download, Eye, FileText, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { OutputFile } from '../engine/types';
+import { TRANSLATIONS } from '../i18n/translations';
+import { getPlatform } from '../platform';
+import { useAppStore } from '../store/useAppStore';
+import { formatBytes } from '../utils/fileUtils';
+import { ToolIcon } from './ToolIcon';
+
+export function ResultPreviewModal({
+  file,
+  textPreview,
+  onClose,
+}: {
+  file: OutputFile | null;
+  textPreview?: string;
+  onClose: () => void;
+}) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [decodedText, setDecodedText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setObjectUrl(null);
+      setDecodedText(null);
+      return;
+    }
+    if (file.mimeType.startsWith('text/')) {
+      setDecodedText(new TextDecoder().decode(file.bytes));
+      setObjectUrl(null);
+      return;
+    }
+    const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType });
+    const url = URL.createObjectURL(blob);
+    setObjectUrl(url);
+    setDecodedText(textPreview || null);
+    return () => URL.revokeObjectURL(url);
+  }, [file, textPreview]);
+
+  if (!file) return null;
+
+  const isPdf = file.mimeType === 'application/pdf';
+  const isImage = file.mimeType.startsWith('image/');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Preview ${file.name}`}
+    >
+      <div
+        className="win-card flex flex-col w-full max-w-4xl h-[84vh] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-[var(--color-border)]">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{file.name}</h3>
+            <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
+              {formatBytes(file.bytes.byteLength)} · {file.mimeType}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => getPlatform().saveFile(file)}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+              aria-label="Close preview"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-auto bg-[var(--color-bg)] p-4 flex items-center justify-center">
+          {isPdf && objectUrl && (
+            <iframe
+              src={objectUrl}
+              title={file.name}
+              className="w-full h-full rounded-lg border border-[var(--color-border)] bg-white"
+            />
+          )}
+          {isImage && objectUrl && (
+            <div className="checkerboard-bg rounded-xl p-4 max-h-full overflow-auto">
+              <img
+                src={objectUrl}
+                alt={file.name}
+                className="max-w-full max-h-[68vh] object-contain rounded"
+              />
+            </div>
+          )}
+          {decodedText !== null && (
+            <pre className="w-full h-full overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-xs leading-relaxed text-[var(--color-text)] whitespace-pre-wrap">
+              {decodedText}
+            </pre>
+          )}
+          {!isPdf && !isImage && decodedText === null && (
+            <div className="text-center max-w-sm p-6">
+              <FileText className="w-10 h-10 mx-auto text-[var(--color-primary)]" />
+              <p className="mt-3 text-sm font-medium text-[var(--color-text)]">{file.name}</p>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                Binary archive ready to save locally ({formatBytes(file.bytes.byteLength)}).
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ResultsDrawer() {
+  const open = useAppStore((s) => s.resultsOpen);
+  const setOpen = useAppStore((s) => s.setResultsOpen);
+  const results = useAppStore((s) => s.results);
+  const clearResults = useAppStore((s) => s.clearResults);
+  const language = useAppStore((s) => s.language);
+  const t = TRANSLATIONS[language];
+
+  const [previewTarget, setPreviewTarget] = useState<{
+    file: OutputFile;
+    textPreview?: string;
+  } | null>(null);
+
+  if (!open) {
+    return (
+      <ResultPreviewModal
+        file={previewTarget?.file || null}
+        textPreview={previewTarget?.textPreview}
+        onClose={() => setPreviewTarget(null)}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40 bg-black/35 flex justify-end"
+        onClick={() => setOpen(false)}
+      >
+        <aside
+          className="w-full max-w-md h-full bg-[var(--color-surface)] border-l border-[var(--color-border)] shadow-2xl flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+          aria-label={t.recentResults}
+        >
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
+            <h2 className="text-base font-semibold text-[var(--color-text)]">
+              {t.recentResults} ({results.length})
+            </h2>
+            <div className="flex items-center gap-2">
+              {results.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearResults}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-[var(--color-text-muted)] hover:text-red-600 hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t.clearAll}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                aria-label="Close results"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {results.length === 0 ? (
+              <div className="text-center py-16 px-6">
+                <p className="text-sm text-[var(--color-text-muted)]">{t.emptyResults}</p>
+              </div>
+            ) : (
+              results.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface)] text-[var(--color-primary)]">
+                        <ToolIcon toolId={item.toolId} className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--color-text)] truncate">
+                        {item.toolName}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums shrink-0">
+                      {new Date(item.createdAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">{item.result.summary}</p>
+                  <div className="mt-3 space-y-1.5">
+                    {item.result.files.map((file, fIdx) => (
+                      <div
+                        key={fIdx}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-surface)] px-2.5 py-2 border border-[var(--color-border)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-[var(--color-text)] truncate">
+                            {file.name}
+                          </p>
+                          <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                            {formatBytes(file.bytes.byteLength)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewTarget({
+                                file,
+                                textPreview: item.result.textPreview,
+                              })
+                            }
+                            className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                            title={t.preview}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => getPlatform().saveFile(file)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[var(--color-primary-dark)] cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>{t.download}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <ResultPreviewModal
+        file={previewTarget?.file || null}
+        textPreview={previewTarget?.textPreview}
+        onClose={() => setPreviewTarget(null)}
+      />
+    </>
+  );
+}
