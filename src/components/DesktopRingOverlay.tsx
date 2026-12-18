@@ -109,15 +109,21 @@ export function DesktopRingOverlay() {
   const toolIds = useMemo(() => resolved.tools.map((t) => t.id), [resolved.tools]);
   const baseRadius = RING_SIZE_RADII[session.settings.ringSize];
 
-  const closeAndReset = useCallback(async () => {
+  const resetOverlayState = useCallback(() => {
     setPopoverToolId(null);
     setHighlightedToolId(null);
     setErrorMsg(null);
     setStatusMessage(null);
     setToast(null);
-    await platform.setOverlayFocusable(false);
-    await platform.hideOverlayWindow();
-  }, [platform]);
+  }, []);
+
+  const closeAndReset = useCallback(
+    async (reason = 'frontend-close') => {
+      resetOverlayState();
+      await platform.hideOverlayWindow(reason);
+    },
+    [platform, resetOverlayState],
+  );
 
   const executeToolOnPaths = useCallback(
     async (toolId: RingToolKey, paths: string[]) => {
@@ -301,7 +307,7 @@ export function DesktopRingOverlay() {
   );
 
   const handleSegmentActivated = useCallback(
-    async (toolId: RingToolKey, pathsOverride?: string[]) => {
+    async (toolId: RingToolKey, pathsOverride?: string[], fromDrop = false) => {
       const targetPaths = pathsOverride ?? session.files;
       const needsPopover =
         toolId === 'compress' ||
@@ -316,6 +322,11 @@ export function DesktopRingOverlay() {
         toolId === 'imageConvert';
 
       if (needsPopover) {
+        if (fromDrop) {
+          await platform.openMainWindow({ toolId, paths: targetPaths });
+          await closeAndReset('drop-on-segment');
+          return;
+        }
         await platform.setOverlayFocusable(true);
         setErrorMsg(null);
         setPopoverToolId(toolId);
@@ -373,11 +384,11 @@ export function DesktopRingOverlay() {
             { baseRadius },
           );
           if (hit) {
-            handleSegmentActivated(hit, dropPaths);
+            handleSegmentActivated(hit, dropPaths, true);
             return;
           }
         }
-        closeAndReset();
+        closeAndReset('drop-outside');
       } else if (ev.type === 'leave') {
         setHighlightedToolId(null);
       }
@@ -385,15 +396,17 @@ export function DesktopRingOverlay() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        closeAndReset();
+        closeAndReset('escape');
       }
     };
     window.addEventListener('keydown', onKeyDown);
+    const unlistenHide = platform.listenOverlayHide?.(() => resetOverlayState());
 
     return () => {
       unlistenShow?.();
       unlistenSettings?.();
       unlistenDrag?.();
+      unlistenHide?.();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [
@@ -402,6 +415,7 @@ export function DesktopRingOverlay() {
     baseRadius,
     session.files,
     closeAndReset,
+    resetOverlayState,
     handleSegmentActivated,
   ]);
 
@@ -448,7 +462,7 @@ export function DesktopRingOverlay() {
               </h3>
               <button
                 type="button"
-                onClick={closeAndReset}
+                onClick={() => closeAndReset()}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 aria-label="Close"
               >
@@ -632,7 +646,7 @@ export function DesktopRingOverlay() {
               </div>
               <button
                 type="button"
-                onClick={closeAndReset}
+                onClick={() => closeAndReset()}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 aria-label="Dismiss"
               >

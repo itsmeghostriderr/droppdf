@@ -1,9 +1,10 @@
 //! Ring overlay window creation, monitor clamping, non-activating show, and drag-drop forwarding.
 
-use crate::os::ring_state::FileGroup;
+use crate::os::diagnostics::SharedDiagnostics;
+use crate::os::ring_state::{FileGroup, RingHideReason};
 use crate::os::settings_store::DesktopRingSettings;
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -14,10 +15,11 @@ pub const OVERLAY_LOGICAL_SIZE: f64 = 460.0;
 
 #[derive(Default)]
 pub struct OverlayRuntimeFlags {
-    /// True once a real Tauri drop or option-popover session begins,
-    /// suppressing delayed LButtonUp auto-hide.
-    pub drop_in_progress_or_popover: AtomicBool,
     pub visible: AtomicBool,
+    pub automatic_drag: AtomicBool,
+    pub first_native_drag_event_ms: AtomicU64,
+    pub last_native_over_ms: AtomicU64,
+    pub close_generation: AtomicU64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -39,6 +41,13 @@ pub struct OverlayDragEventPayload {
     pub paths: Option<Vec<String>>,
     pub x: Option<f64>,
     pub y: Option<f64>,
+}
+
+fn epoch_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -75,9 +84,9 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
             match drop_event {
                 DragDropEvent::Enter { paths, position } => {
                     let flags = app_handle.state::<OverlayRuntimeFlags>();
-                    flags
-                        .drop_in_progress_or_popover
-                        .store(true, Ordering::SeqCst);
+                    let now = epoch_millis();
+                    flags.first_native_drag_event_ms.store(now, Ordering::SeqCst);
+                    flags.last_native_over_ms.store(now, Ordering::SeqCst);
                     let path_strings: Vec<String> = paths
                         .iter()
                         .map(|p| p.to_string_lossy().to_string())
@@ -94,6 +103,8 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                     );
                 }
                 DragDropEvent::Over { position } => {
+                    let flags = app_handle.state::<OverlayRuntimeFlags>();
+                    flags.last_native_over_ms.store(epoch_millis(), Ordering::SeqCst);
                     let _ = app_handle.emit_to(
                         OVERLAY_LABEL,
                         "droppdf://overlay-drag-event",
@@ -106,10 +117,6 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                     );
                 }
                 DragDropEvent::Drop { paths, position } => {
-                    let flags = app_handle.state::<OverlayRuntimeFlags>();
-                    flags
-                        .drop_in_progress_or_popover
-                        .store(true, Ordering::SeqCst);
                     let path_strings: Vec<String> = paths
                         .iter()
                         .map(|p| p.to_string_lossy().to_string())
@@ -124,6 +131,7 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                             y: Some(position.y / scale),
                         },
                     );
+                    hide_ring(&app_handle, RingHideReason::NativeDrop);
                 }
                 DragDropEvent::Leave => {
                     let _ = app_handle.emit_to(
@@ -136,6 +144,7 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                             y: None,
                         },
                     );
+                    hide_ring(&app_handle, RingHideReason::NativeLeave);
                 }
                 _ => {}
             }
@@ -306,12 +315,15 @@ pub fn show_ring_at(
     file_group: FileGroup,
     settings: DesktopRingSettings,
     preselected_tool: Option<String>,
+    automatic_drag: bool,
 ) -> Result<(), String> {
     let win = create_overlay_window_once(app)?;
     let flags = app.state::<OverlayRuntimeFlags>();
     flags
-        .drop_in_progress_or_popover
-        .store(false, Ordering::SeqCst);
+        .automatic_drag
+        .store(automatic_drag, Ordering::SeqCst);
+    flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
+    flags.last_native_over_ms.store(0, Ordering::SeqCst);
     flags.visible.store(true, Ordering::SeqCst);
 
     let _ = win.set_focusable(false);
@@ -337,15 +349,61 @@ pub fn show_ring_at(
     Ok(())
 }
 
-pub fn hide_ring_overlay(app: &AppHandle) {
+pub fn hide_ring(app: &AppHandle, reason: RingHideReason) {
     let flags = app.state::<OverlayRuntimeFlags>();
-    flags.visible.store(false, Ordering::SeqCst);
-    flags
-        .drop_in_progress_or_popover
-        .store(false, Ordering::SeqCst);
+    if !flags.visible.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    flags.automatic_drag.store(false, Ordering::SeqCst);
+    flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
+    flags.last_native_over_ms.store(0, Ordering::SeqCst);
+    flags.close_generation.fetch_add(1, Ordering::SeqCst);
+    if let Some(diagnostics) = app.try_state::<SharedDiagnostics>() {
+        diagnostics.record_hide(reason.as_str());
+    }
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        let _ = win.set_focusable(false);
-        let _ = win.hide();
+        if let Err(err) = win.set_focusable(false) {
+            if let Some(diagnostics) = app.try_state::<SharedDiagnostics>() {
+                diagnostics.record_error(&format!("Could not disable overlay focus: {err}"));
+            }
+        }
+        #[cfg(target_os = "windows")]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            use windows::Win32::Foundation::HWND;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                ReleaseCapture, SetWindowPos, ShowWindow, HWND_NOTOPMOST, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_NOACTIVATE, SW_HIDE,
+            };
+            if let Ok(handle) = win.window_handle() {
+                if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {
+                    let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
+                    unsafe {
+                        let _ = ReleaseCapture();
+                        let _ = SetWindowPos(
+                            hwnd,
+                            HWND_NOTOPMOST,
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                        );
+                        let _ = ShowWindow(hwnd, SW_HIDE);
+                    }
+                }
+            }
+        }
+        if let Err(err) = win.hide() {
+            if let Some(diagnostics) = app.try_state::<SharedDiagnostics>() {
+                diagnostics.record_error(&format!("Could not hide ring overlay: {err}"));
+            }
+        }
+        let _ = app.emit_to(
+            OVERLAY_LABEL,
+            "droppdf://ring-overlay-hide",
+            reason.as_str(),
+        );
     }
 }
 

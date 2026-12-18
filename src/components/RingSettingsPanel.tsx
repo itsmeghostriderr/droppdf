@@ -32,7 +32,9 @@ import {
   type RingTriggerMode,
   toggleRingToolInGroup,
 } from '../config/ringSettings';
+import { APP_VERSION } from '../config/releases';
 import { getPlatform } from '../platform';
+import { useLatestVersion } from '../hooks/useLatestVersion';
 import { ToolIcon } from './ToolIcon';
 
 const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [
@@ -754,6 +756,14 @@ export function RingSettingsPanel({
               <span>None recorded yet in this session</span>
             )}
           </div>
+          <div>
+            <span className="font-semibold text-[var(--color-text)]">Last hide reason: </span>
+            <span>{diagnostics?.lastHideReason || 'None recorded yet'}</span>
+          </div>
+          <div>
+            <span className="font-semibold text-[var(--color-text)]">Input device note: </span>
+            <span>{diagnostics?.inputDeviceNote || 'Not available'}</span>
+          </div>
           {diagnostics?.lastError && (
             <div className="text-red-600 dark:text-red-400">
               <span className="font-semibold">Last error: </span>
@@ -767,6 +777,8 @@ export function RingSettingsPanel({
 }
 
 export function AboutSafetyPanel() {
+  const { latestVersion, isUpdateAvailable } = useLatestVersion();
+
   return (
     <div className="space-y-4">
       <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2">
@@ -802,7 +814,14 @@ export function AboutSafetyPanel() {
           <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)]" />
           <span>100% Offline • Local Processing</span>
         </span>
-        <span className="text-[var(--color-text-muted)] tabular-nums">v0.1.2</span>
+        <div className="text-right">
+          <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
+          {isUpdateAvailable && (
+            <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+              New version v{latestVersion} available
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

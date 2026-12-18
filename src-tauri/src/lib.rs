@@ -3,10 +3,10 @@ mod sidecars;
 
 use os::diagnostics::{DiagnosticsSnapshot, SharedDiagnostics};
 use os::overlay_window::{
-    create_overlay_window_once, hide_ring_overlay, set_overlay_focusable, show_ring_at,
+    create_overlay_window_once, hide_ring, set_overlay_focusable, show_ring_at,
     OverlayRuntimeFlags,
 };
-use os::ring_state::{classify_selection, FileGroup};
+use os::ring_state::{classify_selection, FileGroup, RingHideReason};
 use os::settings_store::{load_settings, save_settings, DesktopRingSettings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -151,6 +151,14 @@ fn register_active_hotkey(app: &AppHandle, hotkey_str: &str) -> Result<(), Strin
             if event.state() != ShortcutState::Pressed {
                 return;
             }
+            if handle
+                .state::<OverlayRuntimeFlags>()
+                .visible
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                hide_ring(&handle, RingHideReason::HotkeyToggle);
+                return;
+            }
             let selected = os::windows_drag_watcher::get_foreground_explorer_selection();
             let (cx, cy) = os::windows_drag_watcher::get_cursor_position();
             let current_settings = handle
@@ -169,6 +177,7 @@ fn register_active_hotkey(app: &AppHandle, hotkey_str: &str) -> Result<(), Strin
                     group,
                     current_settings,
                     None,
+                    false,
                 );
             } else {
                 let _ = show_ring_at(
@@ -179,6 +188,7 @@ fn register_active_hotkey(app: &AppHandle, hotkey_str: &str) -> Result<(), Strin
                     FileGroup::Pdf,
                     current_settings,
                     None,
+                    false,
                 );
             }
         })
@@ -230,6 +240,7 @@ fn handle_incoming_launch_args(app: &AppHandle, parsed: ParsedArgs) {
                 group,
                 current_settings,
                 parsed.tool_id,
+                false,
             );
         } else {
             show_main_window_with_request(app, parsed.tool_id, parsed.paths, false);
@@ -486,6 +497,7 @@ fn platform_test_ring_now(
         FileGroup::Pdf,
         settings,
         None,
+        false,
     )
 }
 
@@ -546,8 +558,14 @@ fn platform_open_main_window(
 }
 
 #[tauri::command]
-fn platform_hide_overlay_window(app: AppHandle) {
-    hide_ring_overlay(&app);
+fn platform_hide_overlay_window(app: AppHandle, reason: Option<String>) {
+    let reason = match reason.as_deref() {
+        Some("escape") => RingHideReason::Escape,
+        Some("drop-on-segment") => RingHideReason::DropOnSegment,
+        Some("drop-outside") => RingHideReason::DropOutside,
+        _ => RingHideReason::FrontendClose,
+    };
+    hide_ring(&app, reason);
 }
 
 #[tauri::command]
@@ -652,6 +670,7 @@ pub fn run() {
                 None::<&str>,
             )?;
             let settings_item = MenuItem::with_id(app, "open_settings", "Settings", true, None::<&str>)?;
+            let hide_ring_item = MenuItem::with_id(app, "hide_ring", "Hide ring", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
 
@@ -662,6 +681,7 @@ pub fn run() {
                     &ring_toggle_item,
                     &pause_1h_item,
                     &settings_item,
+                    &hide_ring_item,
                     &sep,
                     &quit_item,
                 ],
@@ -682,6 +702,7 @@ pub fn run() {
                     match event.id.as_ref() {
                         "open_app" => show_main_window_with_request(app, None, Vec::new(), false),
                         "open_settings" => show_main_window_with_request(app, None, Vec::new(), true),
+                        "hide_ring" => hide_ring(app, RingHideReason::TrayHide),
                         "toggle_ring" => {
                             if let Ok(mut guard) = settings_state.0.lock() {
                                 guard.enabled = !guard.enabled;

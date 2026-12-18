@@ -1,11 +1,9 @@
 import { AlertCircle, CheckCircle2, Download, Laptop } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   formatReleaseBytes,
-  getLatestRelease,
   GITHUB_REPO,
   isRepoConfigured,
-  type LatestReleaseInfo,
   linuxAppImageUrl,
   linuxDebUrl,
   releasesPageUrl,
@@ -13,6 +11,7 @@ import {
   windowsMsiUrl,
 } from '../config/releases';
 import { isTauriRuntime } from '../engine/native';
+import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export interface DownloadAppProps {
@@ -31,21 +30,10 @@ export function DownloadApp({
   const configured = isRepoConfigured();
   const inTauri = isTauriRuntime();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { release, latestVersion, refreshLatestRelease } = useLatestVersion();
 
-  const [release, setRelease] = useState<LatestReleaseInfo | null>(null);
   const [releaseNotReady, setReleaseNotReady] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-
-  useEffect(() => {
-    if (inTauri || !configured) return;
-    let active = true;
-    getLatestRelease().then((info) => {
-      if (active) setRelease(info);
-    });
-    return () => {
-      active = false;
-    };
-  }, [inTauri, configured]);
 
   // Inside Tauri desktop app, hide the entire installer download section
   if (inTauri) return null;
@@ -74,8 +62,7 @@ export function DownloadApp({
         return;
       }
       if (apiResp.ok) {
-        const refreshed = await getLatestRelease({ forceRefresh: true });
-        setRelease(refreshed);
+        const refreshed = await refreshLatestRelease();
         const hasAsset =
           (filename.endsWith('.exe') && refreshed?.assets.exeBytes !== null) ||
           (filename.endsWith('.msi') && refreshed?.assets.msiBytes !== null) ||
@@ -139,12 +126,10 @@ export function DownloadApp({
           </a>
         )}
 
-        {configured && release && (
-          <span className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums">
-            {release.version}
-            {exeSizeLabel ? ` · ${exeSizeLabel}` : ''}
-          </span>
-        )}
+        <span className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums">
+          v{latestVersion}
+          {exeSizeLabel ? ` · ${exeSizeLabel}` : ''}
+        </span>
       </div>
 
       {/* Friendly 404 / unpublished release notice */}

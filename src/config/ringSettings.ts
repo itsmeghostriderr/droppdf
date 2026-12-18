@@ -52,6 +52,8 @@ export interface RingDiagnostics {
     fileCount: number;
     detectedType: string;
   } | null;
+  lastHideReason: string | null;
+  inputDeviceNote: string;
   lastError: string | null;
   appVersion: string;
   logFilePath: string | null;

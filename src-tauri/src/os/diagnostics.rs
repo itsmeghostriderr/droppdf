@@ -25,6 +25,8 @@ pub struct DiagnosticsSnapshot {
     pub platform: String,
     pub platform_note: Option<String>,
     pub last_drag: Option<LastDragInfo>,
+    pub last_hide_reason: Option<String>,
+    pub input_device_note: String,
     pub last_error: Option<String>,
     pub app_version: String,
     pub log_file_path: Option<String>,
@@ -40,6 +42,9 @@ impl Default for DiagnosticsSnapshot {
             platform: std::env::consts::OS.to_string(),
             platform_note: None,
             last_drag: None,
+            last_hide_reason: None,
+            input_device_note:
+                "Automatic ring detection starts from mouse input. Touch and pen do not start it; touchpad closing uses button polling and native drag events.".to_string(),
             last_error: None,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             log_file_path: None,
@@ -128,6 +133,13 @@ impl SharedDiagnostics {
         guard.last_error = Some(msg.to_string());
         drop(guard);
         self.append_log(&format!("ERROR: {msg}"));
+    }
+
+    pub fn record_hide(&self, reason: &str) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.last_hide_reason = Some(reason.to_string());
+        drop(guard);
+        self.append_log(&format!("RING_HIDDEN: reason={reason}"));
     }
 
     pub fn write_full_snapshot_to_log(&self, autostart_enabled: bool) -> Result<String, String> {

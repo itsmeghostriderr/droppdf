@@ -42,7 +42,7 @@ export interface PlatformBridge {
   isAutostartEnabled(): Promise<boolean>;
   updateGlobalHotkey(hotkey: string): Promise<void>;
   openMainWindow(options?: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }): Promise<void>;
-  hideOverlayWindow(): Promise<void>;
+  hideOverlayWindow(reason?: string): Promise<void>;
   setOverlayFocusable(focusable: boolean): Promise<void>;
   saveOutputBesideOriginal(
     sourcePath: string,
@@ -59,6 +59,7 @@ export interface PlatformBridge {
   listenRingSettingsChanged?(handler: (settings: RingSettings) => void): () => void;
   listenOverlayShow?(handler: (payload: RingOverlayShowPayload) => void): () => void;
   listenOverlayDrag?(handler: (payload: OverlayDragPayload) => void): () => void;
+  listenOverlayHide?(handler: (reason: string) => void): () => void;
   listenMainOpenRequest?(
     handler: (payload: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }) => void,
   ): () => void;

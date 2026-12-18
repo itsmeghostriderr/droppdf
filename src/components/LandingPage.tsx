@@ -9,10 +9,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
-import { GITHUB_REPO, isRepoConfigured } from '../config/releases';
+import { APP_VERSION, GITHUB_REPO, isRepoConfigured } from '../config/releases';
 import { isTauriRuntime } from '../engine/native';
 import { TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
+import { useLatestVersion } from '../hooks/useLatestVersion';
 import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
@@ -124,6 +125,8 @@ export function LandingPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const t = TRANSLATIONS[language];
   const inTauri = isTauriRuntime();
+  const { latestVersion, isUpdateAvailable } = useLatestVersion();
+  const footerVersion = inTauri ? APP_VERSION : latestVersion;
   const repoHref = isRepoConfigured() ? `https://github.com/${GITHUB_REPO}` : 'https://github.com';
 
   const toggleQuickTheme = () => {
@@ -519,7 +522,10 @@ export function LandingPage({
         <div className="mx-auto max-w-[1040px] px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[var(--color-text-muted)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-semibold text-[var(--color-text)]">DropPDF</span>
-            <span>v0.1.0</span>
+            <span>v{footerVersion}</span>
+            {inTauri && isUpdateAvailable && (
+              <span>· v{latestVersion} available</span>
+            )}
             <span>·</span>
             <span>Privacy: 100% local processing</span>
             <span>·</span>

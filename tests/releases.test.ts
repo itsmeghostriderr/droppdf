@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  APP_VERSION,
   buildReleaseUrls,
   clearReleaseCacheForTests,
   formatReleaseBytes,
@@ -9,6 +10,22 @@ import {
   matchReleaseAssets,
   parseLatestReleasePayload,
 } from '../src/config/releases.js';
+import { isVersionNewer, resolveLatestVersion } from '../src/hooks/useLatestVersion.js';
+
+test('latest-version fallback uses APP_VERSION and normalizes release tags', () => {
+  assert.equal(resolveLatestVersion('v2.4.0', APP_VERSION), '2.4.0');
+  assert.equal(resolveLatestVersion('  V1.0.0  ', APP_VERSION), '1.0.0');
+  assert.equal(resolveLatestVersion(null, APP_VERSION), APP_VERSION);
+  assert.equal(resolveLatestVersion('', APP_VERSION), APP_VERSION);
+});
+
+test('desktop update note is limited to newer releases', () => {
+  assert.equal(isVersionNewer('v1.2.0', '1.1.9'), true);
+  assert.equal(isVersionNewer('1.1.9', '1.2.0'), false);
+  assert.equal(isVersionNewer('1.2.0', '1.2.0'), false);
+  assert.equal(isVersionNewer('1.2.0', '1.2.0-beta.1'), true);
+  assert.equal(isVersionNewer('1.2.0-beta.2', '1.2.0-beta.10'), false);
+});
 
 test('isRepoConfigured rejects placeholder and accepts valid owner/repo', () => {
   assert.equal(isRepoConfigured('YOUR_USERNAME/droppdf'), false);

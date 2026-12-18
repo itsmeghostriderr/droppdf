@@ -6,6 +6,7 @@ import {
   readBrowserRingSettings,
   writeBrowserRingSettings,
 } from '../config/ringSettings';
+import { APP_VERSION } from '../config/releases';
 import type { OutputFile } from '../engine/types';
 import type { PlatformBridge } from './types';
 
@@ -59,8 +60,11 @@ export class BrowserPlatformBridge implements PlatformBridge {
       platformNote:
         'Browser simulator mode. Global Windows mouse hook, tray icon, and autostart are available only in the Windows desktop app.',
       lastDrag: null,
+      lastHideReason: null,
+      inputDeviceNote:
+        'Automatic ring detection starts from mouse input. Touch and pen do not start it; touchpad closing uses button polling and native drag events.',
       lastError: null,
-      appVersion: '0.1.2',
+      appVersion: APP_VERSION,
       logFilePath: null,
     };
   }

@@ -5,15 +5,18 @@
 mod imp {
     use crate::os::diagnostics::SharedDiagnostics;
     use crate::os::overlay_window::{
-        hide_ring_overlay, is_cursor_inside_overlay, show_ring_at, OverlayRuntimeFlags,
+        hide_ring, is_cursor_inside_overlay, show_ring_at, OverlayRuntimeFlags,
     };
-    use crate::os::ring_state::{classify_selection, DragRingMachine, DragRingPhase};
+    use crate::os::ring_state::{
+        classify_selection, logical_primary_button_down, DragRingMachine, DragRingPhase,
+        RingCloseInput, RingCloseMonitor, RingHideReason,
+    };
     use crate::os::settings_store::DesktopRingSettings;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::{Arc, Mutex, OnceLock};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
     use tauri::{AppHandle, Manager};
     use windows::core::{Interface, VARIANT};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -22,7 +25,7 @@ mod imp {
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_MENU, VK_SHIFT,
+        GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_MENU, VK_RBUTTON, VK_SHIFT,
     };
     use windows::Win32::UI::Shell::{
         FolderItems, IShellFolderViewDual, IShellWindows, IWebBrowser2, ShellWindows,
@@ -30,16 +33,16 @@ mod imp {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetAncestor, GetClassNameW, GetCursorPos,
-        GetForegroundWindow, GetMessageW, SetWindowsHookExW, TranslateMessage,
+        GetForegroundWindow, GetMessageW, GetSystemMetrics, SetWindowsHookExW, TranslateMessage,
         UnhookWindowsHookEx, WindowFromPoint, GA_ROOT, MSLLHOOKSTRUCT, MSG, WH_MOUSE_LL,
-        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+        SM_SWAPBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP,
     };
 
     #[derive(Debug, Clone, Copy)]
     enum RawMouseEvent {
-        LButtonDown { x: i32, y: i32 },
+        PrimaryButtonDown { x: i32, y: i32 },
         MouseMove { x: i32, y: i32 },
-        LButtonUp { x: i32, y: i32 },
+        PrimaryButtonUp { x: i32, y: i32 },
     }
 
     static HOOK_SENDER: OnceLock<Mutex<Option<Sender<RawMouseEvent>>>> = OnceLock::new();
@@ -51,8 +54,13 @@ mod imp {
     ) -> LRESULT {
         if n_code >= 0 && l_param.0 != 0 {
             let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+            let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
             let ev = match w_param.0 as u32 {
-                WM_LBUTTONDOWN => Some(RawMouseEvent::LButtonDown {
+                WM_LBUTTONDOWN if !swapped => Some(RawMouseEvent::PrimaryButtonDown {
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_RBUTTONDOWN if swapped => Some(RawMouseEvent::PrimaryButtonDown {
                     x: info.pt.x,
                     y: info.pt.y,
                 }),
@@ -60,7 +68,11 @@ mod imp {
                     x: info.pt.x,
                     y: info.pt.y,
                 }),
-                WM_LBUTTONUP => Some(RawMouseEvent::LButtonUp {
+                WM_LBUTTONUP if !swapped => Some(RawMouseEvent::PrimaryButtonUp {
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_RBUTTONUP if swapped => Some(RawMouseEvent::PrimaryButtonUp {
                     x: info.pt.x,
                     y: info.pt.y,
                 }),
@@ -271,8 +283,26 @@ mod imp {
         }
     }
 
+    fn is_logical_primary_down() -> bool {
+        unsafe {
+            let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+            let left_down =
+                (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0;
+            let right_down =
+                (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0;
+            logical_primary_button_down(left_down, right_down, swapped)
+        }
+    }
+
     fn is_escape_pressed() -> bool {
         unsafe { (GetAsyncKeyState(VK_ESCAPE.0 as i32) as u16 & 0x8000) != 0 }
+    }
+
+    fn current_epoch_millis() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0)
     }
 
     pub fn start_watcher(
@@ -343,17 +373,22 @@ mod imp {
 
                 let mut machine = DragRingMachine::default();
                 let mut active_target: Option<(ShellTarget, String)> = None;
-                let mut scheduled_hide_at: Option<Instant> = None;
-                let mut cursor_away_since: Option<Instant> = None;
                 let mut last_cursor = (0i32, 0i32);
+                let mut close_monitor: Option<RingCloseMonitor> = None;
+                let mut observed_close_generation = app
+                    .state::<OverlayRuntimeFlags>()
+                    .close_generation
+                    .load(Ordering::SeqCst);
+                let mut observed_native_over_ms = 0u64;
 
                 loop {
-                    // Poll every 35ms so Escape, 250ms LButtonUp grace, and 1.5s away timeout stay crisp
-                    match rx.recv_timeout(Duration::from_millis(35)) {
+                    let visible = app
+                        .state::<OverlayRuntimeFlags>()
+                        .visible
+                        .load(Ordering::SeqCst);
+                    match rx.recv_timeout(Duration::from_millis(if visible { 25 } else { 200 })) {
                         Ok(ev) => match ev {
-                            RawMouseEvent::LButtonDown { x, y } => {
-                                scheduled_hide_at = None;
-                                cursor_away_since = None;
+                            RawMouseEvent::PrimaryButtonDown { x, y } => {
                                 last_cursor = (x, y);
                                 active_target = detect_explorer_or_desktop_at(x, y);
                                 if active_target.is_some() {
@@ -405,6 +440,7 @@ mod imp {
                                                                 confirmed_group,
                                                                 current_settings,
                                                                 None,
+                                                                true,
                                                             );
                                                         }
                                                     } else {
@@ -423,14 +459,10 @@ mod imp {
                                     }
                                 }
                             }
-                            RawMouseEvent::LButtonUp { x, y } => {
+                            RawMouseEvent::PrimaryButtonUp { x, y } => {
                                 last_cursor = (x, y);
                                 active_target = None;
-                                if machine.phase == DragRingPhase::RingVisible {
-                                    // Give native Tauri drop ~250 ms to land before hiding
-                                    scheduled_hide_at =
-                                        Some(Instant::now() + Duration::from_millis(250));
-                                } else {
+                                if machine.phase != DragRingPhase::RingVisible {
                                     machine.reset();
                                 }
                             }
@@ -439,53 +471,64 @@ mod imp {
                         Err(mpsc::RecvTimeoutError::Disconnected) => break,
                     }
 
-                    // Check Escape cancel while ring is visible
-                    if machine.phase == DragRingPhase::RingVisible && is_escape_pressed() {
-                        machine.on_drop_or_cancel();
-                        scheduled_hide_at = None;
-                        cursor_away_since = None;
-                        hide_ring_overlay(&app);
-                        continue;
+                    let flags = app.state::<OverlayRuntimeFlags>();
+                    let generation = flags.close_generation.load(Ordering::SeqCst);
+                    if generation != observed_close_generation {
+                        observed_close_generation = generation;
+                        close_monitor = None;
+                        observed_native_over_ms = 0;
+                        machine.reset();
+                        active_target = None;
                     }
 
-                    // Check scheduled 250ms mouse-up hide
-                    if let Some(deadline) = scheduled_hide_at {
-                        if Instant::now() >= deadline {
-                            scheduled_hide_at = None;
-                            let flags = app.state::<OverlayRuntimeFlags>();
-                            if !flags.drop_in_progress_or_popover.load(Ordering::SeqCst) {
-                                machine.on_drop_or_cancel();
-                                cursor_away_since = None;
-                                hide_ring_overlay(&app);
-                            } else {
-                                // Drop landed on overlay; reset state machine cleanly
-                                machine.on_drop_or_cancel();
+                    if flags.visible.load(Ordering::SeqCst) {
+                        let now_ms = current_epoch_millis();
+                        let (cursor_x, cursor_y) = get_cursor_position();
+                        last_cursor = (cursor_x, cursor_y);
+                        if close_monitor.is_none() {
+                            close_monitor = Some(RingCloseMonitor::new(
+                                now_ms,
+                                last_cursor,
+                                flags.automatic_drag.load(Ordering::SeqCst),
+                            ));
+                        }
+                        let native_started =
+                            flags.first_native_drag_event_ms.load(Ordering::SeqCst);
+                        let native_over = flags.last_native_over_ms.load(Ordering::SeqCst);
+                        if native_over > observed_native_over_ms {
+                            observed_native_over_ms = native_over;
+                            if let Some(monitor) = close_monitor.as_mut() {
+                                monitor.record_native_over(native_over);
                             }
                         }
-                    }
-
-                    // Check 1.5s cursor-away hide while ring is visible (unless popover active)
-                    if machine.phase == DragRingPhase::RingVisible && scheduled_hide_at.is_none() {
-                        let flags = app.state::<OverlayRuntimeFlags>();
-                        if flags.visible.load(Ordering::SeqCst)
-                            && !flags.drop_in_progress_or_popover.load(Ordering::SeqCst)
-                        {
-                            let inside = is_cursor_inside_overlay(
-                                &app,
-                                last_cursor.0,
-                                last_cursor.1,
-                                40,
-                            );
-                            if inside {
-                                cursor_away_since = None;
+                        let native_last_over = if native_over == 0 {
+                            native_started
+                        } else {
+                            native_over
+                        };
+                        let native_stalled = native_started > 0
+                            && now_ms.saturating_sub(native_last_over) > 400;
+                        let monitor_reason = close_monitor.as_mut().and_then(|monitor| {
+                            monitor.poll(RingCloseInput {
+                                now_ms,
+                                cursor: last_cursor,
+                                cursor_inside: is_cursor_inside_overlay(
+                                    &app,
+                                    last_cursor.0,
+                                    last_cursor.1,
+                                    40,
+                                ),
+                                primary_button_down: is_logical_primary_down(),
+                                escape_pressed: is_escape_pressed(),
+                            })
+                        });
+                        if native_stalled || monitor_reason.is_some() {
+                            let reason = if native_stalled {
+                                RingHideReason::NativeDragStalled
                             } else {
-                                let since = cursor_away_since.get_or_insert_with(Instant::now);
-                                if since.elapsed() >= Duration::from_millis(1500) {
-                                    machine.on_drop_or_cancel();
-                                    cursor_away_since = None;
-                                    hide_ring_overlay(&app);
-                                }
-                            }
+                                monitor_reason.unwrap_or(RingHideReason::FrontendClose)
+                            };
+                            hide_ring(&app, reason);
                         }
                     }
                 }

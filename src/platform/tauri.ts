@@ -182,8 +182,8 @@ export class TauriPlatformBridge implements PlatformBridge {
     });
   }
 
-  async hideOverlayWindow(): Promise<void> {
-    await invokeTauri<void>('platform_hide_overlay_window');
+  async hideOverlayWindow(reason = 'frontend-close'): Promise<void> {
+    await invokeTauri<void>('platform_hide_overlay_window', { reason });
   }
 
   async setOverlayFocusable(focusable: boolean): Promise<void> {
@@ -240,6 +240,10 @@ export class TauriPlatformBridge implements PlatformBridge {
 
   listenOverlayDrag(handler: (payload: OverlayDragPayload) => void): () => void {
     return listenTauriEvent<OverlayDragPayload>('droppdf://overlay-drag-event', handler);
+  }
+
+  listenOverlayHide(handler: (reason: string) => void): () => void {
+    return listenTauriEvent<string>('droppdf://ring-overlay-hide', handler);
   }
 
   listenMainOpenRequest(

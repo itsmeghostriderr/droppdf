@@ -4,6 +4,20 @@
  * (or set VITE_GITHUB_REPO in the hosting environment).
  * ============================================================================
  */
+declare const __APP_VERSION__: string;
+
+const appVersion =
+  typeof __APP_VERSION__ === 'string'
+    ? __APP_VERSION__
+    : typeof process !== 'undefined' && process.env.npm_package_version
+      ? process.env.npm_package_version
+      : '';
+if (!appVersion) {
+  throw new Error('APP_VERSION was not injected from package.json.');
+}
+
+export const APP_VERSION = appVersion;
+
 const PLACEHOLDER_REPO = 'YOUR_USERNAME/droppdf';
 
 const envRepo =

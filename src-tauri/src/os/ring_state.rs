@@ -31,6 +31,155 @@ pub enum DragRingPhase {
     Hidden,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RingHideReason {
+    DropOnSegment,
+    DropOutside,
+    NativeDrop,
+    PrimaryButtonUp,
+    NativeLeave,
+    NativeDragStalled,
+    TouchpadIdle,
+    Escape,
+    SafetyTimeout,
+    CursorAway,
+    HotkeyToggle,
+    TrayHide,
+    FrontendClose,
+}
+
+impl RingHideReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DropOnSegment => "drop-on-segment",
+            Self::DropOutside => "drop-outside",
+            Self::NativeDrop => "native-drop",
+            Self::PrimaryButtonUp => "primary-button-up",
+            Self::NativeLeave => "native-leave",
+            Self::NativeDragStalled => "native-drag-stalled",
+            Self::TouchpadIdle => "touchpad-idle",
+            Self::Escape => "escape",
+            Self::SafetyTimeout => "safety-timeout",
+            Self::CursorAway => "cursor-away",
+            Self::HotkeyToggle => "hotkey-toggle",
+            Self::TrayHide => "tray-hide",
+            Self::FrontendClose => "frontend-close",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RingCloseMonitor {
+    started_at_ms: u64,
+    last_activity_at_ms: u64,
+    last_cursor: (i32, i32),
+    outside_since_ms: Option<u64>,
+    first_native_event_ms: Option<u64>,
+    last_native_over_ms: Option<u64>,
+    automatic_drag: bool,
+    active: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct RingCloseInput {
+    pub now_ms: u64,
+    pub cursor: (i32, i32),
+    pub cursor_inside: bool,
+    pub primary_button_down: bool,
+    pub escape_pressed: bool,
+}
+
+impl RingCloseMonitor {
+    pub fn new(now_ms: u64, cursor: (i32, i32), automatic_drag: bool) -> Self {
+        Self {
+            started_at_ms: now_ms,
+            last_activity_at_ms: now_ms,
+            last_cursor: cursor,
+            outside_since_ms: None,
+            first_native_event_ms: None,
+            last_native_over_ms: None,
+            automatic_drag,
+            active: true,
+        }
+    }
+
+    pub fn record_native_over(&mut self, now_ms: u64) {
+        self.first_native_event_ms.get_or_insert(now_ms);
+        self.last_native_over_ms = Some(now_ms);
+    }
+
+    pub fn native_drop(&mut self, on_segment: bool) -> Option<RingHideReason> {
+        self.hide(if on_segment {
+            RingHideReason::DropOnSegment
+        } else {
+            RingHideReason::DropOutside
+        })
+    }
+
+    pub fn native_leave(&mut self) -> Option<RingHideReason> {
+        self.hide(RingHideReason::NativeLeave)
+    }
+
+    pub fn poll(&mut self, input: RingCloseInput) -> Option<RingHideReason> {
+        if !self.active {
+            return None;
+        }
+
+        if input.cursor != self.last_cursor {
+            self.last_cursor = input.cursor;
+            self.last_activity_at_ms = input.now_ms;
+        }
+
+        if input.escape_pressed {
+            return self.hide(RingHideReason::Escape);
+        }
+        if self.automatic_drag && !input.primary_button_down {
+            return self.hide(RingHideReason::PrimaryButtonUp);
+        }
+        if self.automatic_drag
+            && !input.primary_button_down
+            && input.now_ms.saturating_sub(self.last_activity_at_ms) >= 300
+        {
+            return self.hide(RingHideReason::TouchpadIdle);
+        }
+        if let Some(first_event) = self.first_native_event_ms {
+            let last_over = self.last_native_over_ms.unwrap_or(first_event);
+            if input.now_ms.saturating_sub(last_over) > 400 {
+                return self.hide(RingHideReason::NativeDragStalled);
+            }
+        }
+        if input.now_ms.saturating_sub(self.started_at_ms) >= 20_000 {
+            return self.hide(RingHideReason::SafetyTimeout);
+        }
+
+        if !input.cursor_inside && !input.primary_button_down {
+            let since = self.outside_since_ms.get_or_insert(input.now_ms);
+            if input.now_ms.saturating_sub(*since) >= 1_500 {
+                return self.hide(RingHideReason::CursorAway);
+            }
+        } else {
+            self.outside_since_ms = None;
+        }
+        None
+    }
+
+    pub fn hide(&mut self, reason: RingHideReason) -> Option<RingHideReason> {
+        if !self.active {
+            return None;
+        }
+        self.active = false;
+        Some(reason)
+    }
+}
+
+pub fn logical_primary_button_down(left_down: bool, right_down: bool, swapped: bool) -> bool {
+    if swapped {
+        right_down
+    } else {
+        left_down
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DragRingMachine {
     pub phase: DragRingPhase,
@@ -174,5 +323,110 @@ mod tests {
         );
         let res = classify_selection(&["photo.heic".to_string(), "readme.md".to_string()]);
         assert_eq!(res.map(|(g, _)| g), Some(FileGroup::Image));
+    }
+
+    #[test]
+    fn ring_close_monitor_handles_drop_on_segment_and_outside() {
+        let mut segment = RingCloseMonitor::new(0, (0, 0), true);
+        assert_eq!(
+            segment.native_drop(true),
+            Some(RingHideReason::DropOnSegment)
+        );
+        assert_eq!(segment.native_drop(true), None);
+
+        let mut outside = RingCloseMonitor::new(0, (0, 0), true);
+        assert_eq!(
+            outside.native_drop(false),
+            Some(RingHideReason::DropOutside)
+        );
+    }
+
+    #[test]
+    fn ring_close_monitor_detects_swapped_primary_button_release() {
+        assert!(logical_primary_button_down(false, true, true));
+        assert!(!logical_primary_button_down(true, false, true));
+
+        let mut monitor = RingCloseMonitor::new(0, (10, 10), true);
+        let reason = monitor.poll(RingCloseInput {
+            now_ms: 25,
+            cursor: (10, 10),
+            cursor_inside: true,
+            primary_button_down: false,
+            escape_pressed: false,
+        });
+        assert_eq!(reason, Some(RingHideReason::PrimaryButtonUp));
+    }
+
+    #[test]
+    fn ring_close_monitor_handles_touchpad_end_without_mouse_up_event() {
+        let mut monitor = RingCloseMonitor::new(0, (10, 10), true);
+        let reason = monitor.poll(RingCloseInput {
+            now_ms: 300,
+            cursor: (10, 10),
+            cursor_inside: true,
+            primary_button_down: false,
+            escape_pressed: false,
+        });
+        assert_eq!(reason, Some(RingHideReason::PrimaryButtonUp));
+    }
+
+    #[test]
+    fn ring_close_monitor_handles_native_leave_escape_timeouts_and_cursor_away() {
+        let mut left = RingCloseMonitor::new(0, (0, 0), true);
+        assert_eq!(left.native_leave(), Some(RingHideReason::NativeLeave));
+
+        let mut escape = RingCloseMonitor::new(0, (0, 0), false);
+        assert_eq!(
+            escape.poll(RingCloseInput {
+                now_ms: 10,
+                cursor: (0, 0),
+                cursor_inside: true,
+                primary_button_down: false,
+                escape_pressed: true,
+            }),
+            Some(RingHideReason::Escape)
+        );
+
+        let mut timeout = RingCloseMonitor::new(0, (0, 0), false);
+        assert_eq!(
+            timeout.poll(RingCloseInput {
+                now_ms: 20_000,
+                cursor: (0, 0),
+                cursor_inside: true,
+                primary_button_down: true,
+                escape_pressed: false,
+            }),
+            Some(RingHideReason::SafetyTimeout)
+        );
+
+        let mut away = RingCloseMonitor::new(0, (0, 0), false);
+        let input = |now_ms| RingCloseInput {
+            now_ms,
+            cursor: (1_000, 1_000),
+            cursor_inside: false,
+            primary_button_down: false,
+            escape_pressed: false,
+        };
+        assert_eq!(away.poll(input(0)), None);
+        assert_eq!(away.poll(input(1_499)), None);
+        assert_eq!(away.poll(input(1_500)), Some(RingHideReason::CursorAway));
+    }
+
+    #[test]
+    fn ring_close_monitor_stalls_when_native_over_events_stop_and_hide_is_idempotent() {
+        let mut monitor = RingCloseMonitor::new(0, (0, 0), false);
+        monitor.record_native_over(100);
+        monitor.record_native_over(200);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 601,
+                cursor: (0, 0),
+                cursor_inside: true,
+                primary_button_down: true,
+                escape_pressed: false,
+            }),
+            Some(RingHideReason::NativeDragStalled)
+        );
+        assert_eq!(monitor.hide(RingHideReason::Escape), None);
     }
 }
