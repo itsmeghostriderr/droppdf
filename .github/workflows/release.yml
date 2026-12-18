@@ -1,0 +1,138 @@
+name: Release Desktop Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.1.0)'
+        required: false
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-22.04
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=${{ inputs.tag || 'v0.1.0' }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            librsvg2-dev \
+            libayatana-appindicator3-dev \
+            patchelf
+
+      - name: Install npm dependencies
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build Tauri app & publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_GITHUB_REPO: ${{ github.repository }}
+        with:
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: 'DropPDF ${{ env.RELEASE_TAG }}'
+          releaseBody: '100% offline, local-first PDF & image toolkit. Originals never leave your device.'
+          releaseDraft: false
+          prerelease: false
+
+      - name: Upload stable Windows installer filenames
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ env.RELEASE_TAG }}"
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $msiDir = "src-tauri/target/release/bundle/msi"
+
+          $exe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          $msi = Get-ChildItem -Path $msiDir -Filter "*.msi" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+
+          if (-not $exe) {
+            Write-Error "Expected NSIS *-setup.exe was not produced in $nsisDir"
+            exit 1
+          }
+          if (-not $msi) {
+            Write-Error "Expected MSI *.msi was not produced in $msiDir"
+            exit 1
+          }
+
+          New-Item -ItemType Directory -Force -Path "release-uploads" | Out-Null
+          Copy-Item $exe.FullName "release-uploads/DropPDF-Setup.exe" -Force
+          Copy-Item $msi.FullName "release-uploads/DropPDF-Setup.msi" -Force
+
+          gh release upload $tag "release-uploads/DropPDF-Setup.exe" "release-uploads/DropPDF-Setup.msi" --clobber
+
+      - name: Upload stable Linux installer filenames
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APPIMAGE=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name "*.AppImage" | head -n 1 || true)
+          DEB=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -type f -name "*.deb" | head -n 1 || true)
+
+          if [ -z "$APPIMAGE" ]; then
+            echo "ERROR: Expected *.AppImage was not produced in src-tauri/target/release/bundle/appimage" >&2
+            exit 1
+          fi
+          if [ -z "$DEB" ]; then
+            echo "ERROR: Expected *.deb was not produced in src-tauri/target/release/bundle/deb" >&2
+            exit 1
+          fi
+
+          mkdir -p release-uploads
+          cp "$APPIMAGE" "release-uploads/DropPDF.AppImage"
+          cp "$DEB" "release-uploads/DropPDF.deb"
+
+          gh release upload "$RELEASE_TAG" "release-uploads/DropPDF.AppImage" "release-uploads/DropPDF.deb" --clobber

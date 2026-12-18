@@ -85,9 +85,20 @@ export default function App() {
     setRoute(nextPath);
   }, []);
 
-  // Redirect standalone PWA / Tauri root '/' directly to '/app'
+  // Redirect standalone PWA / Tauri root '/' directly to '/app' and restore static 404 SPA redirects
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    try {
+      const pendingRedirect = sessionStorage.getItem('droppdf:spa-redirect');
+      if (pendingRedirect) {
+        sessionStorage.removeItem('droppdf:spa-redirect');
+        const nextRoute = resolveRoute(pendingRedirect.split('?')[0].split('#')[0]);
+        navigateTo(nextRoute, true);
+        return;
+      }
+    } catch {
+      // ignore sessionStorage failures
+    }
     if (window.location.pathname === '/' && isStandaloneOrDesktop()) {
       navigateTo('/app', true);
     }

@@ -9,6 +9,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { GITHUB_REPO, isRepoConfigured } from '../config/releases';
+import { isTauriRuntime } from '../engine/native';
 import { TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
 import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
@@ -121,6 +123,8 @@ export function LandingPage({
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const t = TRANSLATIONS[language];
+  const inTauri = isTauriRuntime();
+  const repoHref = isRepoConfigured() ? `https://github.com/${GITHUB_REPO}` : 'https://github.com';
 
   const toggleQuickTheme = () => {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
@@ -155,12 +159,14 @@ export function LandingPage({
             >
               {t.landing.navDemo}
             </a>
-            <a
-              href="#download"
-              className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
-            >
-              {t.landing.navDownload}
-            </a>
+            {!inTauri && (
+              <a
+                href="#download"
+                className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
+              >
+                {t.landing.navDownload}
+              </a>
+            )}
             <a
               href="#faq"
               className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
@@ -225,11 +231,11 @@ export function LandingPage({
             {t.landing.heroSub}
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <DownloadApp onLaunchApp={onOpenApp} />
+          <div className="mt-7 flex flex-col items-center gap-4">
+            <DownloadApp align="center" showSecondaryLinks={true} />
             <a
               href="#demo"
-              className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-text)] transition whitespace-nowrap"
+              className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] transition whitespace-nowrap"
             >
               <span>{t.landing.tryBelow}</span>
               <ArrowDown className="w-4 h-4 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]" />
@@ -315,38 +321,40 @@ export function LandingPage({
           ))}
         </section>
 
-        {/* 5. WORKS FROM ANYWHERE IN WINDOWS */}
-        <section id="download" className="mx-auto max-w-[1040px] px-4 sm:px-6 py-12">
-          <div className="win-card p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 items-center gap-8">
-            <div className="md:col-span-6 space-y-4">
-              <h2 className="text-2xl font-bold text-[var(--color-text)]">
-                Works from anywhere in Windows
-              </h2>
-              <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-                Summon the radial tool ring without interrupting your folder workflow:
-              </p>
-              <ul className="space-y-2 text-sm text-[var(--color-text)]">
-                <li>1. Drag any PDF, image, or Office document onto DropPDF</li>
-                <li>
-                  2. Press <kbd className="px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] font-mono text-xs">Ctrl+Shift+D</kbd> from any window
-                </li>
-                <li>3. Right-click files in Explorer &rarr; Send to DropPDF</li>
-              </ul>
-              <div className="pt-2">
-                <DownloadApp onLaunchApp={onOpenApp} />
+        {/* 5. WORKS FROM ANYWHERE IN WINDOWS (hidden inside Tauri desktop app) */}
+        {!inTauri && (
+          <section id="download" className="mx-auto max-w-[1040px] px-4 sm:px-6 py-12">
+            <div className="win-card p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 items-center gap-8">
+              <div className="md:col-span-6 space-y-4">
+                <h2 className="text-2xl font-bold text-[var(--color-text)]">
+                  Works from anywhere in Windows
+                </h2>
+                <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
+                  Summon the radial tool ring without interrupting your folder workflow:
+                </p>
+                <ul className="space-y-2 text-sm text-[var(--color-text)]">
+                  <li>1. Drag any PDF, image, or Office document onto DropPDF</li>
+                  <li>
+                    2. Press <kbd className="px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] font-mono text-xs">Ctrl+Shift+D</kbd> from any window
+                  </li>
+                  <li>3. Right-click files in Explorer &rarr; Send to DropPDF</li>
+                </ul>
+                <div className="pt-2">
+                  <DownloadApp align="start" showSecondaryLinks={true} />
+                </div>
+              </div>
+              <div className="md:col-span-6">
+                <Suspense
+                  fallback={
+                    <div className="win-card h-[290px] w-full bg-[var(--color-surface-muted)]/60" />
+                  }
+                >
+                  <LazyWindowsRingIllustration />
+                </Suspense>
               </div>
             </div>
-            <div className="md:col-span-6">
-              <Suspense
-                fallback={
-                  <div className="win-card h-[290px] w-full bg-[var(--color-surface-muted)]/60" />
-                }
-              >
-                <LazyWindowsRingIllustration />
-              </Suspense>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* 6. ALL 22 TOOLS GRID BY CATEGORY */}
         <section id="tools" className="mx-auto max-w-[1040px] px-4 sm:px-6 py-10">
@@ -521,7 +529,7 @@ export function LandingPage({
           </div>
           <div className="flex items-center gap-4">
             <a
-              href="https://github.com"
+              href={repoHref}
               target="_blank"
               rel="noreferrer"
               className="hover:text-[var(--color-text)] hover:underline underline-offset-4"

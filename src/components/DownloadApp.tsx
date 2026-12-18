@@ -1,211 +1,306 @@
-import { ArrowRight, CheckCircle2, Download, Laptop, Monitor, ShieldAlert, Terminal, X } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, CheckCircle2, Download, Laptop } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  formatReleaseBytes,
+  getLatestRelease,
+  GITHUB_REPO,
+  isRepoConfigured,
+  type LatestReleaseInfo,
+  linuxAppImageUrl,
+  linuxDebUrl,
+  releasesPageUrl,
+  windowsExeUrl,
+  windowsMsiUrl,
+} from '../config/releases';
+import { isTauriRuntime } from '../engine/native';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export interface DownloadAppProps {
   label?: string;
   className?: string;
-  onLaunchApp?: () => void;
+  align?: 'center' | 'start';
+  showSecondaryLinks?: boolean;
 }
 
 export function DownloadApp({
   label = 'Download for Windows',
   className = '',
-  onLaunchApp,
+  align = 'center',
+  showSecondaryLinks = true,
 }: DownloadAppProps) {
-  const [open, setOpen] = useState(false);
-  const [platformTab, setPlatformTab] = useState<'windows' | 'linux' | 'pwa'>('windows');
+  const configured = isRepoConfigured();
+  const inTauri = isTauriRuntime();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
-  const handleAction = () => {
-    setOpen(true);
+  const [release, setRelease] = useState<LatestReleaseInfo | null>(null);
+  const [releaseNotReady, setReleaseNotReady] = useState(false);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (inTauri || !configured) return;
+    let active = true;
+    getLatestRelease().then((info) => {
+      if (active) setRelease(info);
+    });
+    return () => {
+      active = false;
+    };
+  }, [inTauri, configured]);
+
+  // Inside Tauri desktop app, hide the entire installer download section
+  if (inTauri) return null;
+
+  const handleDirectDownloadClick = async (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    url: string,
+    filename: string,
+    knownAvailable: boolean,
+  ) => {
+    setReleaseNotReady(false);
+    if (knownAvailable) {
+      // Allow native <a href download> directly
+      return;
+    }
+
+    // Release metadata returned null or lacked this asset — verify before navigating to 404
+    e.preventDefault();
+    try {
+      const apiResp = await fetch(
+        `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+        { headers: { Accept: 'application/vnd.github+json' } },
+      );
+      if (apiResp.status === 404) {
+        setReleaseNotReady(true);
+        return;
+      }
+      if (apiResp.ok) {
+        const refreshed = await getLatestRelease({ forceRefresh: true });
+        setRelease(refreshed);
+        const hasAsset =
+          (filename.endsWith('.exe') && refreshed?.assets.exeBytes !== null) ||
+          (filename.endsWith('.msi') && refreshed?.assets.msiBytes !== null) ||
+          (filename.endsWith('.AppImage') && refreshed?.assets.appImageBytes !== null) ||
+          (filename.endsWith('.deb') && refreshed?.assets.debBytes !== null);
+        if (!hasAsset) {
+          setReleaseNotReady(true);
+          return;
+        }
+      }
+    } catch {
+      // Network/CORS blocked: still attempt the direct download link
+    }
+
+    const tempLink = document.createElement('a');
+    tempLink.href = url;
+    tempLink.download = filename;
+    document.body.appendChild(tempLink);
+    tempLink.click();
+    tempLink.remove();
   };
 
+  const exeSizeLabel = formatReleaseBytes(release?.assets.exeBytes);
+  const msiSizeLabel = formatReleaseBytes(release?.assets.msiBytes);
+  const appImageSizeLabel = formatReleaseBytes(release?.assets.appImageBytes);
+  const debSizeLabel = formatReleaseBytes(release?.assets.debBytes);
+
+  const alignItemsClass = align === 'center' ? 'items-center text-center' : 'items-start text-left';
+  const justifyClass = align === 'center' ? 'justify-center' : 'justify-start';
+
   return (
-    <>
-      <button
-        type="button"
-        onClick={handleAction}
-        className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] hover:brightness-95 px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm transition cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] ${className}`}
-      >
-        <Download className="w-4 h-4 shrink-0" />
-        <span>{label}</span>
-      </button>
-
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          onClick={() => setOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Download DropPDF Desktop or Install Offline App"
-        >
-          <div
-            className="win-card w-full max-w-lg max-h-[88vh] overflow-y-auto p-6"
-            onClick={(e) => e.stopPropagation()}
+    <div className={`flex flex-col ${alignItemsClass} gap-2.5`}>
+      {/* Primary Windows Installer CTA */}
+      <div className={`flex flex-wrap items-center ${justifyClass} gap-3`}>
+        {!configured ? (
+          <button
+            type="button"
+            disabled
+            title="Desktop installer repository is not configured yet"
+            className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-surface-muted)] border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text-muted)] cursor-not-allowed whitespace-nowrap ${className}`}
           >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--color-border)]">
-              <div>
-                <h2 className="text-lg font-bold text-[var(--color-text)]">
-                  Get DropPDF on your device
-                </h2>
-                <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                  100% offline · No account · No telemetry
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close download modal"
-                className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <Download className="w-4 h-4 shrink-0" />
+            <span>Coming soon</span>
+          </button>
+        ) : (
+          <a
+            href={windowsExeUrl}
+            download="DropPDF-Setup.exe"
+            onClick={(e) =>
+              handleDirectDownloadClick(
+                e,
+                windowsExeUrl,
+                'DropPDF-Setup.exe',
+                Boolean(release && release.assets.exeBytes !== null),
+              )
+            }
+            className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] hover:brightness-95 px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] ${className}`}
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{label}</span>
+          </a>
+        )}
 
-            {/* Platform selector tabs */}
-            <div className="mt-4 grid grid-cols-3 gap-2 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
-              <button
-                type="button"
-                onClick={() => setPlatformTab('windows')}
-                className={`flex items-center justify-center gap-1.5 rounded-[9px] py-2 text-xs font-medium cursor-pointer ${
-                  platformTab === 'windows'
-                    ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
+        {configured && release && (
+          <span className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums">
+            {release.version}
+            {exeSizeLabel ? ` · ${exeSizeLabel}` : ''}
+          </span>
+        )}
+      </div>
+
+      {/* Friendly 404 / unpublished release notice */}
+      {releaseNotReady && (
+        <div
+          role="status"
+          className="inline-flex flex-wrap items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
+        >
+          <AlertCircle className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
+          <span>Installer is being prepared, check back soon.</span>
+          <a
+            href={releasesPageUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+          >
+            View releases
+          </a>
+        </div>
+      )}
+
+      {/* Secondary installer links + Install as web app */}
+      {showSecondaryLinks && (
+        <div className={`flex flex-wrap items-center ${justifyClass} gap-x-3 gap-y-1.5 text-xs text-[var(--color-text-muted)]`}>
+          {configured && (
+            <>
+              <a
+                href={windowsMsiUrl}
+                download="DropPDF-Setup.msi"
+                onClick={(e) =>
+                  handleDirectDownloadClick(
+                    e,
+                    windowsMsiUrl,
+                    'DropPDF-Setup.msi',
+                    Boolean(release && release.assets.msiBytes !== null),
+                  )
+                }
+                className="hover:text-[var(--color-text)] hover:underline underline-offset-4 tabular-nums"
               >
-                <Monitor className="w-3.5 h-3.5" />
-                <span>Windows</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPlatformTab('linux')}
-                className={`flex items-center justify-center gap-1.5 rounded-[9px] py-2 text-xs font-medium cursor-pointer ${
-                  platformTab === 'linux'
-                    ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
+                .msi{msiSizeLabel ? ` (${msiSizeLabel})` : ''}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={linuxAppImageUrl}
+                download="DropPDF.AppImage"
+                onClick={(e) =>
+                  handleDirectDownloadClick(
+                    e,
+                    linuxAppImageUrl,
+                    'DropPDF.AppImage',
+                    Boolean(release && release.assets.appImageBytes !== null),
+                  )
+                }
+                className="hover:text-[var(--color-text)] hover:underline underline-offset-4 tabular-nums"
               >
-                <Terminal className="w-3.5 h-3.5" />
-                <span>Linux</span>
-              </button>
+                Linux AppImage{appImageSizeLabel ? ` (${appImageSizeLabel})` : ''}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={linuxDebUrl}
+                download="DropPDF.deb"
+                onClick={(e) =>
+                  handleDirectDownloadClick(
+                    e,
+                    linuxDebUrl,
+                    'DropPDF.deb',
+                    Boolean(release && release.assets.debBytes !== null),
+                  )
+                }
+                className="hover:text-[var(--color-text)] hover:underline underline-offset-4 tabular-nums"
+              >
+                Linux .deb{debSizeLabel ? ` (${debSizeLabel})` : ''}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={releasesPageUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[var(--color-text)] hover:underline underline-offset-4"
+              >
+                All downloads
+              </a>
+            </>
+          )}
+
+          {isInstallable && (
+            <>
+              {configured && <span aria-hidden="true">·</span>}
               <button
                 type="button"
-                onClick={() => setPlatformTab('pwa')}
-                className={`flex items-center justify-center gap-1.5 rounded-[9px] py-2 text-xs font-medium cursor-pointer ${
-                  platformTab === 'pwa'
-                    ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
+                onClick={install}
+                className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer"
               >
                 <Laptop className="w-3.5 h-3.5" />
-                <span>Offline App</span>
+                <span>Install as web app</span>
               </button>
-            </div>
+            </>
+          )}
 
-            {platformTab === 'windows' && (
-              <div className="mt-5 space-y-4">
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/55 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[var(--color-text)]">
-                      Windows 10 &amp; 11 (x64 · Tauri Desktop)
-                    </span>
-                    <span className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                      v0.1.0
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                    Includes global <kbd className="px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)] font-mono">Ctrl+Shift+D</kbd> ring launcher, File Explorer context menu integration, and local WASM/native processing with zero network access.
-                  </p>
-                  <div className="mt-3 rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-border)] p-3 text-[11px] font-mono text-[var(--color-text)]">
-                    npm run build &amp;&amp; cargo tauri build
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--color-border)] p-3.5 text-xs text-[var(--color-text-muted)]">
-                  <ShieldAlert className="w-4 h-4 shrink-0 text-[var(--color-accent)] mt-0.5" />
-                  <div>
-                    <strong className="text-[var(--color-text)]">First open on Windows:</strong>{' '}
-                    Community builds without a paid EV certificate may show Microsoft SmartScreen. Click <em>More info</em> then <em>Run anyway</em>.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {platformTab === 'linux' && (
-              <div className="mt-5 space-y-4">
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/55 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[var(--color-text)]">
-                      Linux Desktop (.AppImage / .deb)
-                    </span>
-                    <span className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                      v0.1.0
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                    Uses the identical React + TypeScript interface over WebKitGTK and Rust IPC (`src-tauri/`). Build locally for Ubuntu, Fedora, or Arch.
-                  </p>
-                  <div className="mt-3 rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-border)] p-3 text-[11px] font-mono text-[var(--color-text)]">
-                    cargo tauri build --bundles appimage,deb
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {platformTab === 'pwa' && (
-              <div className="mt-5 space-y-3">
-                <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/55 p-4">
-                  <p className="text-sm font-semibold text-[var(--color-text)]">
-                    Install directly from your browser
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                    Installs DropPDF as a standalone desktop window with all 22 tools, OCR language packs, and background removal cached offline.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-4 border-t border-[var(--color-border)]">
-              {isInstallable && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await install();
-                    setOpen(false);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-4 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Install Offline Desktop App (PWA)</span>
-                </button>
-              )}
-              {isInstalled && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Installed offline on this device</span>
-                </span>
-              )}
-              {isIOS && !isInstallable && !isInstalled && (
-                <span className="text-xs text-[var(--color-text-muted)]">
-                  Safari: Share &rarr; Add to Home Screen
-                </span>
-              )}
+          {isIOS && !isInstallable && !isInstalled && (
+            <>
+              {configured && <span aria-hidden="true">·</span>}
               <button
                 type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onLaunchApp?.();
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] hover:brightness-95 px-4 py-2.5 text-xs font-semibold text-[#1B2A2A] transition cursor-pointer"
+                onClick={() => setShowIOSGuide(true)}
+                className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer"
               >
-                <span>Open All 22 Tools Now</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <Laptop className="w-3.5 h-3.5" />
+                <span>Install as web app</span>
               </button>
-            </div>
+            </>
+          )}
+
+          {isInstalled && (
+            <>
+              {configured && <span aria-hidden="true">·</span>}
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Web app installed</span>
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Honest SmartScreen note (no build commands exposed to visitors) */}
+      <p className="text-[11px] text-[var(--color-text-muted)]">
+        Windows may warn because the app is not code-signed yet. Click More info &rarr; Run anyway.
+      </p>
+
+      {showIOSGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 text-left"
+          onClick={() => setShowIOSGuide(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Install DropPDF as web app on iOS"
+        >
+          <div className="win-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-semibold text-[var(--color-text)]">
+              Install DropPDF as web app
+            </h3>
+            <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed">
+              1. Tap <strong>Share</strong> in Safari.<br />
+              2. Tap <strong>Add to Home Screen</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(false)}
+              className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

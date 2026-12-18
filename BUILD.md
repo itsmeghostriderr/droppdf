@@ -118,4 +118,19 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
 
 ## 6. Switching On Native Sidecars
 
-`src/engine/native/index.ts` and `src/platform/tauri.ts` isolate all desktop IPC behind the same `PdfEngine` and `PlatformBridge` interfaces with zero OS-specific code in UI components. To wire native CLI sidecars in `src-tauri/src/lib.rs`, replace `dispatch_sidecar_notice` with invocations via `sidecars::resolve_sidecar` for `qpdf`, `pymupdf`, `tesseract`, `libreoffice` (`soffice --headless --convert-to pdf`), and `rembg`.
+`src/engine/native/index.ts` and `src/platform/tauri.ts` isolate all desktop IPC behind the same `PdfEngine` and `PlatformBridge` interfaces with zero OS-specific code in UI components. Missing native sidecars fall back seamlessly to the bundled `BrowserPdfEngine` so desktop builds work out of the box. To wire native CLI sidecars in `src-tauri/src/lib.rs`, replace `dispatch_sidecar_notice` with invocations via `sidecars::resolve_sidecar` for `qpdf`, `pymupdf`, `tesseract`, `libreoffice` (`soffice --headless --convert-to pdf`), and `rembg`.
+
+---
+
+## 7. Automated GitHub Releases & Website Hosting
+
+1. Put your username in `src/config/releases.ts` (or set `VITE_GITHUB_REPO` in your hosting environment).
+2. In GitHub: **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
+3. Run:
+   ```bash
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+4. Wait for the Actions run to finish; the release is published automatically with `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
+5. Host the website (Cloudflare Pages / Netlify / GitHub Pages: build `npm run build`, output `dist`, SPA fallback already included via `public/_redirects` and `public/404.html`).
+6. Test the Download button on the live site.
+
