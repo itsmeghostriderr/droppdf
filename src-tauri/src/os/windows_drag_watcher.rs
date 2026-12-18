@@ -1,7 +1,7 @@
 //! Isolated Windows global drag watcher using WH_MOUSE_LL + Shell COM selection.
 //! Hook callback only forwards minimal mouse coordinates across a channel and returns immediately.
 
-#[cfg(target_os = "windows")]
+#[cfg(windows)]
 mod imp {
     use crate::os::diagnostics::SharedDiagnostics;
     use crate::os::overlay_window::{
@@ -9,33 +9,31 @@ mod imp {
     };
     use crate::os::ring_state::{classify_selection, DragRingMachine, DragRingPhase};
     use crate::os::settings_store::DesktopRingSettings;
-    use std::mem::ManuallyDrop;
-    use std::path::Path;
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::{Arc, Mutex, OnceLock};
     use std::time::{Duration, Instant};
     use tauri::{AppHandle, Manager};
-    use windows::core::Interface;
-    use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+    use windows::core::{Interface, VARIANT};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
-        COINIT_DISABLE_OLE1DDE, VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_EMPTY, VT_I4,
+        CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_ALL,
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_MENU, VK_SHIFT,
     };
     use windows::Win32::UI::Shell::{
-        FolderItems, IShellFolderViewDual, IShellWindows, ShellWindows, CSIDL_DESKTOP,
-        SWC_DESKTOP, SWFO_NEEDDISPATCH,
+        FolderItems, IShellFolderViewDual, IShellWindows, IWebBrowser2, ShellWindows,
+        CSIDL_DESKTOP, SWC_DESKTOP, SWFO_NEEDDISPATCH,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetAncestor, GetClassNameW, GetCursorPos,
         GetForegroundWindow, GetMessageW, SetWindowsHookExW, TranslateMessage,
-        UnhookWindowsHookEx, GA_ROOT, HHOOK, MSLLHOOKSTRUCT, MSG, WH_MOUSE_LL, WM_LBUTTONDOWN,
-        WM_LBUTTONUP, WM_MOUSEMOVE,
+        UnhookWindowsHookEx, WindowFromPoint, GA_ROOT, MSLLHOOKSTRUCT, MSG, WH_MOUSE_LL,
+        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
     };
-    use windows::Win32::Web::InternetExplorer::IWebBrowser2;
 
     #[derive(Debug, Clone, Copy)]
     enum RawMouseEvent {
@@ -51,7 +49,7 @@ mod imp {
         w_param: WPARAM,
         l_param: LPARAM,
     ) -> LRESULT {
-        if n_code >= 0 {
+        if n_code >= 0 && l_param.0 != 0 {
             let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
             let ev = match w_param.0 as u32 {
                 WM_LBUTTONDOWN => Some(RawMouseEvent::LButtonDown {
@@ -79,7 +77,7 @@ mod imp {
                 }
             }
         }
-        CallNextHookEx(HHOOK(std::ptr::null_mut()), n_code, w_param, l_param)
+        CallNextHookEx(None, n_code, w_param, l_param)
     }
 
     fn window_class_name(hwnd: HWND) -> String {
@@ -103,7 +101,7 @@ mod imp {
 
     fn detect_explorer_or_desktop_at(x: i32, y: i32) -> Option<(ShellTarget, String)> {
         unsafe {
-            let hwnd = windows::Win32::UI::WindowsAndMessaging::WindowFromPoint(POINT { x, y });
+            let hwnd = WindowFromPoint(POINT { x, y });
             if hwnd.0.is_null() {
                 return None;
             }
@@ -139,49 +137,21 @@ mod imp {
         }
     }
 
-    fn make_i4_variant(val: i32) -> VARIANT {
-        let vt = ManuallyDrop::new(VARIANT_0_0 {
-            vt: VT_I4,
-            wReserved1: 0,
-            wReserved2: 0,
-            wReserved3: 0,
-            Anonymous: VARIANT_0_0_0 { lVal: val },
-        });
-        VARIANT {
-            Anonymous: VARIANT_0 { Anonymous: vt },
-        }
-    }
-
-    fn make_empty_variant() -> VARIANT {
-        let vt = ManuallyDrop::new(VARIANT_0_0 {
-            vt: VT_EMPTY,
-            wReserved1: 0,
-            wReserved2: 0,
-            wReserved3: 0,
-            Anonymous: VARIANT_0_0_0 { llVal: 0 },
-        });
-        VARIANT {
-            Anonymous: VARIANT_0 { Anonymous: vt },
-        }
-    }
-
-    unsafe fn extract_paths_from_browser(browser: &IWebBrowser2) -> Vec<String> {
-        let mut out = Vec::new();
-        let Ok(doc) = browser.Document() else {
-            return out;
-        };
-        let Ok(view) = doc.cast::<IShellFolderViewDual>() else {
-            return out;
-        };
-        let Ok(items): Result<FolderItems, _> = view.SelectedItems() else {
-            return out;
-        };
+    unsafe fn extract_paths_from_browser(browser: &IWebBrowser2) -> Result<Vec<PathBuf>, String> {
+        let doc = browser
+            .Document()
+            .map_err(|e| format!("IWebBrowser2::Document failed: {e}"))?;
+        let view = doc
+            .cast::<IShellFolderViewDual>()
+            .map_err(|e| format!("Cast to IShellFolderViewDual failed: {e}"))?;
+        let items: FolderItems = view
+            .SelectedItems()
+            .map_err(|e| format!("IShellFolderViewDual::SelectedItems failed: {e}"))?;
         let count = items.Count().unwrap_or(0);
+        let mut out = Vec::new();
         for idx in 0..count {
-            let mut vt_idx = make_i4_variant(idx);
-            let item_res = items.Item(&vt_idx);
-            ManuallyDrop::drop(&mut vt_idx.Anonymous.Anonymous);
-            if let Ok(item) = item_res {
+            let vt_idx = VARIANT::from(idx);
+            if let Ok(item) = items.Item(&vt_idx) {
                 if let Ok(is_folder) = item.IsFolder() {
                     if is_folder.as_bool() {
                         continue;
@@ -189,16 +159,19 @@ mod imp {
                 }
                 if let Ok(bstr_path) = item.Path() {
                     let s = bstr_path.to_string();
-                    if !s.is_empty() && !Path::new(&s).is_dir() {
-                        out.push(s);
+                    if !s.is_empty() {
+                        let pb = PathBuf::from(&s);
+                        if !pb.is_dir() {
+                            out.push(pb);
+                        }
                     }
                 }
             }
         }
-        out
+        Ok(out)
     }
 
-    fn read_shell_selection_for_target(target: &ShellTarget) -> Result<Vec<String>, String> {
+    fn read_shell_selection_for_target(target: &ShellTarget) -> Result<Vec<PathBuf>, String> {
         unsafe {
             let shell_windows: IShellWindows =
                 CoCreateInstance(&ShellWindows, None, CLSCTX_ALL)
@@ -206,47 +179,46 @@ mod imp {
 
             match target {
                 ShellTarget::Desktop => {
-                    let mut vt_loc = make_i4_variant(CSIDL_DESKTOP as i32);
-                    let mut vt_empty = make_empty_variant();
+                    let vt_loc = VARIANT::from(CSIDL_DESKTOP as i32);
+                    let vt_empty = VARIANT::default();
                     let mut hwnd_out: i32 = 0;
-                    let mut disp_out = None;
-                    let res = shell_windows.FindWindowSW(
-                        &vt_loc,
-                        &vt_empty,
-                        SWC_DESKTOP,
-                        &mut hwnd_out,
-                        SWFO_NEEDDISPATCH,
-                        &mut disp_out,
-                    );
-                    ManuallyDrop::drop(&mut vt_loc.Anonymous.Anonymous);
-                    ManuallyDrop::drop(&mut vt_empty.Anonymous.Anonymous);
-                    res.map_err(|e| format!("FindWindowSW desktop failed: {e}"))?;
+                    let disp: IDispatch = shell_windows
+                        .FindWindowSW(
+                            &vt_loc,
+                            &vt_empty,
+                            SWC_DESKTOP,
+                            &mut hwnd_out,
+                            SWFO_NEEDDISPATCH,
+                        )
+                        .map_err(|e| format!("FindWindowSW desktop failed: {e}"))?;
 
-                    if let Some(disp) = disp_out {
-                        if let Ok(browser) = disp.cast::<IWebBrowser2>() {
-                            return Ok(extract_paths_from_browser(&browser));
-                        }
-                    }
-                    Ok(Vec::new())
+                    let browser: IWebBrowser2 = disp
+                        .cast()
+                        .map_err(|e| format!("Desktop dispatch cast to IWebBrowser2 failed: {e}"))?;
+                    extract_paths_from_browser(&browser)
                 }
                 ShellTarget::Explorer(target_hwnd) => {
-                    let count = shell_windows.Count().unwrap_or(0);
-                    let mut fallback_paths: Option<Vec<String>> = None;
+                    let count = shell_windows
+                        .Count()
+                        .map_err(|e| format!("IShellWindows::Count failed: {e}"))?;
+                    let mut fallback_paths: Option<Vec<PathBuf>> = None;
 
                     for i in 0..count {
-                        let mut vt_idx = make_i4_variant(i);
-                        let item_res = shell_windows.Item(&vt_idx);
-                        ManuallyDrop::drop(&mut vt_idx.Anonymous.Anonymous);
-                        let Ok(disp) = item_res else { continue };
+                        let vt_idx = VARIANT::from(i);
+                        let Ok(disp) = shell_windows.Item(&vt_idx) else {
+                            continue;
+                        };
                         let Ok(browser) = disp.cast::<IWebBrowser2>() else {
                             continue;
                         };
-                        let paths = extract_paths_from_browser(&browser);
+                        let Ok(paths) = extract_paths_from_browser(&browser) else {
+                            continue;
+                        };
                         if paths.is_empty() {
                             continue;
                         }
                         if let Ok(h) = browser.HWND() {
-                            if h.0 == *target_hwnd {
+                            if (h.0 as isize) == *target_hwnd {
                                 return Ok(paths);
                             }
                         }
@@ -270,7 +242,11 @@ mod imp {
             } else {
                 ShellTarget::Explorer(fg.0 as isize)
             };
-            let res = read_shell_selection_for_target(&target).unwrap_or_default();
+            let res = read_shell_selection_for_target(&target)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|p| p.to_string_lossy().to_string())
+                .collect();
             CoUninitialize();
             res
         }
@@ -321,7 +297,7 @@ mod imp {
                 let hook = SetWindowsHookExW(
                     WH_MOUSE_LL,
                     Some(low_level_mouse_proc),
-                    HINSTANCE(std::ptr::null_mut()),
+                    None,
                     0,
                 );
                 match hook {
@@ -329,7 +305,7 @@ mod imp {
                         hook_flag_clone.store(true, Ordering::SeqCst);
                         diag_hook.set_watcher_status(true, true, "windows", None, None);
                         let mut msg = MSG::default();
-                        while GetMessageW(&mut msg, HWND(std::ptr::null_mut()), 0, 0).as_bool() {
+                        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                             let _ = TranslateMessage(&msg);
                             DispatchMessageW(&msg);
                         }
@@ -401,7 +377,11 @@ mod imp {
                                     {
                                         if let Some((ref target, ref win_cls)) = active_target {
                                             match read_shell_selection_for_target(target) {
-                                                Ok(paths) => {
+                                                Ok(path_bufs) => {
+                                                    let paths: Vec<String> = path_bufs
+                                                        .into_iter()
+                                                        .map(|p| p.to_string_lossy().to_string())
+                                                        .collect();
                                                     if let Some((group, valid_paths)) =
                                                         classify_selection(&paths)
                                                     {
@@ -518,10 +498,10 @@ mod imp {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(windows)]
 pub use imp::{get_cursor_position, get_foreground_explorer_selection, start_watcher};
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(windows))]
 pub fn start_watcher(
     _app: tauri::AppHandle,
     _settings_state: std::sync::Arc<std::sync::Mutex<crate::os::settings_store::DesktopRingSettings>>,
@@ -529,12 +509,12 @@ pub fn start_watcher(
 ) {
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(windows))]
 pub fn get_foreground_explorer_selection() -> Vec<String> {
     Vec::new()
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(windows))]
 pub fn get_cursor_position() -> (i32, i32) {
     (400, 400)
 }

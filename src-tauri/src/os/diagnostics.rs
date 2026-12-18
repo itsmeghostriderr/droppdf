@@ -65,13 +65,13 @@ impl SharedDiagnostics {
     }
 
     pub fn snapshot(&self, autostart_enabled: bool) -> DiagnosticsSnapshot {
-        let mut guard = self.inner.lock().expect("diagnostics mutex");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.autostart_enabled = autostart_enabled;
         guard.clone()
     }
 
     pub fn set_tray_created(&self, created: bool, err: Option<String>) {
-        let mut guard = self.inner.lock().expect("diagnostics mutex");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.tray_icon_created = created;
         if let Some(e) = err {
             guard.last_error = Some(e.clone());
@@ -91,7 +91,7 @@ impl SharedDiagnostics {
         note: Option<String>,
         err: Option<String>,
     ) {
-        let mut guard = self.inner.lock().expect("diagnostics mutex");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.watcher_running = running;
         guard.mouse_hook_installed = hook_installed;
         guard.platform = platform.to_string();
@@ -110,7 +110,7 @@ impl SharedDiagnostics {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let mut guard = self.inner.lock().expect("diagnostics mutex");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.last_drag = Some(LastDragInfo {
             timestamp_ms: ts,
             window_class: window_class.to_string(),
@@ -124,7 +124,7 @@ impl SharedDiagnostics {
     }
 
     pub fn record_error(&self, msg: &str) {
-        let mut guard = self.inner.lock().expect("diagnostics mutex");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.last_error = Some(msg.to_string());
         drop(guard);
         self.append_log(&format!("ERROR: {msg}"));
