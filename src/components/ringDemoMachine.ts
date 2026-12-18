@@ -1,5 +1,5 @@
-import type { ToolId } from '../engine/types';
 import { DEMO_RING_TOOL_IDS } from '../config/ringTools';
+import type { ToolId } from '../engine/types';
 
 export type RingDemoPhase =
   | 'idle'
@@ -10,6 +10,7 @@ export type RingDemoPhase =
 
 export interface RingDemoState {
   phase: RingDemoPhase;
+  isDragging: boolean;
   hasInteracted: boolean;
   pointer: { x: number; y: number };
   ringCenter: { x: number; y: number };
@@ -20,6 +21,13 @@ export interface RingDemoState {
 
 export type RingDemoAction =
   | { type: 'PICK_UP'; x: number; y: number }
+  | {
+      type: 'START_DRAG';
+      x: number;
+      y: number;
+      ringCenter: { x: number; y: number };
+      hoveredToolId?: ToolId | null;
+    }
   | { type: 'MOVE_POINTER'; x: number; y: number; hoveredToolId: ToolId | null }
   | { type: 'TAP_OPEN_RING'; x: number; y: number }
   | { type: 'KEY_OPEN_RING'; x: number; y: number }
@@ -30,6 +38,7 @@ export type RingDemoAction =
 
 export const INITIAL_RING_DEMO_STATE: RingDemoState = {
   phase: 'idle',
+  isDragging: false,
   hasInteracted: false,
   pointer: { x: 0, y: 0 },
   ringCenter: { x: 0, y: 0 },
@@ -47,19 +56,29 @@ export function ringDemoReducer(
       return {
         ...state,
         phase: 'picked-up',
-        hasInteracted: true,
+        isDragging: false,
         pointer: { x: action.x, y: action.y },
         ringCenter: { x: action.x, y: action.y },
         hoveredToolId: null,
         activeResultToolId: null,
       };
 
+    case 'START_DRAG': {
+      const hovered = action.hoveredToolId ?? null;
+      return {
+        ...state,
+        phase: hovered ? 'hover-segment' : 'ring-open',
+        isDragging: true,
+        hasInteracted: true,
+        pointer: { x: action.x, y: action.y },
+        ringCenter: { x: action.ringCenter.x, y: action.ringCenter.y },
+        hoveredToolId: hovered,
+        activeResultToolId: null,
+      };
+    }
+
     case 'MOVE_POINTER': {
-      if (
-        state.phase !== 'picked-up' &&
-        state.phase !== 'ring-open' &&
-        state.phase !== 'hover-segment'
-      ) {
+      if (state.phase !== 'ring-open' && state.phase !== 'hover-segment') {
         return state;
       }
       const nextPhase: RingDemoPhase = action.hoveredToolId
@@ -77,6 +96,7 @@ export function ringDemoReducer(
       return {
         ...state,
         phase: 'ring-open',
+        isDragging: false,
         hasInteracted: true,
         pointer: { x: action.x, y: action.y },
         ringCenter: { x: action.x, y: action.y },
@@ -89,6 +109,7 @@ export function ringDemoReducer(
       return {
         ...state,
         phase: 'hover-segment',
+        isDragging: false,
         hasInteracted: true,
         pointer: { x: action.x, y: action.y },
         ringCenter: { x: action.x, y: action.y },
@@ -113,11 +134,7 @@ export function ringDemoReducer(
     }
 
     case 'HOVER_SEGMENT': {
-      if (
-        state.phase !== 'ring-open' &&
-        state.phase !== 'hover-segment' &&
-        state.phase !== 'picked-up'
-      ) {
+      if (state.phase !== 'ring-open' && state.phase !== 'hover-segment') {
         return state;
       }
       const idx = action.toolId
@@ -137,12 +154,15 @@ export function ringDemoReducer(
         return {
           ...state,
           phase: 'idle',
+          isDragging: false,
           hoveredToolId: null,
+          activeResultToolId: null,
         };
       }
       return {
         ...state,
         phase: 'result-animating',
+        isDragging: false,
         hasInteracted: true,
         hoveredToolId: null,
         activeResultToolId: chosen,

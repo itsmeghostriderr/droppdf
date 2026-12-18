@@ -38,10 +38,10 @@ jobs:
             echo "RELEASE_TAG=${{ inputs.tag || 'v0.1.0' }}" >> "$GITHUB_ENV"
           fi
 
-      - name: Setup Node 20
+      - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
 
       - name: Setup Rust stable

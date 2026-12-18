@@ -1,17 +1,19 @@
 import { ArrowRight, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getRingToolsForDroppedFiles } from '../config/ringTools';
 import { TOOLS_CATALOG, type ToolDefinition } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
+import { clampRingToViewport } from './ringGeometry';
 import { ToolIcon } from './ToolIcon';
 
 export interface RadialDropRingDemoProps {
   open: boolean;
-  x: number;
-  y: number;
+  center: { x: number; y: number };
+  isDragging?: boolean;
   tools: ToolDefinition[];
   highlightedToolId: ToolId | null;
   centerTitle: string;
@@ -21,13 +23,17 @@ export interface RadialDropRingDemoProps {
   onClose: () => void;
 }
 
-export function RadialDropRing({
-  demoMode,
-  onSelectAppTool,
-}: {
+export interface RadialDropRingProps {
+  center?: { x: number; y: number };
   demoMode?: RadialDropRingDemoProps;
   onSelectAppTool?: (toolId: ToolId) => void;
-}) {
+}
+
+export function RadialDropRing({
+  center,
+  demoMode,
+  onSelectAppTool,
+}: RadialDropRingProps) {
   const ring = useAppStore((s) => s.ring);
   const closeRing = useAppStore((s) => s.closeRing);
   const openTool = useAppStore((s) => s.openTool);
@@ -36,6 +42,10 @@ export function RadialDropRing({
 
   const [showAllTools, setShowAllTools] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    vh: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const isOpen = demoMode ? demoMode.open : ring.open;
@@ -43,6 +53,15 @@ export function RadialDropRing({
     () => (demoMode ? demoMode.tools : getRingToolsForDroppedFiles(ring.files)),
     [demoMode, ring.files],
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -80,17 +99,13 @@ export function RadialDropRing({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, demoMode, focusedIdx, ringTools.length, closeRing]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const ringRadius = vw < 640 ? 112 : 142;
-  const pad = ringRadius + 60;
-
-  const rawX = demoMode ? demoMode.x : ring.x;
-  const rawY = demoMode ? demoMode.y : ring.y;
-  const cx = demoMode ? rawX : Math.min(Math.max(rawX || vw / 2, pad), Math.max(pad, vw - pad));
-  const cy = demoMode ? rawY : Math.min(Math.max(rawY || vh / 2, pad), Math.max(pad, vh - pad));
+  const rawCenter = center ?? (demoMode ? demoMode.center : { x: ring.x, y: ring.y });
+  const layout = clampRingToViewport(rawCenter.x, rawCenter.y, viewport.vw, viewport.vh);
+  const ringRadius = layout.baseRadius;
+  const cx = layout.x;
+  const cy = layout.y;
   const totalBytes = ring.files.reduce((acc, f) => acc + f.bytes.byteLength, 0);
 
   const handleSelectTool = (toolId: ToolId) => {
@@ -110,14 +125,25 @@ export function RadialDropRing({
     else closeRing();
   };
 
-  const containerClass = demoMode
-    ? 'pointer-events-none absolute inset-0 z-30'
-    : 'fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]';
+  const isDemoDragging = Boolean(demoMode?.isDragging);
+  const backdropClass = demoMode
+    ? isDemoDragging
+      ? 'pointer-events-none fixed inset-0 z-[9990]'
+      : 'fixed inset-0 z-[9990] bg-transparent'
+    : 'fixed inset-0 z-[9990] bg-black/30 backdrop-blur-[2px]';
 
-  return (
+  const ringStyle: CSSProperties & { '--ring-scale': number } = {
+    left: cx,
+    top: cy,
+    width: ringRadius * 2 + 116,
+    height: ringRadius * 2 + 116,
+    '--ring-scale': layout.scale,
+  };
+
+  const content = (
     <div
-      className={containerClass}
-      onClick={demoMode ? undefined : handleClose}
+      className={backdropClass}
+      onClick={isDemoDragging ? undefined : handleClose}
       role={demoMode ? undefined : 'dialog'}
       aria-modal={demoMode ? undefined : true}
       aria-label={t.ringHint}
@@ -166,13 +192,8 @@ export function RadialDropRing({
         </div>
       ) : (
         <div
-          className={`${demoMode ? 'absolute' : 'fixed'} animate-ring-in pointer-events-auto`}
-          style={{
-            left: cx,
-            top: cy,
-            width: ringRadius * 2 + 116,
-            height: ringRadius * 2 + 116,
-          }}
+          className={`fixed animate-ring-in ${isDemoDragging ? 'pointer-events-none' : 'pointer-events-auto'}`}
+          style={ringStyle}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Subtle orbital ring guide */}
@@ -203,7 +224,7 @@ export function RadialDropRing({
               <button
                 type="button"
                 onClick={() => setShowAllTools(true)}
-                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] cursor-pointer whitespace-nowrap"
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] cursor-pointer whitespace-nowrap"
               >
                 <span>{t.ringAllTools}</span>
                 <ArrowRight className="w-3 h-3" />
@@ -236,12 +257,16 @@ export function RadialDropRing({
                 data-ring-tool={tool.id}
                 aria-label={label}
                 aria-pressed={isHighlighted}
-                onMouseEnter={() => demoMode?.onHoverTool(tool.id)}
-                onMouseLeave={() => demoMode?.onHoverTool(null)}
+                onMouseEnter={() => {
+                  if (!isDemoDragging) demoMode?.onHoverTool(tool.id);
+                }}
+                onMouseLeave={() => {
+                  if (!isDemoDragging) demoMode?.onHoverTool(null);
+                }}
                 onClick={() => handleSelectTool(tool.id)}
                 onFocus={() => {
                   setFocusedIdx(index);
-                  demoMode?.onHoverTool(tool.id);
+                  if (!isDemoDragging) demoMode?.onHoverTool(tool.id);
                 }}
                 style={{
                   left: `calc(50% + ${nodeX}px)`,
@@ -276,4 +301,6 @@ export function RadialDropRing({
       )}
     </div>
   );
+
+  return createPortal(content, document.body);
 }
