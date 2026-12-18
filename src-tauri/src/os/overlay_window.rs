@@ -371,9 +371,10 @@ pub fn hide_ring(app: &AppHandle, reason: RingHideReason) {
         {
             use raw_window_handle::{HasWindowHandle, RawWindowHandle};
             use windows::Win32::Foundation::HWND;
+            use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
             use windows::Win32::UI::WindowsAndMessaging::{
-                ReleaseCapture, SetWindowPos, ShowWindow, HWND_NOTOPMOST, SWP_NOMOVE, SWP_NOSIZE,
-                SWP_NOACTIVATE, SW_HIDE,
+                SetWindowPos, ShowWindow, HWND_NOTOPMOST, SWP_NOMOVE, SWP_NOSIZE, SWP_NOACTIVATE,
+                SW_HIDE,
             };
             if let Ok(handle) = win.window_handle() {
                 if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {

@@ -28,7 +28,7 @@ Follow these steps to publish automated Windows & Linux installers and host the 
 2. On GitHub, open **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Create and push a release tag:
    ```bash
-   git tag v0.1.0 && git push origin v0.1.0
+   git tag v0.1.4 && git push origin v0.1.4
    ```
 4. Wait for the **Release Desktop Installers** Actions run to finish; the GitHub Release and stable installer downloads (`DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, `DropPDF.deb`) are published automatically.
 5. Host the website (Cloudflare Pages / Netlify / GitHub Pages):
