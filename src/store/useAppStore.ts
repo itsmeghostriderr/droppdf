@@ -38,6 +38,7 @@ interface AppState {
   results: ResultHistoryItem[];
   settingsOpen: boolean;
   resultsOpen: boolean;
+  settingsTab: 'general' | 'ring' | 'about';
   previewResultId: string | null;
   cachedOcrPacks: Record<'eng' | 'hin' | 'guj', boolean>;
 
@@ -56,6 +57,7 @@ interface AppState {
   addResult: (item: ResultHistoryItem) => void;
   clearResults: () => void;
   setSettingsOpen: (open: boolean) => void;
+  setSettingsTab: (tab: 'general' | 'ring' | 'about') => void;
   setResultsOpen: (open: boolean) => void;
   setPreviewResultId: (id: string | null) => void;
   markOcrPackCached: (lang: 'eng' | 'hin' | 'guj') => void;
@@ -110,6 +112,7 @@ export const useAppStore = create<AppState>((set) => ({
   results: [],
   settingsOpen: false,
   resultsOpen: false,
+  settingsTab: 'general',
   previewResultId: null,
   cachedOcrPacks: readInitialOcrPacks(),
 
@@ -154,6 +157,7 @@ export const useAppStore = create<AppState>((set) => ({
     })),
   clearResults: () => set({ results: [], previewResultId: null }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsTab: (settingsTab) => set({ settingsTab }),
   setResultsOpen: (resultsOpen) => set({ resultsOpen }),
   setPreviewResultId: (previewResultId) => set({ previewResultId }),
   markOcrPackCached: (lang) =>

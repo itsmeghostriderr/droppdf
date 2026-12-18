@@ -1,9 +1,17 @@
 import { saveAs } from 'file-saver';
+import {
+  DEFAULT_RING_SETTINGS,
+  type RingDiagnostics,
+  type RingSettings,
+  readBrowserRingSettings,
+  writeBrowserRingSettings,
+} from '../config/ringSettings';
 import type { OutputFile } from '../engine/types';
 import type { PlatformBridge } from './types';
 
 export class BrowserPlatformBridge implements PlatformBridge {
   readonly isDesktop = false;
+  private listeners = new Set<(settings: RingSettings) => void>();
 
   async saveFile(file: OutputFile): Promise<void> {
     const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType });
@@ -13,7 +21,12 @@ export class BrowserPlatformBridge implements PlatformBridge {
   registerHotkey(combo: string, handler: () => void): () => void {
     const normalized = combo.toLowerCase();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (normalized === 'ctrl+shift+d' && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+      if (
+        normalized === 'ctrl+shift+d' &&
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === 'd'
+      ) {
         e.preventDefault();
         handler();
       }
@@ -25,4 +38,98 @@ export class BrowserPlatformBridge implements PlatformBridge {
   async getInitialLaunchFiles(): Promise<File[]> {
     return [];
   }
+
+  async getRingSettings(): Promise<RingSettings> {
+    return readBrowserRingSettings();
+  }
+
+  async saveRingSettings(settings: RingSettings): Promise<RingSettings> {
+    const saved = writeBrowserRingSettings(settings);
+    this.listeners.forEach((fn) => fn(saved));
+    return saved;
+  }
+
+  async getRingDiagnostics(): Promise<RingDiagnostics> {
+    return {
+      watcherRunning: false,
+      mouseHookInstalled: false,
+      trayIconCreated: false,
+      autostartEnabled: false,
+      platform: 'browser',
+      platformNote:
+        'Browser simulator mode. Global Windows mouse hook, tray icon, and autostart are available only in the Windows desktop app.',
+      lastDrag: null,
+      lastError: null,
+      appVersion: '0.1.2',
+      logFilePath: null,
+    };
+  }
+
+  async writeDiagnosticsLog(): Promise<string> {
+    return '';
+  }
+
+  async testRingNow(): Promise<void> {
+    // Handled inside /simulate-ring UI in browser mode
+  }
+
+  async setAutostartEnabled(enabled: boolean): Promise<boolean> {
+    const current = readBrowserRingSettings();
+    await this.saveRingSettings({ ...current, startWithWindows: enabled });
+    return enabled;
+  }
+
+  async isAutostartEnabled(): Promise<boolean> {
+    return readBrowserRingSettings().startWithWindows;
+  }
+
+  async updateGlobalHotkey(_hotkey: string): Promise<void> {
+    // Browser mode uses in-window hotkey listener
+  }
+
+  async openMainWindow(): Promise<void> {
+    // No-op in browser
+  }
+
+  async hideOverlayWindow(): Promise<void> {
+    // No-op in browser
+  }
+
+  async setOverlayFocusable(_focusable: boolean): Promise<void> {
+    // No-op in browser
+  }
+
+  async saveOutputBesideOriginal(
+    _sourcePath: string,
+    _suffix: string,
+    file: OutputFile,
+  ): Promise<string> {
+    await this.saveFile(file);
+    return file.name;
+  }
+
+  async openFilePath(_path: string): Promise<void> {
+    // Browser cannot open native paths
+  }
+
+  async showInFolder(_path: string): Promise<void> {
+    // Browser cannot reveal native paths
+  }
+
+  async deleteFileUndo(_path: string): Promise<void> {
+    // No-op in browser
+  }
+
+  async pickOutputFolder(): Promise<string | null> {
+    return null;
+  }
+
+  listenRingSettingsChanged(handler: (settings: RingSettings) => void): () => void {
+    this.listeners.add(handler);
+    return () => {
+      this.listeners.delete(handler);
+    };
+  }
 }
+
+export { DEFAULT_RING_SETTINGS };

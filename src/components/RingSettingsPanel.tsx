@@ -1,0 +1,809 @@
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  ClipboardCopy,
+  FolderOpen,
+  GripVertical,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  applyRingPreset,
+  DEFAULT_RING_SETTINGS,
+  getEligibleToolsForGroup,
+  getMinSegmentsForGroup,
+  getRingToolMeta,
+  normalizeRingSettings,
+  reorderRingTools,
+  RING_MAX_SEGMENTS,
+  RING_SIZE_RADII,
+  type RingDiagnostics,
+  type RingFileGroup,
+  type RingPresetId,
+  type RingSettings,
+  type RingSizePreset,
+  type RingToolKey,
+  type RingTriggerMode,
+  toggleRingToolInGroup,
+} from '../config/ringSettings';
+import { getPlatform } from '../platform';
+import { ToolIcon } from './ToolIcon';
+
+const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [
+  { id: 'pdf', label: 'PDF files' },
+  { id: 'image', label: 'Images' },
+  { id: 'office', label: 'Word / Excel files' },
+];
+
+const HOTKEY_OPTIONS = [
+  'Ctrl+Shift+D',
+  'Ctrl+Shift+R',
+  'Alt+Shift+D',
+  'Alt+Shift+R',
+];
+
+function RingLivePreview({
+  group,
+  toolIds,
+  ringSize,
+}: {
+  group: RingFileGroup;
+  toolIds: RingToolKey[];
+  ringSize: RingSizePreset;
+}) {
+  const previewScale = ringSize === 'small' ? 0.84 : ringSize === 'large' ? 1.06 : 0.95;
+  const radius = Math.round(74 * previewScale);
+  const groupLabel =
+    group === 'pdf' ? 'PDF file' : group === 'image' ? 'Image' : 'Office file';
+
+  return (
+    <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4 flex flex-col items-center justify-center">
+      <div className="w-full flex items-center justify-between text-[11px] text-[var(--color-text-muted)] mb-2">
+        <span className="font-semibold text-[var(--color-text)]">Live Ring Preview</span>
+        <span className="tabular-nums">
+          {toolIds.length}/{RING_MAX_SEGMENTS} segments · {RING_SIZE_RADII[ringSize]}px
+        </span>
+      </div>
+      <div className="relative w-[228px] h-[228px] flex items-center justify-center select-none">
+        <div
+          className="absolute rounded-full border-2 border-dashed border-[var(--color-primary)]/45 bg-[var(--color-surface)]/40"
+          style={{ width: radius * 2, height: radius * 2 }}
+        />
+        <div className="relative z-10 w-20 h-20 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] shadow-md flex flex-col items-center justify-center p-2 text-center">
+          <span className="text-[10px] font-semibold text-[var(--color-text)] leading-tight">
+            {groupLabel}
+          </span>
+          <span className="text-[9px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-semibold mt-0.5">
+            100% Offline
+          </span>
+        </div>
+
+        {toolIds.map((toolId, index) => {
+          const meta = getRingToolMeta(toolId);
+          const angle = (index / Math.max(1, toolIds.length)) * Math.PI * 2 - Math.PI / 2;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          return (
+            <div
+              key={toolId}
+              style={{
+                left: `calc(50% + ${x}px)`,
+                top: `calc(50% + ${y}px)`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm flex flex-col items-center justify-center p-1"
+              title={meta?.name || toolId}
+            >
+              <ToolIcon toolId={toolId} className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              <span className="text-[8px] font-medium text-[var(--color-text)] truncate max-w-[42px] mt-0.5">
+                {meta?.shortName || toolId}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function RingSettingsPanel({
+  isSimulator = false,
+  onSettingsChange,
+  onSimulateRing,
+}: {
+  isSimulator?: boolean;
+  onSettingsChange?: (settings: RingSettings) => void;
+  onSimulateRing?: (settings: RingSettings, group: RingFileGroup) => void;
+}) {
+  const platform = getPlatform();
+  const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
+  const [activeGroup, setActiveGroup] = useState<RingFileGroup>('pdf');
+  const [warning, setWarning] = useState<string | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [diagnostics, setDiagnostics] = useState<RingDiagnostics | null>(null);
+  const [copiedDiag, setCopiedDiag] = useState(false);
+  const [testingRing, setTestingRing] = useState(false);
+
+  const loadData = useCallback(async () => {
+    const [loadedSettings, diag] = await Promise.all([
+      platform.getRingSettings(),
+      platform.getRingDiagnostics(),
+    ]);
+    setSettings(loadedSettings);
+    setDiagnostics(diag);
+    setLoaded(true);
+    onSettingsChange?.(loadedSettings);
+  }, [platform, onSettingsChange]);
+
+  useEffect(() => {
+    loadData();
+    const unlisten = platform.listenRingSettingsChanged?.((next) => {
+      setSettings(next);
+      onSettingsChange?.(next);
+    });
+    return () => unlisten?.();
+  }, [loadData, platform, onSettingsChange]);
+
+  const commitSettings = useCallback(
+    async (next: RingSettings) => {
+      const normalized = normalizeRingSettings(next);
+      setSettings(normalized);
+      onSettingsChange?.(normalized);
+      const saved = await platform.saveRingSettings(normalized);
+      setSettings(saved);
+      onSettingsChange?.(saved);
+    },
+    [platform, onSettingsChange],
+  );
+
+  const selectedTools = settings.toolsByGroup[activeGroup];
+  const eligibleTools = useMemo(
+    () => getEligibleToolsForGroup(activeGroup),
+    [activeGroup],
+  );
+  const minSegments = getMinSegmentsForGroup(activeGroup);
+
+  const handleToggleTool = (toolId: RingToolKey, checked: boolean) => {
+    const res = toggleRingToolInGroup(activeGroup, selectedTools, toolId, checked);
+    setWarning(res.warning);
+    if (res.warning) return;
+    commitSettings({
+      ...settings,
+      toolsByGroup: {
+        ...settings.toolsByGroup,
+        [activeGroup]: res.tools,
+      },
+    });
+  };
+
+  const handleMoveTool = (fromIdx: number, toIdx: number) => {
+    const reordered = reorderRingTools(selectedTools, fromIdx, toIdx);
+    setWarning(null);
+    commitSettings({
+      ...settings,
+      toolsByGroup: {
+        ...settings.toolsByGroup,
+        [activeGroup]: reordered,
+      },
+    });
+  };
+
+  const handleApplyPreset = (preset: RingPresetId) => {
+    const nextGroupTools = applyRingPreset(activeGroup, preset);
+    setWarning(null);
+    commitSettings({
+      ...settings,
+      toolsByGroup: {
+        ...settings.toolsByGroup,
+        [activeGroup]: nextGroupTools,
+      },
+    });
+  };
+
+  const handleStartWithWindowsChange = async (checked: boolean) => {
+    const applied = await platform.setAutostartEnabled(checked);
+    await commitSettings({
+      ...settings,
+      startWithWindows: applied,
+      firstRunAutostartPrompted: true,
+    });
+    const refreshed = await platform.getRingDiagnostics();
+    setDiagnostics(refreshed);
+  };
+
+  const handleHotkeyChange = async (nextHotkey: string) => {
+    await platform.updateGlobalHotkey(nextHotkey);
+    await commitSettings({ ...settings, hotkey: nextHotkey });
+  };
+
+  const handleBrowseFolder = async () => {
+    const picked = await platform.pickOutputFolder();
+    if (picked) {
+      await commitSettings({
+        ...settings,
+        outputFolderMode: 'custom',
+        customOutputFolder: picked,
+      });
+    }
+  };
+
+  const handleTestRing = async () => {
+    setTestingRing(true);
+    try {
+      if (onSimulateRing) {
+        onSimulateRing(settings, activeGroup);
+      } else {
+        await platform.testRingNow();
+      }
+    } finally {
+      setTimeout(() => setTestingRing(false), 350);
+    }
+  };
+
+  const handleCopyDiagnostics = async () => {
+    const logPath = await platform.writeDiagnosticsLog().catch(() => '');
+    const refreshed = await platform.getRingDiagnostics();
+    setDiagnostics(refreshed);
+    const payload = {
+      ...refreshed,
+      logFilePath: logPath || refreshed.logFilePath,
+      settings: {
+        enabled: settings.enabled,
+        triggerMode: settings.triggerMode,
+        ringSize: settings.ringSize,
+        hotkey: settings.hotkey,
+        startWithWindows: settings.startWithWindows,
+        runInBackground: settings.runInBackground,
+        outputFolderMode: settings.outputFolderMode,
+      },
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedDiag(true);
+      setTimeout(() => setCopiedDiag(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const hookFailedBanner =
+    diagnostics &&
+    diagnostics.platform === 'windows' &&
+    (!diagnostics.mouseHookInstalled || Boolean(diagnostics.lastError));
+
+  if (!loaded) {
+    return (
+      <div className="py-8 text-center text-xs text-[var(--color-text-muted)]">
+        Loading ring preferences...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Wayland / Hook failure notice */}
+      {diagnostics?.platformNote && (
+        <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs text-[var(--color-text)]">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <span>{diagnostics.platformNote}</span>
+        </div>
+      )}
+
+      {hookFailedBanner && (
+        <div className="rounded-[12px] border border-red-500/40 bg-red-500/10 p-3.5 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">Windows drag watcher needs attention</p>
+            <p className="mt-0.5">
+              {diagnostics?.lastError ||
+                'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Explorer right-click menu.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Master Switch + Core Triggers */}
+      <div className="space-y-3">
+        <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 cursor-pointer">
+          <div>
+            <span className="block text-xs font-semibold text-[var(--color-text)]">
+              Show ring when I drag a file
+            </span>
+            <span className="block text-[11px] text-[var(--color-text-muted)] mt-0.5">
+              Watches Windows Explorer &amp; Desktop drags locally — zero uploads, zero background cloud sync.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            onChange={(e) => commitSettings({ ...settings, enabled: e.target.checked, pausedUntil: null })}
+            className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+          />
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Trigger Mode */}
+          <div className="rounded-[12px] border border-[var(--color-border)] p-3.5">
+            <span className="block text-xs font-semibold text-[var(--color-text)] mb-2">
+              Trigger Mode
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: 'automatic', label: 'Automatic' },
+                  { id: 'alt', label: 'Hold Alt' },
+                  { id: 'ctrl', label: 'Hold Ctrl' },
+                  { id: 'shift', label: 'Hold Shift' },
+                ] as { id: RingTriggerMode; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => commitSettings({ ...settings, triggerMode: opt.id })}
+                  className={`rounded-[8px] border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                    settings.triggerMode === opt.id
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                      : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Ring Size + Animation */}
+          <div className="rounded-[12px] border border-[var(--color-border)] p-3.5 space-y-3">
+            <div>
+              <span className="block text-xs font-semibold text-[var(--color-text)] mb-2">
+                Ring Size
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['small', 'medium', 'large'] as RingSizePreset[]).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => commitSettings({ ...settings, ringSize: sz })}
+                    className={`rounded-[8px] border py-1.5 text-xs font-medium capitalize transition cursor-pointer ${
+                      settings.ringSize === sz
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                        : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="flex items-center justify-between gap-2 text-xs text-[var(--color-text)] cursor-pointer">
+              <span className="font-medium">Smooth ring pop-in animation</span>
+              <input
+                type="checkbox"
+                checked={settings.animationsEnabled}
+                onChange={(e) =>
+                  commitSettings({ ...settings, animationsEnabled: e.target.checked })
+                }
+                className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Ring Tools Per File Type */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold text-[var(--color-text)]">
+              Ring Tools by File Type
+            </h3>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              Choose up to {RING_MAX_SEGMENTS} tools (min {minSegments}) and drag to reorder clockwise.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'simple', label: 'Simple (5)' },
+                { id: 'standard', label: 'Standard (7)' },
+                { id: 'all', label: 'All (up to 8)' },
+                { id: 'default', label: 'Reset' },
+              ] as { id: RingPresetId; label: string }[]
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleApplyPreset(preset.id)}
+                className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              >
+                {preset.id === 'default' && <RotateCcw className="w-3 h-3" />}
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* File-type tabs */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[10px] bg-[var(--color-surface-muted)]">
+          {FILE_GROUP_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setWarning(null);
+                setActiveGroup(tab.id);
+              }}
+              className={`rounded-[8px] py-1.5 text-xs font-medium transition cursor-pointer ${
+                activeGroup === tab.id
+                  ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {warning && (
+          <div className="rounded-[8px] border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+            {warning}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          {/* Active Order + Eligible Checkboxes */}
+          <div className="space-y-3">
+            <div>
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-text-muted)] mb-1.5">
+                <span>Active Order ({selectedTools.length}/{RING_MAX_SEGMENTS})</span>
+                <span>Drag or arrows</span>
+              </div>
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                {selectedTools.map((toolId, idx) => {
+                  const meta = getRingToolMeta(toolId);
+                  return (
+                    <div
+                      key={toolId}
+                      draggable
+                      onDragStart={() => setDragIndex(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (dragIndex !== null && dragIndex !== idx) {
+                          handleMoveTool(dragIndex, idx);
+                        }
+                        setDragIndex(null);
+                      }}
+                      onDragEnd={() => setDragIndex(null)}
+                      className={`flex items-center justify-between gap-2 rounded-[9px] border bg-[var(--color-surface)] px-2.5 py-1.5 text-xs ${
+                        dragIndex === idx
+                          ? 'border-[var(--color-primary)] opacity-60'
+                          : 'border-[var(--color-border)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <GripVertical className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0 cursor-grab" />
+                        <ToolIcon toolId={toolId} className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                        <span className="font-medium text-[var(--color-text)] truncate">
+                          {idx + 1}. {meta?.name || toolId}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveTool(idx, idx - 1)}
+                          aria-label={`Move ${meta?.name || toolId} up`}
+                          className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === selectedTools.length - 1}
+                          onClick={() => handleMoveTool(idx, idx + 1)}
+                          aria-label={`Move ${meta?.name || toolId} down`}
+                          className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-semibold text-[var(--color-text-muted)] mb-1.5">
+                Available Tools for {FILE_GROUP_TABS.find((t) => t.id === activeGroup)?.label}
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {eligibleTools.map((tool) => {
+                  const checked = selectedTools.includes(tool.id);
+                  const atMax = !checked && selectedTools.length >= RING_MAX_SEGMENTS;
+                  return (
+                    <label
+                      key={tool.id}
+                      className={`flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 text-[11px] cursor-pointer transition ${
+                        checked
+                          ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/8 text-[var(--color-text)]'
+                          : atMax
+                            ? 'border-[var(--color-border)] opacity-55 text-[var(--color-text-muted)]'
+                            : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => handleToggleTool(tool.id, e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[var(--color-primary)] cursor-pointer"
+                      />
+                      <span className="truncate font-medium">{tool.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Live Diagram Preview */}
+          <RingLivePreview
+            group={activeGroup}
+            toolIds={selectedTools}
+            ringSize={settings.ringSize}
+          />
+        </div>
+      </div>
+
+      {/* Output, Tray & Hotkey Preferences */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <h3 className="text-xs font-semibold text-[var(--color-text)]">
+          Desktop Behavior &amp; Output
+        </h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {!isSimulator && (
+            <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
+              <span className="font-medium text-[var(--color-text)]">Start with Windows</span>
+              <input
+                type="checkbox"
+                checked={settings.startWithWindows}
+                onChange={(e) => handleStartWithWindowsChange(e.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+              />
+            </label>
+          )}
+
+          {!isSimulator && (
+            <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
+              <span className="font-medium text-[var(--color-text)]">Run in background (tray)</span>
+              <input
+                type="checkbox"
+                checked={settings.runInBackground}
+                onChange={(e) =>
+                  commitSettings({ ...settings, runInBackground: e.target.checked })
+                }
+                className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+              />
+            </label>
+          )}
+
+          <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
+            <span className="font-medium text-[var(--color-text)]">Open folder after done</span>
+            <input
+              type="checkbox"
+              checked={settings.openFolderAfterDone}
+              onChange={(e) =>
+                commitSettings({ ...settings, openFolderAfterDone: e.target.checked })
+              }
+              className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+            />
+          </label>
+
+          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2 text-xs">
+            <span className="font-medium text-[var(--color-text)]">Global Hotkey</span>
+            <select
+              value={settings.hotkey}
+              onChange={(e) => handleHotkeyChange(e.target.value)}
+              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs text-[var(--color-text)]"
+            >
+              {HOTKEY_OPTIONS.map((hk) => (
+                <option key={hk} value={hk}>
+                  {hk}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Default Output Folder */}
+        <div className="rounded-[10px] border border-[var(--color-border)] p-3 space-y-2">
+          <span className="block text-xs font-medium text-[var(--color-text)]">
+            Default output folder
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                commitSettings({ ...settings, outputFolderMode: 'next-to-original' })
+              }
+              className={`rounded-[8px] border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                settings.outputFolderMode === 'next-to-original'
+                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                  : 'border-[var(--color-border)] text-[var(--color-text)]'
+              }`}
+            >
+              Next to original (with suffix)
+            </button>
+            <button
+              type="button"
+              onClick={() => commitSettings({ ...settings, outputFolderMode: 'custom' })}
+              className={`rounded-[8px] border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                settings.outputFolderMode === 'custom'
+                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                  : 'border-[var(--color-border)] text-[var(--color-text)]'
+              }`}
+            >
+              Custom folder
+            </button>
+            {settings.outputFolderMode === 'custom' && !isSimulator && (
+              <button
+                type="button"
+                onClick={handleBrowseFolder}
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Browse...</span>
+              </button>
+            )}
+          </div>
+          {settings.outputFolderMode === 'custom' && (
+            <input
+              type="text"
+              value={settings.customOutputFolder}
+              onChange={(e) =>
+                commitSettings({ ...settings, customOutputFolder: e.target.value })
+              }
+              placeholder="C:\Users\You\Documents\DropPDF Output"
+              className="w-full rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Diagnostics Panel */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold text-[var(--color-text)]">Diagnostics</h3>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              Local hook, tray, and drag-detection health check.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTestRing}
+              disabled={testingRing}
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>{testingRing ? 'Showing ring...' : 'Test ring now'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyDiagnostics}
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+            >
+              {copiedDiag ? (
+                <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              ) : (
+                <ClipboardCopy className="w-3.5 h-3.5" />
+              )}
+              <span>{copiedDiag ? 'Copied!' : 'Copy diagnostics'}</span>
+            </button>
+          </div>
+        </div>
+
+        {diagnostics && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
+              <span className="block text-[var(--color-text-muted)]">Watcher</span>
+              <span className="font-semibold text-[var(--color-text)]">
+                {diagnostics.watcherRunning ? 'Running' : 'Stopped'}
+              </span>
+            </div>
+            <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
+              <span className="block text-[var(--color-text-muted)]">Mouse Hook</span>
+              <span className="font-semibold text-[var(--color-text)]">
+                {diagnostics.mouseHookInstalled ? 'Installed' : 'Not active'}
+              </span>
+            </div>
+            <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
+              <span className="block text-[var(--color-text-muted)]">Tray Icon</span>
+              <span className="font-semibold text-[var(--color-text)]">
+                {diagnostics.trayIconCreated ? 'Created' : 'Not active'}
+              </span>
+            </div>
+            <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
+              <span className="block text-[var(--color-text-muted)]">Autostart</span>
+              <span className="font-semibold text-[var(--color-text)]">
+                {diagnostics.autostartEnabled ? 'Enabled' : 'Disabled'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-[8px] bg-[var(--color-surface-muted)] px-3 py-2 text-[11px] text-[var(--color-text-muted)] space-y-1">
+          <div>
+            <span className="font-semibold text-[var(--color-text)]">Last detected drag: </span>
+            {diagnostics?.lastDrag ? (
+              <span>
+                {new Date(diagnostics.lastDrag.timestampMs).toLocaleTimeString()} ·{' '}
+                {diagnostics.lastDrag.windowClass} · {diagnostics.lastDrag.fileCount} file(s) (
+                {diagnostics.lastDrag.detectedType})
+              </span>
+            ) : (
+              <span>None recorded yet in this session</span>
+            )}
+          </div>
+          {diagnostics?.lastError && (
+            <div className="text-red-600 dark:text-red-400">
+              <span className="font-semibold">Last error: </span>
+              {diagnostics.lastError}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AboutSafetyPanel() {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text)]">
+          <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
+          <span>How the Drag Ring Stays Private &amp; Offline</span>
+        </div>
+        <ul className="space-y-2 text-xs text-[var(--color-text-muted)] leading-relaxed list-disc pl-4">
+          <li>
+            DropPDF&apos;s Windows drag watcher only checks if a left-button drag started inside Windows Explorer or on the Desktop. It never logs keystrokes, screenshots, passwords, or non-drag mouse activity.
+          </li>
+          <li>
+            All PDF, OCR, encryption, and image processing runs 100% locally on your device. Zero files, file names, or telemetry ever leave your computer.
+          </li>
+          <li>
+            You can turn off or pause the drag ring at any moment using the switch in <strong>Settings &rarr; Ring</strong> or right-clicking the DropPDF system tray icon.
+          </li>
+        </ul>
+      </div>
+
+      <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-4 space-y-1.5">
+        <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>About Windows SmartScreen &amp; Antivirus Notices</span>
+        </div>
+        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+          DropPDF is open-source software and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
+        </p>
+      </div>
+
+      <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
+          <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)]" />
+          <span>100% Offline • Local Processing</span>
+        </span>
+        <span className="text-[var(--color-text-muted)] tabular-nums">v0.1.2</span>
+      </div>
+    </div>
+  );
+}

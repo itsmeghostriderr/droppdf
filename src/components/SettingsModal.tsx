@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isTauriRuntime } from '../engine/native';
 import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
 import { type ThemeMode, useAppStore } from '../store/useAppStore';
+import { AboutSafetyPanel, RingSettingsPanel } from './RingSettingsPanel';
 
 interface OfflineCheckItem {
   id: string;
@@ -47,6 +48,8 @@ const OFFLINE_BUNDLES: Omit<OfflineCheckItem, 'ready'>[] = [
 export function SettingsModal() {
   const open = useAppStore((s) => s.settingsOpen);
   const setOpen = useAppStore((s) => s.setSettingsOpen);
+  const settingsTab = useAppStore((s) => s.settingsTab);
+  const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const themeMode = useAppStore((s) => s.themeMode);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const language = useAppStore((s) => s.language);
@@ -153,6 +156,8 @@ export function SettingsModal() {
     { id: 'hi', label: 'हिन्दी (Hindi)' },
   ];
 
+  const effectiveTab = isTauri ? settingsTab : 'general';
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
@@ -162,7 +167,9 @@ export function SettingsModal() {
       aria-label={t.settingsTitle}
     >
       <div
-        className="win-card w-full max-w-lg max-h-[88vh] overflow-y-auto p-6"
+        className={`win-card w-full ${
+          effectiveTab === 'ring' ? 'max-w-3xl' : 'max-w-lg'
+        } max-h-[88vh] overflow-y-auto p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
@@ -177,6 +184,40 @@ export function SettingsModal() {
           </button>
         </div>
 
+        {isTauri && (
+          <div className="mt-4 grid grid-cols-3 gap-1.5 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
+            {(
+              [
+                { id: 'general', label: 'General' },
+                { id: 'ring', label: 'Ring' },
+                { id: 'about', label: 'About & Safety' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSettingsTab(tab.id)}
+                className={`rounded-[9px] py-2 text-xs font-semibold transition cursor-pointer ${
+                  effectiveTab === tab.id
+                    ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {effectiveTab === 'ring' && isTauri ? (
+          <div className="mt-5">
+            <RingSettingsPanel />
+          </div>
+        ) : effectiveTab === 'about' && isTauri ? (
+          <div className="mt-5">
+            <AboutSafetyPanel />
+          </div>
+        ) : (
         <div className="mt-5 space-y-6">
           {/* Theme selector */}
           <div>
@@ -305,6 +346,7 @@ export function SettingsModal() {
             </p>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

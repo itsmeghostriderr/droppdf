@@ -1,10 +1,12 @@
 import { ArrowLeft, Moon, ShieldCheck, Sun, UploadCloud } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { FirstRunAutostartDialog } from './components/FirstRunAutostartDialog';
 import { OnboardingTooltip } from './components/OnboardingTooltip';
 import { OfflineStatusNotice, PWAInstallButton } from './components/PWAInstallButton';
 import { RadialDropRing } from './components/RadialDropRing';
 import { ResultsDrawer } from './components/ResultsDrawer';
 import { SettingsModal } from './components/SettingsModal';
+import { toRingToolDefinition } from './config/ringSettings';
 import { isTauriRuntime } from './engine/native';
 import type { ToolId } from './engine/types';
 import { TRANSLATIONS } from './i18n/translations';
@@ -15,8 +17,11 @@ import { filesToEngineInputs } from './utils/fileUtils';
 const LazyLandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
-const LazyRingDemo = lazy(() =>
-  import('./components/RingDemo').then((m) => ({ default: m.RingDemo })),
+const LazySimulateRingPage = lazy(() =>
+  import('./components/SimulateRingPage').then((m) => ({ default: m.SimulateRingPage })),
+);
+const LazyDesktopRingOverlay = lazy(() =>
+  import('./components/DesktopRingOverlay').then((m) => ({ default: m.DesktopRingOverlay })),
 );
 const LazyHomeDashboard = lazy(() =>
   import('./components/HomeDashboard').then((m) => ({ default: m.HomeDashboard })),
@@ -66,14 +71,20 @@ export default function App() {
   const openRing = useAppStore((s) => s.openRing);
   const addStagedFiles = useAppStore((s) => s.addStagedFiles);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const setResultsOpen = useAppStore((s) => s.setResultsOpen);
   const setOnboardingStep = useAppStore((s) => s.setOnboardingStep);
   const resultsCount = useAppStore((s) => s.results.length);
+
+  const isOverlayWindow =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('window') === 'ring-overlay';
 
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? resolveRoute(window.location.pathname) : '/',
   );
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
   const dragCounter = useRef(0);
   const t = TRANSLATIONS[language];
 
@@ -126,23 +137,75 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [themeMode]);
 
-  // Register global Ctrl+Shift+D shortcut + desktop launch arguments
+  // Register global Ctrl+Shift+D shortcut, desktop launch arguments, first-run prompt, and tray open requests
   useEffect(() => {
+    if (isOverlayWindow) return;
     const platform = getPlatform();
-    const unregister = platform.registerHotkey('Ctrl+Shift+D', () => {
+    const unregisterHotkey = platform.registerHotkey('Ctrl+Shift+D', () => {
       openRing(window.innerWidth / 2, window.innerHeight / 2, []);
     });
 
-    platform.getInitialLaunchFiles().then(async (files) => {
-      if (files.length > 0) {
-        const inputs = await filesToEngineInputs(files);
-        navigateTo('/app', true);
-        openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
+    const handleLaunchPaths = async (paths: string[], toolKey?: string | null) => {
+      if (paths.length > 0 && platform.readFilesFromPaths) {
+        const files = await platform.readFilesFromPaths(paths);
+        if (files.length > 0) {
+          const inputs = await filesToEngineInputs(files);
+          navigateTo('/app', true);
+          if (toolKey) {
+            const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
+            openTool(def.id, inputs);
+          } else {
+            openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
+          }
+          return;
+        }
       }
+      if (toolKey) {
+        const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
+        navigateTo('/app', true);
+        openTool(def.id);
+      }
+    };
+
+    if (platform.getInitialLaunchRequest) {
+      platform.getInitialLaunchRequest().then((req) => {
+        if (req.paths.length > 0 || req.toolId) {
+          handleLaunchPaths(req.paths, req.toolId);
+        }
+      });
+    } else {
+      platform.getInitialLaunchFiles().then(async (files) => {
+        if (files.length > 0) {
+          const inputs = await filesToEngineInputs(files);
+          navigateTo('/app', true);
+          openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
+        }
+      });
+    }
+
+    const unlistenOpen = platform.listenMainOpenRequest?.(async (payload) => {
+      if (payload.openSettingsRing) {
+        navigateTo('/app', true);
+        setSettingsTab('ring');
+        setSettingsOpen(true);
+        return;
+      }
+      await handleLaunchPaths(payload.paths || [], payload.toolId);
     });
 
-    return unregister;
-  }, [openRing, navigateTo]);
+    if (isTauriRuntime()) {
+      platform.getRingSettings().then((s) => {
+        if (!s.firstRunAutostartPrompted) {
+          setShowFirstRunAutostart(true);
+        }
+      });
+    }
+
+    return () => {
+      unregisterHotkey();
+      unlistenOpen?.();
+    };
+  }, [isOverlayWindow, openRing, openTool, navigateTo, setSettingsOpen, setSettingsTab]);
 
   // Global drag-and-drop listeners anywhere in the viewport
   useEffect(() => {
@@ -217,6 +280,14 @@ export default function App() {
     [openTool, route, navigateTo],
   );
 
+  if (isOverlayWindow) {
+    return (
+      <Suspense fallback={null}>
+        <LazyDesktopRingOverlay />
+      </Suspense>
+    );
+  }
+
   if (route === '/selftest') {
     return (
       <Suspense fallback={<RouteFallback />}>
@@ -252,7 +323,7 @@ export default function App() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Overview</span>
                 </button>
-                <span className="text-base font-bold tracking-tight">DropPDF Ring Demo</span>
+                <span className="text-base font-bold tracking-tight">DropPDF Ring Simulator</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -279,7 +350,7 @@ export default function App() {
           </header>
           <main className="mx-auto w-full max-w-[1040px] px-4 sm:px-6 py-8">
             <Suspense fallback={<RouteFallback />}>
-              <LazyRingDemo />
+              <LazySimulateRingPage />
             </Suspense>
           </main>
         </div>
@@ -400,6 +471,10 @@ export default function App() {
       {/* Global Overlays & Modals */}
       <RadialDropRing onSelectAppTool={handleSelectRingTool} />
       <SettingsModal />
+      <FirstRunAutostartDialog
+        open={showFirstRunAutostart}
+        onDone={() => setShowFirstRunAutostart(false)}
+      />
       <ResultsDrawer />
       <OfflineStatusNotice />
     </>

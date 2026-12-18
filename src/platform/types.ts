@@ -1,10 +1,65 @@
+import type { RingDiagnostics, RingFileGroup, RingSettings, RingToolKey } from '../config/ringSettings';
 import type { OutputFile } from '../engine/types';
+
+export interface RingOverlayShowPayload {
+  files: string[];
+  fileGroup: RingFileGroup;
+  cursorX: number;
+  cursorY: number;
+  settings: RingSettings;
+  preselectedTool?: RingToolKey | null;
+}
+
+export interface OverlayDragPayload {
+  type: 'enter' | 'over' | 'drop' | 'leave';
+  paths?: string[];
+  x?: number;
+  y?: number;
+}
+
+export interface LaunchRequestPayload {
+  paths: string[];
+  toolId?: RingToolKey | null;
+}
 
 export interface PlatformBridge {
   readonly isDesktop: boolean;
   saveFile(file: OutputFile): Promise<void>;
   registerHotkey(combo: string, handler: () => void): () => void;
   getInitialLaunchFiles(): Promise<File[]>;
+  getInitialLaunchRequest?(): Promise<LaunchRequestPayload>;
+  readFilesFromPaths?(paths: string[]): Promise<File[]>;
   setContextMenuIntegration?(enabled: boolean): Promise<void>;
   getSidecarStatus?(): Promise<Record<string, boolean>>;
+
+  // Desktop Ring & System Settings APIs (isolated from UI)
+  getRingSettings(): Promise<RingSettings>;
+  saveRingSettings(settings: RingSettings): Promise<RingSettings>;
+  getRingDiagnostics(): Promise<RingDiagnostics>;
+  writeDiagnosticsLog(): Promise<string>;
+  testRingNow(): Promise<void>;
+  setAutostartEnabled(enabled: boolean): Promise<boolean>;
+  isAutostartEnabled(): Promise<boolean>;
+  updateGlobalHotkey(hotkey: string): Promise<void>;
+  openMainWindow(options?: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }): Promise<void>;
+  hideOverlayWindow(): Promise<void>;
+  setOverlayFocusable(focusable: boolean): Promise<void>;
+  saveOutputBesideOriginal(
+    sourcePath: string,
+    suffix: string,
+    file: OutputFile,
+    outputFolderMode?: 'next-to-original' | 'custom',
+    customOutputFolder?: string,
+  ): Promise<string>;
+  openFilePath(path: string): Promise<void>;
+  showInFolder(path: string): Promise<void>;
+  deleteFileUndo(path: string): Promise<void>;
+  pickOutputFolder(): Promise<string | null>;
+
+  listenRingSettingsChanged?(handler: (settings: RingSettings) => void): () => void;
+  listenOverlayShow?(handler: (payload: RingOverlayShowPayload) => void): () => void;
+  listenOverlayDrag?(handler: (payload: OverlayDragPayload) => void): () => void;
+  listenMainOpenRequest?(
+    handler: (payload: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }) => void,
+  ): () => void;
 }

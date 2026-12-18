@@ -90,8 +90,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.0_x64_en-US.msi`
-   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.0_x64-setup.exe`
+   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.2_x64_en-US.msi`
+   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.2_x64-setup.exe`
 
 ### B. Linux (`.AppImage` and `.deb`)
 1. Install Rust:
@@ -111,26 +111,70 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.0_amd64.AppImage`
-   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.0_amd64.deb`
+   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.2_amd64.AppImage`
+   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.2_amd64.deb`
 
 ---
 
-## 6. Switching On Native Sidecars
+## 6. Windows Desktop Drag Ring — Manual Test Checklist (Offline Wi-Fi OFF)
+
+Run every step on a real Windows 10/11 desktop after installing `DropPDF-Setup.exe` with Wi-Fi disabled:
+
+1. **Post-install Tray Launch**: Installer finishes and launches DropPDF in `--tray` mode with NO main window shown; verify the DropPDF tray icon appears in the Windows taskbar overflow/tray.
+2. **Drag from Windows Explorer (PDF)**: With the main window closed, pick up any `.pdf` in File Explorer and drag > 8 px; verify the radial ring pops up centered at the cursor without stealing focus. Drop onto `Compress` -> verify `*_compressed.pdf` is created next to the original (never overwriting it) and Open / Show in folder / Undo toast appears.
+3. **Drag from Desktop**: Drag an image (`.png` / `.jpg`) from the Windows Desktop -> verify the Image ring opens (`Images to PDF`, `Compress`, `Resize`, `Convert`, `Remove Background`).
+4. **Multi-file Merge**: Select 2 PDFs in Explorer and drag -> verify `Merge` appears on the ring and combines both PDFs cleanly.
+5. **Non-supported / Folder Filter**: Drag a folder or unsupported file (e.g. `.exe` / `.zip`) -> verify NO ring appears.
+6. **Cancel Paths**: Start a drag so the ring opens, then press `Esc` or drop outside segments -> verify the ring disappears cleanly without opening the main window or leaving focus stuck.
+7. **Multi-monitor & High-DPI**: Test at `125%` and `150%` display scaling and across primary + secondary monitors (including near screen edges/corners) -> verify ring stays centered on cursor and clamped inside that monitor's work area.
+8. **Trigger Mode & Ring Customization**: Open tray menu -> `Settings`, switch to **Ring** tab -> switch Trigger Mode to `Hold Alt`, change Ring Size to `Large`, reorder/toggle tools (verify max 8 block / min 3 warning), verify Explorer drag only shows ring when `Alt` is held and immediately reflects new tool order.
+9. **Autostart After Reboot**: Accept first-run `"Start DropPDF with Windows?"` dialog (or enable in Settings -> Ring), reboot Windows, and verify tray icon + Explorer drag ring work before opening the main app window.
+10. **Fallback Paths**:
+    - Press global hotkey (`Ctrl+Shift+D`) while files are selected in Explorer -> verify ring opens at cursor.
+    - Right-click a `.pdf` in Explorer -> `DropPDF` submenu (`Merge`, `Compress`, `Convert to Word`, `OCR`, `Open with DropPDF`) -> verify command runs / queues the selected file.
+    - Open `Settings -> Ring -> Diagnostics` -> click `Test ring now` and `Copy diagnostics`.
+
+---
+
+## 7. Switching On Native Sidecars
 
 `src/engine/native/index.ts` and `src/platform/tauri.ts` isolate all desktop IPC behind the same `PdfEngine` and `PlatformBridge` interfaces with zero OS-specific code in UI components. Missing native sidecars fall back seamlessly to the bundled `BrowserPdfEngine` so desktop builds work out of the box. To wire native CLI sidecars in `src-tauri/src/lib.rs`, replace `dispatch_sidecar_notice` with invocations via `sidecars::resolve_sidecar` for `qpdf`, `pymupdf`, `tesseract`, `libreoffice` (`soffice --headless --convert-to pdf`), and `rembg`.
 
 ---
 
-## 7. Automated GitHub Releases & Website Hosting
+## 8. Automated GitHub Releases & Website Hosting
 
 1. Put your username in `src/config/releases.ts` (or set `VITE_GITHUB_REPO` in your hosting environment).
 2. In GitHub: **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Run:
    ```bash
-   git tag v0.1.0 && git push origin v0.1.0
+   git tag v0.1.2 && git push origin v0.1.2
    ```
 4. Wait for the Actions run to finish; the release is published automatically with `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
-5. Host the website (Cloudflare Pages / Netlify / GitHub Pages: build `npm run build`, output `dist`, SPA fallback already included via `public/_redirects` and `public/404.html`).
+5. Host the website (Vercel recommended — see Section 9; or Cloudflare Pages / Netlify / GitHub Pages using `public/_redirects` and `public/404.html`).
 6. Test the Download button on the live site.
+
+---
+
+## 9. Deploying the Website on Vercel
+
+DropPDF includes `vercel.json` at the repository root configured for the static Vite PWA only (no Rust, `cargo`, or Tauri required).
+
+1. Open [Vercel](https://vercel.com/new) and **Import** your GitHub repository (`itsmeghostriderr/droppdf`).
+2. Confirm the project settings match `vercel.json`:
+   - **Framework Preset**: `Vite`
+   - **Install Command**: `npm install`
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+   - **Node.js Version**: `22.x` (automatically selected from `package.json` `"engines": { "node": ">=22.13.0" }`)
+3. **Optional Environment Variable**: In **Project Settings -> Environment Variables**, add `VITE_GITHUB_REPO` (e.g. `itsmeghostriderr/droppdf`) if you fork or rename the repository and want to override `src/config/releases.ts` without editing code.
+4. Click **Deploy**.
+5. **Automatic Deployments**:
+   - Every push to `main` automatically deploys to **Production**.
+   - Pushes to any other branch or pull request automatically create isolated **Preview** deployments.
+   - `vercel.json` defines an `ignoreCommand` that skips redundant Vercel builds whenever a commit only edits `src-tauri/`, `.github/`, `BUILD.md`, `README.md`, or `LICENSE`.
+6. After deploy, verify:
+   - `/` loads the landing page and `/app`, `/simulate-ring`, `/selftest` survive hard refresh cleanly.
+   - `/sw.js` serves with `Cache-Control: no-cache` and `Service-Worker-Allowed: /`, `/wasm/*.wasm` and `/assets/*.wasm` serve with `Content-Type: application/wasm`, and Settings -> Offline Status confirms precached assets work offline.
+
 

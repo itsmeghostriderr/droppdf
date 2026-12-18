@@ -67,24 +67,26 @@ export function clampRingToViewport(
  * Polar hit-testing relative to ringCenter using distance and angle.
  * Angle 0 is straight up (12 o'clock) matching RadialDropRing node placement.
  */
-export function hitTestRingSegment(
+export function hitTestRingSegment<T extends string>(
   pointer: { x: number; y: number },
   ringCenter: { x: number; y: number },
-  toolIds: readonly ToolId[],
+  toolIds: readonly T[],
   options?: {
     scale?: number;
     baseRadius?: number;
+    centerHubRadius?: number;
   },
-): ToolId | null {
+): T | null {
   if (toolIds.length === 0) return null;
   const scale = options?.scale ?? 1;
   const baseRadius = options?.baseRadius ?? RING_BASE_RADIUS;
+  const centerHubRadius = options?.centerHubRadius ?? RING_CENTER_HUB_RADIUS;
 
   const dx = pointer.x - ringCenter.x;
   const dy = pointer.y - ringCenter.y;
   const dist = Math.hypot(dx, dy);
 
-  const minDist = RING_CENTER_HUB_RADIUS * scale;
+  const minDist = centerHubRadius * scale;
   const maxDist = (baseRadius + RING_SEGMENT_HALF + 28) * scale;
   if (dist < minDist || dist > maxDist) {
     return null;
@@ -97,4 +99,13 @@ export function hitTestRingSegment(
   const sector = fullCircle / toolIds.length;
   const index = Math.round(angle / sector) % toolIds.length;
   return toolIds[index] ?? null;
+}
+
+export function isPointInRingCenterHub(
+  pointer: { x: number; y: number },
+  ringCenter: { x: number; y: number },
+  scale = 1,
+): boolean {
+  const dist = Math.hypot(pointer.x - ringCenter.x, pointer.y - ringCenter.y);
+  return dist <= RING_CENTER_HUB_RADIUS * scale;
 }

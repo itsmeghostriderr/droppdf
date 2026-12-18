@@ -9,9 +9,11 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
+  Maximize2,
   Merge,
   Minimize2,
   PenTool,
+  RefreshCw,
   RotateCw,
   ScanText,
   Scissors,
@@ -22,13 +24,13 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
-import type { ToolId } from '../engine/types';
+import type { RingToolKey } from '../config/ringSettings';
 
 export function ToolIcon({
   toolId,
   className = 'w-5 h-5',
 }: {
-  toolId: ToolId;
+  toolId: RingToolKey;
   className?: string;
 }) {
   switch (toolId) {
@@ -74,6 +76,12 @@ export function ToolIcon({
       return <PenTool className={className} />;
     case 'imageUtilities':
       return <SlidersHorizontal className={className} />;
+    case 'imageCompress':
+      return <Minimize2 className={className} />;
+    case 'imageResize':
+      return <Maximize2 className={className} />;
+    case 'imageConvert':
+      return <RefreshCw className={className} />;
     case 'removeBackground':
       return <Eraser className={className} />;
     default:
