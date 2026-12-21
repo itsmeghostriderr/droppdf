@@ -32,8 +32,11 @@ const LazyToolWorkspace = lazy(() =>
 const LazySelfTestPage = lazy(() =>
   import('./components/SelfTestPage').then((m) => ({ default: m.SelfTestPage })),
 );
+const LazyDocsPage = lazy(() =>
+  import('./components/DocsPage').then((m) => ({ default: m.DocsPage })),
+);
 
-type AppRoute = '/' | '/app' | '/simulate-ring' | '/selftest';
+type AppRoute = '/' | '/app' | '/docs' | '/simulate-ring' | '/selftest';
 
 function isStandaloneOrDesktop(): boolean {
   if (typeof window === 'undefined') return false;
@@ -47,6 +50,7 @@ function isStandaloneOrDesktop(): boolean {
 
 function resolveRoute(pathname: string): AppRoute {
   if (import.meta.env.DEV && pathname === '/selftest') return '/selftest';
+  if (pathname === '/docs') return '/docs';
   if (pathname === '/simulate-ring') return '/simulate-ring';
   if (pathname === '/app') return '/app';
   if (pathname === '/' && isStandaloneOrDesktop()) return '/app';
@@ -306,6 +310,20 @@ export default function App() {
               navigateTo('/app');
             }}
             onOpenTool={handleOpenToolFromLanding}
+            onOpenDocs={() => navigateTo('/docs')}
+          />
+        </Suspense>
+      )}
+
+      {route === '/docs' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyDocsPage
+            onBackHome={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')}
+            onOpenApp={() => {
+              goHome();
+              navigateTo('/app');
+            }}
+            onOpenTool={handleOpenToolFromLanding}
           />
         </Suspense>
       )}
@@ -395,6 +413,13 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => navigateTo('/docs')}
+                  className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.navDocs}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOnboardingStep(0)}
                   className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -436,6 +461,9 @@ export default function App() {
                 <button type="button" onClick={() => setSettingsOpen(true)} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navSettings}
                 </button>
+                <button type="button" onClick={() => navigateTo('/docs')} className="hover:text-[var(--color-text)] cursor-pointer">
+                  {t.navDocs}
+                </button>
               </div>
             </div>
           </div>
@@ -470,7 +498,7 @@ export default function App() {
 
       {/* Global Overlays & Modals */}
       <RadialDropRing onSelectAppTool={handleSelectRingTool} />
-      <SettingsModal />
+      <SettingsModal onOpenDocs={() => navigateTo('/docs')} />
       <FirstRunAutostartDialog
         open={showFirstRunAutostart}
         onDone={() => setShowFirstRunAutostart(false)}

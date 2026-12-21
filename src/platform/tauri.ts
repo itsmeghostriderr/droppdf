@@ -190,6 +190,18 @@ export class TauriPlatformBridge implements PlatformBridge {
     await invokeTauri<void>('platform_set_overlay_focusable', { focusable });
   }
 
+  async setOverlayDropping(dropping: boolean): Promise<void> {
+    await invokeTauri<void>('platform_set_overlay_dropping', { dropping });
+  }
+
+  async recordRingHighlight(segment: string | null): Promise<void> {
+    await invokeTauri<void>('platform_record_ring_highlight', { segment }).catch(() => {});
+  }
+
+  async recordRingDropResult(tool: string | null, result: string): Promise<void> {
+    await invokeTauri<void>('platform_record_ring_drop_result', { tool, result }).catch(() => {});
+  }
+
   async saveOutputBesideOriginal(
     sourcePath: string,
     suffix: string,

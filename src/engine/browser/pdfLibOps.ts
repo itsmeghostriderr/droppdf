@@ -5,6 +5,10 @@ import {
   rgb,
   StandardFonts,
 } from 'pdf-lib';
+import {
+  normalizedRectToPdfPlacement,
+  previewPxToPdfPoints,
+} from '../../utils/annotateGeometry';
 import type {
   AnnotateOptions,
   DeletePagesOptions,
@@ -722,7 +726,20 @@ export async function annotatePdfOp(
   ctx?.onProgress?.(15, 'Loading PDF for annotation...');
   const doc = await PDFDocument.load(file.bytes);
   const pages = doc.getPages();
-  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const fontCache = new Map<string, Awaited<ReturnType<typeof doc.embedFont>>>();
+
+  const getFont = async (family: 'Helvetica' | 'Times' | 'Courier' = 'Helvetica', bold = false) => {
+    const key = `${family}:${bold ? 'b' : 'r'}`;
+    const existing = fontCache.get(key);
+    if (existing) return existing;
+    let std = StandardFonts.Helvetica;
+    if (family === 'Helvetica') std = bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica;
+    else if (family === 'Times') std = bold ? StandardFonts.TimesRomanBold : StandardFonts.TimesRoman;
+    else if (family === 'Courier') std = bold ? StandardFonts.CourierBold : StandardFonts.Courier;
+    const embedded = await doc.embedFont(std);
+    fontCache.set(key, embedded);
+    return embedded;
+  };
 
   for (let i = 0; i < options.placements.length; i++) {
     checkAborted(ctx?.signal);
@@ -730,43 +747,78 @@ export async function annotatePdfOp(
     const page = pages[p.pageNumber - 1];
     if (!page) continue;
 
-    const { width, height } = page.getSize();
-    const x = p.xNorm * width;
-    const boxW = p.wNorm * width;
-    const boxH = p.hNorm * height;
-    // PDF origin is bottom-left, UI origin is top-left
-    const y = height - p.yNorm * height - boxH;
+    const cropBox = page.getCropBox();
+    const mediaWidthPt = cropBox.width;
+    const mediaHeightPt = cropBox.height;
+    const pageRotation = page.getRotation().angle;
+
+    const coords = normalizedRectToPdfPlacement({
+      xNorm: p.xNorm,
+      yNorm: p.yNorm,
+      wNorm: p.wNorm,
+      hNorm: p.hNorm,
+      mediaWidthPt,
+      mediaHeightPt,
+      pageRotation,
+      userRotationDeg: p.rotationDeg ?? 0,
+      cropBoxOriginX: cropBox.x,
+      cropBoxOriginY: cropBox.y,
+    });
 
     if (p.kind === 'signature' && p.imageDataUrl) {
       const { bytes, isPng } = dataUrlToUint8Array(p.imageDataUrl);
       const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
       page.drawImage(img, {
-        x,
-        y,
-        width: boxW,
-        height: boxH,
+        x: coords.x,
+        y: coords.y,
+        width: coords.width,
+        height: coords.height,
         opacity: p.opacity ?? 1,
+        rotate: degrees(coords.rotationDeg),
       });
     } else if (p.kind === 'highlight') {
       const c = hexToRgbTuple(p.colorHex || '#FFB020');
       page.drawRectangle({
-        x,
-        y,
-        width: boxW,
-        height: boxH,
+        x: coords.x,
+        y: coords.y,
+        width: coords.width,
+        height: coords.height,
         color: rgb(c.r, c.g, c.b),
         opacity: p.opacity ?? 0.35,
+        rotate: degrees(coords.rotationDeg),
       });
     } else if (p.kind === 'text' && p.text) {
       const c = hexToRgbTuple(p.colorHex || '#1B2A2A');
-      const size = p.fontSize || 16;
-      page.drawText(p.text, {
-        x,
-        y: y + Math.max(4, (boxH - size) / 2),
-        size,
-        font,
-        color: rgb(c.r, c.g, c.b),
-        opacity: p.opacity ?? 1,
+      const font = await getFont(p.fontFamily || 'Helvetica', Boolean(p.bold));
+      const sizePt =
+        p.fontSizePx && p.previewScale && p.previewScale > 0
+          ? previewPxToPdfPoints(p.fontSizePx, p.previewScale)
+          : p.fontSize || 14;
+      const lines = p.text.split(/\r?\n/);
+      const lineHeight = sizePt * 1.2;
+      const rad = (coords.rotationDeg * Math.PI) / 180;
+      // Local +y vector in PDF coords points upward along text box
+      const upX = -Math.sin(rad);
+      const upY = Math.cos(rad);
+      const rightX = Math.cos(rad);
+      const rightY = Math.sin(rad);
+      const padLeft = Math.min(4, coords.width * 0.05);
+      // Place baseline of first line neatly near top inside box (matching CSS vertical center for single line)
+      const totalTextH = lines.length * lineHeight;
+      const topOffset = Math.max(sizePt * 0.25, (coords.height - totalTextH) / 2);
+      const firstBaselineFromBottom = coords.height - topOffset - sizePt * 0.88;
+
+      lines.forEach((line, lineIdx) => {
+        const baselineFromBottom = Math.max(0, firstBaselineFromBottom - lineIdx * lineHeight);
+        page.drawText(line, {
+          x: coords.x + rightX * padLeft + upX * baselineFromBottom,
+          y: coords.y + rightY * padLeft + upY * baselineFromBottom,
+          size: sizePt,
+          font,
+          color: rgb(c.r, c.g, c.b),
+          opacity: p.opacity ?? 1,
+          rotate: degrees(coords.rotationDeg),
+        });
       });
     }
 

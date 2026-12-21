@@ -15,6 +15,9 @@ export interface OverlayDragPayload {
   paths?: string[];
   x?: number;
   y?: number;
+  rawX?: number;
+  rawY?: number;
+  scaleFactor?: number;
 }
 
 export interface LaunchRequestPayload {
@@ -44,6 +47,9 @@ export interface PlatformBridge {
   openMainWindow(options?: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }): Promise<void>;
   hideOverlayWindow(reason?: string): Promise<void>;
   setOverlayFocusable(focusable: boolean): Promise<void>;
+  setOverlayDropping?(dropping: boolean): Promise<void>;
+  recordRingHighlight?(segment: string | null): Promise<void>;
+  recordRingDropResult?(tool: string | null, result: string): Promise<void>;
   saveOutputBesideOriginal(
     sourcePath: string,
     suffix: string,

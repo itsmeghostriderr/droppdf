@@ -3,8 +3,8 @@ mod sidecars;
 
 use os::diagnostics::{DiagnosticsSnapshot, SharedDiagnostics};
 use os::overlay_window::{
-    create_overlay_window_once, hide_ring, set_overlay_focusable, show_ring_at,
-    OverlayRuntimeFlags,
+    create_overlay_window_once, hide_ring, set_overlay_dropping, set_overlay_focusable,
+    show_ring_at, OverlayRuntimeFlags,
 };
 use os::ring_state::{classify_selection, FileGroup, RingHideReason};
 use os::settings_store::{load_settings, save_settings, DesktopRingSettings};
@@ -562,6 +562,7 @@ fn platform_hide_overlay_window(app: AppHandle, reason: Option<String>) {
     let reason = match reason.as_deref() {
         Some("escape") => RingHideReason::Escape,
         Some("drop-on-segment") => RingHideReason::DropOnSegment,
+        Some("drop-on-center") => RingHideReason::DropOnCenter,
         Some("drop-outside") => RingHideReason::DropOutside,
         _ => RingHideReason::FrontendClose,
     };
@@ -571,6 +572,28 @@ fn platform_hide_overlay_window(app: AppHandle, reason: Option<String>) {
 #[tauri::command]
 fn platform_set_overlay_focusable(app: AppHandle, focusable: bool) {
     set_overlay_focusable(&app, focusable);
+}
+
+#[tauri::command]
+fn platform_set_overlay_dropping(app: AppHandle, dropping: bool) {
+    set_overlay_dropping(&app, dropping);
+}
+
+#[tauri::command]
+fn platform_record_ring_highlight(
+    diagnostics: State<'_, SharedDiagnostics>,
+    segment: Option<String>,
+) {
+    diagnostics.record_highlighted_segment(segment.as_deref());
+}
+
+#[tauri::command]
+fn platform_record_ring_drop_result(
+    diagnostics: State<'_, SharedDiagnostics>,
+    tool: Option<String>,
+    result: String,
+) {
+    diagnostics.record_drop_outcome(tool.as_deref(), &result);
 }
 
 macro_rules! define_engine_cmd {
@@ -847,6 +870,9 @@ pub fn run() {
             platform_open_main_window,
             platform_hide_overlay_window,
             platform_set_overlay_focusable,
+            platform_set_overlay_dropping,
+            platform_record_ring_highlight,
+            platform_record_ring_drop_result,
             engine_merge,
             engine_split,
             engine_rotate,

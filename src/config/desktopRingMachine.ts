@@ -1,6 +1,6 @@
 import type { RingFileGroup, RingToolKey } from '../config/ringSettings';
 
-export type DesktopRingPhase = 'idle' | 'dragging' | 'ring-visible' | 'hidden';
+export type DesktopRingPhase = 'idle' | 'dragging' | 'ring-visible' | 'dropping' | 'hidden';
 
 export interface DesktopRingMachineState {
   phase: DesktopRingPhase;
@@ -9,6 +9,7 @@ export interface DesktopRingMachineState {
   paths: string[];
   fileGroup: RingFileGroup | null;
   hoveredToolId: RingToolKey | null;
+  centerHovered: boolean;
   lastOutcome: 'dropped' | 'cancelled' | null;
 }
 
@@ -21,8 +22,17 @@ export type DesktopRingMachineAction =
       paths: string[];
       fileGroup: RingFileGroup | null;
     }
-  | { type: 'POINTER_OVER'; x: number; y: number; hoveredToolId: RingToolKey | null }
+  | {
+      type: 'POINTER_OVER';
+      x: number;
+      y: number;
+      hoveredToolId: RingToolKey | null;
+      centerHovered?: boolean;
+    }
+  | { type: 'POINTER_LEAVE' }
+  | { type: 'DROP_START'; paths?: string[] }
   | { type: 'DROP_ON_SEGMENT'; toolId: RingToolKey }
+  | { type: 'DROP_ON_CENTER' }
   | { type: 'DROP_OUTSIDE_OR_CANCEL' }
   | { type: 'HIDE' }
   | { type: 'RESET' };
@@ -34,6 +44,7 @@ export const INITIAL_DESKTOP_RING_MACHINE_STATE: DesktopRingMachineState = {
   paths: [],
   fileGroup: null,
   hoveredToolId: null,
+  centerHovered: false,
   lastOutcome: null,
 };
 
@@ -48,6 +59,7 @@ export function desktopRingReducer(
         phase: 'dragging',
         cursor: { x: action.x, y: action.y },
         hoveredToolId: null,
+        centerHovered: false,
         lastOutcome: null,
       };
 
@@ -59,6 +71,7 @@ export function desktopRingReducer(
           paths: [],
           fileGroup: null,
           hoveredToolId: null,
+          centerHovered: false,
           lastOutcome: 'cancelled',
         };
       }
@@ -70,6 +83,7 @@ export function desktopRingReducer(
         paths: [...action.paths],
         fileGroup: action.fileGroup,
         hoveredToolId: null,
+        centerHovered: false,
         lastOutcome: null,
       };
 
@@ -79,14 +93,43 @@ export function desktopRingReducer(
         ...state,
         cursor: { x: action.x, y: action.y },
         hoveredToolId: action.hoveredToolId,
+        centerHovered: Boolean(action.centerHovered) && !action.hoveredToolId,
+      };
+
+    case 'POINTER_LEAVE':
+      // A leave event right before/after drop must NEVER cancel a drop in progress.
+      if (state.phase !== 'ring-visible') return state;
+      return {
+        ...state,
+        hoveredToolId: null,
+        centerHovered: false,
+      };
+
+    case 'DROP_START':
+      if (state.phase !== 'ring-visible') return state;
+      return {
+        ...state,
+        phase: 'dropping',
+        paths: action.paths && action.paths.length > 0 ? [...action.paths] : state.paths,
       };
 
     case 'DROP_ON_SEGMENT':
-      if (state.phase !== 'ring-visible') return state;
+      if (state.phase !== 'ring-visible' && state.phase !== 'dropping') return state;
       return {
         ...state,
         phase: 'hidden',
         hoveredToolId: action.toolId,
+        centerHovered: false,
+        lastOutcome: 'dropped',
+      };
+
+    case 'DROP_ON_CENTER':
+      if (state.phase !== 'ring-visible' && state.phase !== 'dropping') return state;
+      return {
+        ...state,
+        phase: 'hidden',
+        hoveredToolId: null,
+        centerHovered: true,
         lastOutcome: 'dropped',
       };
 
@@ -97,6 +140,7 @@ export function desktopRingReducer(
         paths: [],
         fileGroup: null,
         hoveredToolId: null,
+        centerHovered: false,
         lastOutcome: 'cancelled',
       };
 
@@ -105,6 +149,7 @@ export function desktopRingReducer(
         ...state,
         phase: 'hidden',
         hoveredToolId: null,
+        centerHovered: false,
       };
 
     case 'RESET':

@@ -1,7 +1,7 @@
 {
   "name": "droppdf",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of['dist','server.js'])fs.rmSync(p,{recursive:true,force:true})})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts"
+    "test": "tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/annotate.test.ts tests/fileLimits.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

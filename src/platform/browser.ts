@@ -66,6 +66,16 @@ export class BrowserPlatformBridge implements PlatformBridge {
       lastError: null,
       appVersion: APP_VERSION,
       logFilePath: null,
+      dragEnterCount: 0,
+      dragOverCount: 0,
+      dragLeaveCount: 0,
+      dragDropCount: 0,
+      lastRawPos: null,
+      lastConvertedPos: null,
+      lastScaleFactor: null,
+      lastHighlightedSegment: null,
+      lastDroppedTool: null,
+      lastDropResult: null,
     };
   }
 

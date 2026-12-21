@@ -180,16 +180,28 @@ export interface AnnotationPlacement {
   id: string;
   pageNumber: number; // 1-based
   kind: 'signature' | 'text' | 'highlight';
-  // Normalized 0..1 coordinates from top-left of the page
+  // Normalized 0..1 coordinates from top-left of the *visually displayed* (post-rotation) page
   xNorm: number;
   yNorm: number;
   wNorm: number;
   hNorm: number;
   imageDataUrl?: string;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  aspectRatioLocked?: boolean;
   text?: string;
   colorHex?: string;
   opacity?: number;
+  /** Font size in PDF points (computed as previewFontSizePx / previewScale). */
   fontSize?: number;
+  /** Last preview font size in CSS px for accurate live display when reopening/editing. */
+  fontSizePx?: number;
+  fontFamily?: 'Helvetica' | 'Times' | 'Courier';
+  bold?: boolean;
+  /** Clockwise rotation angle in degrees around the element center in the UI. */
+  rotationDeg?: number;
+  /** Rendered px per PDF point at the time the item was sized. */
+  previewScale?: number;
 }
 
 export interface AnnotateOptions {

@@ -27,6 +27,7 @@ export interface RadialDropRingDemoProps<T extends RingToolKey = RingToolKey> {
   isDragging?: boolean;
   tools: RingDisplayTool<T>[];
   highlightedToolId: T | null;
+  centerHighlighted?: boolean;
   centerTitle: string;
   centerSubtitle: string;
   privacyLine?: string;
@@ -234,7 +235,11 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
           {/* Center hub */}
           <div
             onClick={demoMode?.onCenterClick}
-            className={`win-glass absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full border border-[var(--color-border)] shadow-xl flex flex-col items-center justify-center p-3 text-center ${
+            className={`win-glass absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full border shadow-xl flex flex-col items-center justify-center p-3 text-center transition-transform duration-100 ${
+              demoMode?.centerHighlighted
+                ? 'scale-105 border-[var(--color-primary)] bg-[var(--color-primary)]/15 ring-2 ring-[var(--color-primary)]/40'
+                : 'border-[var(--color-border)]'
+            } ${
               demoMode?.onCenterClick ? 'cursor-pointer hover:border-[var(--color-primary)]' : ''
             }`}
           >
@@ -317,7 +322,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
                 }}
                 className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center w-20 h-20 rounded-[14px] border shadow-lg transition-transform duration-100 cursor-pointer p-1.5 focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] ${
                   isHighlighted
-                    ? 'scale-110 border-[var(--color-primary)] bg-[var(--color-primary-dark)] text-white'
+                    ? 'scale-110 border-[#0F9D8A] bg-[#0F9D8A] text-white shadow-xl'
                     : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-[var(--color-primary)] hover:scale-105'
                 }`}
               >

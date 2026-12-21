@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -9,13 +10,20 @@ import {
   FilePlus2,
   Info,
   Play,
+  Scissors,
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  checkFileLimits,
+  formatFriendlyWorkerError,
+  isOutOfMemoryError,
+} from '../config/fileLimits';
 import { getPdfEngine } from '../engine';
-import { renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
+import { getPdfPageCount, renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
 import { readPdfMetadataOp } from '../engine/browser/pdfLibOps';
+import { isTauriRuntime } from '../engine/native';
 import { getToolById } from '../engine/toolsCatalog';
 import type {
   AnnotationPlacement,
@@ -50,6 +58,7 @@ export function ToolWorkspace() {
   const addResult = useAppStore((s) => s.addResult);
   const autoDownload = useAppStore((s) => s.autoDownload);
   const markOcrPackCached = useAppStore((s) => s.markOcrPackCached);
+  const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
   const t = TRANSLATIONS[language];
 
@@ -59,6 +68,10 @@ export function ToolWorkspace() {
   const [firstPageThumb, setFirstPageThumb] = useState<string | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [outputImagePreviewUrl, setOutputImagePreviewUrl] = useState<string | null>(null);
+  const [stagedPageCount, setStagedPageCount] = useState<number | undefined>(undefined);
+  const [stagedImageDims, setStagedImageDims] = useState<Record<number, { width: number; height: number }>>({});
+  const [strongModalOpen, setStrongModalOpen] = useState(false);
+  const [acceptedStrongSig, setAcceptedStrongSig] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -139,26 +152,86 @@ export function ToolWorkspace() {
     setPerPageRotations({});
     setPlacements([]);
     setOutputImagePreviewUrl(null);
+    setStagedPageCount(undefined);
+    setStagedImageDims({});
+    setStrongModalOpen(false);
+    setAcceptedStrongSig(null);
   }, [activeToolId]);
 
-  // Populate previews & metadata when stagedFiles change
+  // Populate previews, page counts, image dimensions, & metadata when stagedFiles change
   useEffect(() => {
     setError(null);
     const primary = stagedFiles[0];
     if (!primary) {
       setFirstPageThumb(null);
       setImagePreviewUrl(null);
+      setStagedPageCount(undefined);
+      setStagedImageDims({});
+      setStrongModalOpen(false);
       return;
     }
 
-    if (primary.mimeType === 'application/pdf' || primary.name.toLowerCase().endsWith('.pdf')) {
+    let cancelled = false;
+    // Measure page count cheaply for PDF files (used by fileLimits)
+    const isPdf = primary.mimeType === 'application/pdf' || primary.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      getPdfPageCount(primary.bytes)
+        .then((count) => {
+          if (!cancelled) setStagedPageCount(count);
+        })
+        .catch(() => {
+          if (!cancelled) setStagedPageCount(undefined);
+        });
+    } else {
+      setStagedPageCount(undefined);
+    }
+
+    // Measure natural dimensions for image inputs (megapixel checks)
+    const nextDims: Record<number, { width: number; height: number }> = {};
+    const imageEntries = stagedFiles
+      .map((f, idx) => ({ f, idx }))
+      .filter(({ f }) => f.mimeType.startsWith('image/'));
+    if (imageEntries.length > 0) {
+      Promise.all(
+        imageEntries.map(
+          ({ f, idx }) =>
+            new Promise<void>((resolve) => {
+              const url = URL.createObjectURL(
+                new Blob([new Uint8Array(f.bytes)], { type: f.mimeType }),
+              );
+              const img = new Image();
+              img.onload = () => {
+                nextDims[idx] = { width: img.naturalWidth, height: img.naturalHeight };
+                URL.revokeObjectURL(url);
+                resolve();
+              };
+              img.onerror = () => {
+                URL.revokeObjectURL(url);
+                resolve();
+              };
+              img.src = url;
+            }),
+        ),
+      ).then(() => {
+        if (!cancelled) setStagedImageDims(nextDims);
+      });
+    } else {
+      setStagedImageDims({});
+    }
+
+    if (isPdf) {
       renderPdfPageDataUrl(primary.bytes, 1, 460)
-        .then((res) => setFirstPageThumb(res.dataUrl))
-        .catch(() => setFirstPageThumb(null));
+        .then((res) => {
+          if (!cancelled) setFirstPageThumb(res.dataUrl);
+        })
+        .catch(() => {
+          if (!cancelled) setFirstPageThumb(null);
+        });
 
       if (activeToolId === 'editMetadata') {
         readPdfMetadataOp(primary.bytes)
           .then((meta) => {
+            if (cancelled) return;
             setMetaTitle(meta.title || '');
             setMetaAuthor(meta.author || '');
             setMetaSubject(meta.subject || '');
@@ -166,15 +239,54 @@ export function ToolWorkspace() {
           })
           .catch(() => {});
       }
+      return () => {
+        cancelled = true;
+      };
     } else if (primary.mimeType.startsWith('image/')) {
       const url = URL.createObjectURL(new Blob([new Uint8Array(primary.bytes)], { type: primary.mimeType }));
       setImagePreviewUrl(url);
-      return () => URL.revokeObjectURL(url);
+      return () => {
+        cancelled = true;
+        URL.revokeObjectURL(url);
+      };
     } else {
       setFirstPageThumb(null);
       setImagePreviewUrl(null);
+      return () => {
+        cancelled = true;
+      };
     }
   }, [stagedFiles, activeToolId]);
+
+  const limitCheck = useMemo(() => {
+    if (!activeToolId || stagedFiles.length === 0) return null;
+    const filesMeta = stagedFiles.map((f, idx) => ({
+      name: f.name,
+      sizeBytes: f.bytes.byteLength,
+      width: stagedImageDims[idx]?.width,
+      height: stagedImageDims[idx]?.height,
+    }));
+    const ocrLanguageCount = ocrLang.split('+').filter(Boolean).length;
+    return checkFileLimits(activeToolId, filesMeta, stagedPageCount, {
+      dpi: activeToolId === 'pdfToImages' ? pdfToImgDpi : undefined,
+      ocrLanguageCount: activeToolId === 'ocr' ? ocrLanguageCount : undefined,
+      isTauri: isTauriRuntime(),
+    });
+  }, [activeToolId, stagedFiles, stagedImageDims, stagedPageCount, pdfToImgDpi, ocrLang]);
+
+  const limitSignature = useMemo(() => {
+    if (!activeToolId || !limitCheck) return '';
+    return `${activeToolId}:${stagedFiles.map((f) => `${f.name}:${f.bytes.byteLength}`).join('|')}:${stagedPageCount ?? 0}:${pdfToImgDpi}:${ocrLang}:${limitCheck.level}`;
+  }, [activeToolId, stagedFiles, stagedPageCount, pdfToImgDpi, ocrLang, limitCheck]);
+
+  // Auto-open the strong warning modal when files/options first cross strong threshold
+  useEffect(() => {
+    if (limitCheck?.level === 'strong' && acceptedStrongSig !== limitSignature) {
+      setStrongModalOpen(true);
+    } else if (limitCheck?.level !== 'strong') {
+      setStrongModalOpen(false);
+    }
+  }, [limitCheck?.level, limitSignature, acceptedStrongSig]);
 
   // Render output preview image if result is an image
   useEffect(() => {
@@ -349,12 +461,38 @@ export function ToolWorkspace() {
     }
   };
 
+  const goToDownloadSection = () => {
+    setStrongModalOpen(false);
+    if (typeof window !== 'undefined') {
+      window.location.assign('/#download');
+    }
+  };
+
+  const handleSplitFirst = () => {
+    setStrongModalOpen(false);
+    const pdfs = stagedFiles.filter(
+      (f) => f.mimeType === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+    );
+    openTool('split', pdfs.length > 0 ? [pdfs[0]] : undefined);
+  };
+
   const handleRun = async () => {
     if (stagedFiles.length === 0) {
       setError('Drop or select at least one file first.');
       return;
     }
+    if (limitCheck?.level === 'hard') {
+      setError(`${limitCheck.message} ${limitCheck.suggestion}`);
+      return;
+    }
+    if (limitCheck?.level === 'strong' && acceptedStrongSig !== limitSignature) {
+      setStrongModalOpen(true);
+      return;
+    }
+    await executeRun();
+  };
 
+  const executeRun = async () => {
     setError(null);
     setLatestResult(null);
     const controller = new AbortController();
@@ -432,8 +570,10 @@ export function ToolWorkspace() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setError('Operation cancelled. No files were modified.');
+      } else if (isOutOfMemoryError(err)) {
+        setError(t.fileLimits.oomFallback);
       } else {
-        setError(err instanceof Error ? err.message : 'Something went wrong processing your file.');
+        setError(formatFriendlyWorkerError(err));
       }
     } finally {
       abortRef.current = null;
@@ -1322,6 +1462,59 @@ export function ToolWorkspace() {
             </div>
           )}
 
+          {/* Inline File-Size / Page-Count Warning Notices */}
+          {limitCheck?.level === 'warn' && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-[10px] border border-amber-300 dark:border-amber-700 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1">
+                <p className="font-medium leading-relaxed">{limitCheck.message}</p>
+                <p className="text-[11px] opacity-90">{limitCheck.suggestion}</p>
+              </div>
+            </div>
+          )}
+
+          {limitCheck?.level === 'hard' && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[10px] border border-red-300 dark:border-red-800 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300 space-y-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-2">
+                <p className="font-semibold">{t.fileLimits.hardTitle}</p>
+                <p className="leading-relaxed">{limitCheck.message}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="rounded-lg border border-red-300 dark:border-red-700 bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text)] cursor-pointer"
+                  >
+                    {t.fileLimits.chooseSmaller}
+                  </button>
+                  {limitCheck.suggestSplit && (
+                    <button
+                      type="button"
+                      onClick={handleSplitFirst}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text)] cursor-pointer"
+                    >
+                      <Scissors className="w-3 h-3" />
+                      <span>{t.fileLimits.splitFirst}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={goToDownloadSection}
+                    className="rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    {t.fileLimits.getWindowsApp}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="flex items-start gap-2 rounded-[10px] border border-red-300 dark:border-red-800 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1332,7 +1525,7 @@ export function ToolWorkspace() {
           <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
-              disabled={job.running || stagedFiles.length === 0}
+              disabled={job.running || stagedFiles.length === 0 || limitCheck?.level === 'hard'}
               onClick={handleRun}
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-[#1B2A2A] hover:brightness-95 disabled:opacity-45 transition cursor-pointer"
             >
@@ -1532,6 +1725,89 @@ export function ToolWorkspace() {
         textPreview={latestResult?.textPreview}
         onClose={() => setPreviewFile(null)}
       />
+
+      {/* Strong Large-File Warning Modal (non-blocking) */}
+      {strongModalOpen && limitCheck?.level === 'strong' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.fileLimits.strongTitle}
+          onClick={() => setStrongModalOpen(false)}
+        >
+          <div
+            className="win-card w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="w-5 h-5" />
+              </span>
+              <div>
+                <h2 className="text-base font-semibold text-[var(--color-text)]">
+                  {t.fileLimits.strongTitle}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
+                  {limitCheck.message}
+                </p>
+                <p className="mt-2 text-xs text-[var(--color-text)]">
+                  {limitCheck.suggestion}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAcceptedStrongSig(limitSignature);
+                  setStrongModalOpen(false);
+                }}
+                className="w-full rounded-[10px] bg-[var(--color-accent)] px-4 py-2.5 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 cursor-pointer"
+              >
+                {t.fileLimits.continueAnyway}
+              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {limitCheck.suggestSplit ? (
+                  <button
+                    type="button"
+                    onClick={handleSplitFirst}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                  >
+                    <Scissors className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                    <span>{t.fileLimits.splitFirst}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStrongModalOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                    className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                  >
+                    {t.fileLimits.chooseSmaller}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={goToDownloadSection}
+                  className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                >
+                  {t.fileLimits.getWindowsApp}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStrongModalOpen(false)}
+                className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] py-1 cursor-pointer"
+              >
+                {t.fileLimits.close}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

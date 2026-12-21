@@ -8,6 +8,7 @@ export interface TranslationPack {
   navResults: string;
   navSettings: string;
   navGuide: string;
+  navDocs: string;
   installApp: string;
   dropHubTitle: string;
   dropHubSubtitle: string;
@@ -65,6 +66,17 @@ export interface TranslationPack {
     freeTitle: string;
     faqTitle: string;
   };
+  fileLimits: {
+    strongTitle: string;
+    hardTitle: string;
+    continueAnyway: string;
+    chooseSmaller: string;
+    splitFirst: string;
+    getWindowsApp: string;
+    close: string;
+    oomFallback: string;
+    closeOtherTabs: string;
+  };
 }
 
 export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
@@ -74,6 +86,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     navResults: 'Results',
     navSettings: 'Settings',
     navGuide: 'Quick Tour',
+    navDocs: 'Docs',
     installApp: 'Install App',
     dropHubTitle: 'Drop PDFs, images, or Office files anywhere',
     dropHubSubtitle:
@@ -142,6 +155,18 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       freeTitle: 'Free and offline',
       faqTitle: 'Frequently asked questions',
     },
+    fileLimits: {
+      strongTitle: 'Large file warning',
+      hardTitle: 'File is too large for the browser',
+      continueAnyway: 'Continue anyway',
+      chooseSmaller: 'Choose a smaller file',
+      splitFirst: 'Split PDF first',
+      getWindowsApp: 'Get the Windows app',
+      close: 'Close',
+      oomFallback:
+        'Not enough memory for this file in the browser. Close other tabs, split the PDF first, or use the Windows desktop app.',
+      closeOtherTabs: 'Close other tabs first for best stability.',
+    },
   },
   gu: {
     privacyBadge: '100% ઑફલાઇન • લોકલ પ્રોસેસિંગ',
@@ -149,6 +174,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     navResults: 'પરિણામો',
     navSettings: 'સેટિંગ્સ',
     navGuide: 'માર્ગદર્શિકા',
+    navDocs: 'ડોક્સ',
     installApp: 'એપ ઇન્સ્ટોલ કરો',
     dropHubTitle: 'PDF, ઇમેજ અથવા Office ફાઇલો ગમે ત્યાં ડ્રોપ કરો',
     dropHubSubtitle:
@@ -223,6 +249,18 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       freeTitle: 'મફત અને ઑફલાઇન',
       faqTitle: 'વારંવાર પૂછાતા પ્રશ્નો',
     },
+    fileLimits: {
+      strongTitle: 'મોટી ફાઇલની ચેતવણી',
+      hardTitle: 'ફાઇલ બ્રાઉઝર માટે બહુ મોટી છે',
+      continueAnyway: 'તો પણ આગળ વધો',
+      chooseSmaller: 'નાની ફાઇલ પસંદ કરો',
+      splitFirst: 'પહેલા PDF સ્પ્લિટ કરો',
+      getWindowsApp: 'Windows એપ મેળવો',
+      close: 'બંધ કરો',
+      oomFallback:
+        'બ્રાઉઝરમાં આ ફાઇલ માટે પૂરતી મેમરી નથી. બીજા ટેબ બંધ કરો, પહેલા PDF સ્પ્લિટ કરો અથવા Windows એપ વાપરો.',
+      closeOtherTabs: 'સારી સ્થિરતા માટે પહેલા બીજા ટેબ બંધ કરો.',
+    },
   },
   hi: {
     privacyBadge: '100% ऑफ़लाइन • लोकल प्रोसेसिंग',
@@ -230,6 +268,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     navResults: 'परिणाम',
     navSettings: 'सेटिंग्स',
     navGuide: 'त्वरित गाइड',
+    navDocs: 'डॉक्स',
     installApp: 'ऐप इंस्टॉल करें',
     dropHubTitle: 'PDF, इमेज या Office फ़ाइलें कहीं भी ड्रॉप करें',
     dropHubSubtitle:
@@ -303,6 +342,18 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       safeTitle: 'डिज़ाइन से सुरक्षित',
       freeTitle: 'मुफ़्त और ऑफ़लाइन',
       faqTitle: 'अक्सर पूछे जाने वाले सवाल',
+    },
+    fileLimits: {
+      strongTitle: 'बड़ी फ़ाइल चेतावनी',
+      hardTitle: 'फ़ाइल ब्राउज़र के लिए बहुत बड़ी है',
+      continueAnyway: 'फिर भी जारी रखें',
+      chooseSmaller: 'छोटी फ़ाइल चुनें',
+      splitFirst: 'पहले PDF स्प्लिट करें',
+      getWindowsApp: 'Windows ऐप डाउनलोड करें',
+      close: 'बंद करें',
+      oomFallback:
+        'ब्राउज़र में इस फ़ाइल के लिए पर्याप्त मेमोरी नहीं है। अन्य टैब बंद करें, पहले PDF स्प्लिट करें या Windows ऐप का उपयोग करें।',
+      closeOtherTabs: 'बेहतर स्थिरता के लिए पहले अन्य टैब बंद करें।',
     },
   },
 };

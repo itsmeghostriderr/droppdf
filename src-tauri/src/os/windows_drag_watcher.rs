@@ -380,6 +380,7 @@ mod imp {
                     .close_generation
                     .load(Ordering::SeqCst);
                 let mut observed_native_over_ms = 0u64;
+                let mut observed_native_leave_ms = 0u64;
 
                 loop {
                     let visible = app
@@ -462,7 +463,9 @@ mod imp {
                             RawMouseEvent::PrimaryButtonUp { x, y } => {
                                 last_cursor = (x, y);
                                 active_target = None;
-                                if machine.phase != DragRingPhase::RingVisible {
+                                if machine.phase != DragRingPhase::RingVisible
+                                    && machine.phase != DragRingPhase::Dropping
+                                {
                                     machine.reset();
                                 }
                             }
@@ -477,6 +480,7 @@ mod imp {
                         observed_close_generation = generation;
                         close_monitor = None;
                         observed_native_over_ms = 0;
+                        observed_native_leave_ms = 0;
                         machine.reset();
                         active_target = None;
                     }
@@ -492,22 +496,36 @@ mod imp {
                                 flags.automatic_drag.load(Ordering::SeqCst),
                             ));
                         }
-                        let native_started =
-                            flags.first_native_drag_event_ms.load(Ordering::SeqCst);
+                        let is_dropping = flags.dropping.load(Ordering::SeqCst);
+                        let post_drop_ui = flags.post_drop_ui_active.load(Ordering::SeqCst);
+                        if let Some(monitor) = close_monitor.as_mut() {
+                            if is_dropping {
+                                monitor.begin_drop();
+                                machine.on_begin_drop();
+                            }
+                            monitor.set_post_drop_ui_active(post_drop_ui);
+                        }
+
                         let native_over = flags.last_native_over_ms.load(Ordering::SeqCst);
                         if native_over > observed_native_over_ms {
                             observed_native_over_ms = native_over;
+                            observed_native_leave_ms = 0;
                             if let Some(monitor) = close_monitor.as_mut() {
                                 monitor.record_native_over(native_over);
                             }
                         }
-                        let native_last_over = if native_over == 0 {
-                            native_started
-                        } else {
-                            native_over
-                        };
-                        let native_stalled = native_started > 0
-                            && now_ms.saturating_sub(native_last_over) > 400;
+
+                        let native_leave = flags.native_leave_ms.load(Ordering::SeqCst);
+                        if native_leave > observed_native_leave_ms
+                            && native_leave >= native_over
+                            && !flags.native_in_overlay.load(Ordering::SeqCst)
+                        {
+                            observed_native_leave_ms = native_leave;
+                            if let Some(monitor) = close_monitor.as_mut() {
+                                monitor.native_leave(native_leave);
+                            }
+                        }
+
                         let monitor_reason = close_monitor.as_mut().and_then(|monitor| {
                             monitor.poll(RingCloseInput {
                                 now_ms,
@@ -522,12 +540,7 @@ mod imp {
                                 escape_pressed: is_escape_pressed(),
                             })
                         });
-                        if native_stalled || monitor_reason.is_some() {
-                            let reason = if native_stalled {
-                                RingHideReason::NativeDragStalled
-                            } else {
-                                monitor_reason.unwrap_or(RingHideReason::FrontendClose)
-                            };
+                        if let Some(reason) = monitor_reason {
                             hide_ring(&app, reason);
                         }
                     }

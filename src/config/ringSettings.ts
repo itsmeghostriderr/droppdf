@@ -57,6 +57,16 @@ export interface RingDiagnostics {
   lastError: string | null;
   appVersion: string;
   logFilePath: string | null;
+  dragEnterCount: number;
+  dragOverCount: number;
+  dragLeaveCount: number;
+  dragDropCount: number;
+  lastRawPos: [number, number] | null;
+  lastConvertedPos: [number, number] | null;
+  lastScaleFactor: number | null;
+  lastHighlightedSegment: string | null;
+  lastDroppedTool: string | null;
+  lastDropResult: string | null;
 }
 
 export const RING_MAX_SEGMENTS = 8;

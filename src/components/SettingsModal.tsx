@@ -45,7 +45,7 @@ const OFFLINE_BUNDLES: Omit<OfflineCheckItem, 'ready'>[] = [
   },
 ];
 
-export function SettingsModal() {
+export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) {
   const open = useAppStore((s) => s.settingsOpen);
   const setOpen = useAppStore((s) => s.setSettingsOpen);
   const settingsTab = useAppStore((s) => s.settingsTab);
@@ -344,6 +344,22 @@ export function SettingsModal() {
               Active Engine: <strong>{isTauri ? 'Native Desktop (Tauri)' : 'Browser Web Worker & WASM'}</strong>.
               Zero analytics, zero cookies, zero file uploads.
             </p>
+            <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
+              <span className="text-xs text-[var(--color-text-muted)]">Guides, limits &amp; troubleshooting</span>
+              <a
+                href="/docs"
+                onClick={(e) => {
+                  if (onOpenDocs) {
+                    e.preventDefault();
+                    setOpen(false);
+                    onOpenDocs();
+                  }
+                }}
+                className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+              >
+                Open {t.navDocs}
+              </a>
+            </div>
           </div>
         </div>
         )}

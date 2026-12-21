@@ -1,3 +1,4 @@
+import { formatFriendlyWorkerError } from '../../config/fileLimits';
 import type {
   AnnotateOptions,
   CompressOptions,
@@ -142,14 +143,21 @@ async function runInPdfWorker(
         if (msg.aborted) {
           reject(new DOMException(msg.message, 'AbortError'));
         } else {
-          reject(new Error(msg.message));
+          reject(new Error(formatFriendlyWorkerError(msg.message)));
         }
       }
     };
 
     const onError = (err: ErrorEvent) => {
       cleanup();
-      reject(new Error(err.message || 'Background PDF worker error.'));
+      // Terminate and drop crashed worker so the next job starts fresh
+      try {
+        worker.terminate();
+      } catch {
+        // ignore
+      }
+      if (sharedWorker === worker) sharedWorker = null;
+      reject(new Error(formatFriendlyWorkerError(err.message || 'Background PDF worker error.')));
     };
 
     if (ctx?.signal?.aborted) {

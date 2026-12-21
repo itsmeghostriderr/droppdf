@@ -17,6 +17,10 @@ pub const OVERLAY_LOGICAL_SIZE: f64 = 460.0;
 pub struct OverlayRuntimeFlags {
     pub visible: AtomicBool,
     pub automatic_drag: AtomicBool,
+    pub dropping: AtomicBool,
+    pub post_drop_ui_active: AtomicBool,
+    pub native_in_overlay: AtomicBool,
+    pub native_leave_ms: AtomicU64,
     pub first_native_drag_event_ms: AtomicU64,
     pub last_native_over_ms: AtomicU64,
     pub close_generation: AtomicU64,
@@ -41,6 +45,9 @@ pub struct OverlayDragEventPayload {
     pub paths: Option<Vec<String>>,
     pub x: Option<f64>,
     pub y: Option<f64>,
+    pub raw_x: Option<f64>,
+    pub raw_y: Option<f64>,
+    pub scale_factor: Option<f64>,
 }
 
 fn epoch_millis() -> u64 {
@@ -55,6 +62,8 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
         return Ok(existing);
     }
 
+    // Native drag-drop handler is enabled by default in Tauri v2 when
+    // disable_drag_drop_handler() is not called.
     let win = WebviewWindowBuilder::new(
         app,
         OVERLAY_LABEL,
@@ -81,12 +90,29 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
     win.on_window_event(move |event| {
         if let WindowEvent::DragDrop(drop_event) = event {
             let scale = win_clone.scale_factor().unwrap_or(1.0);
+            let safe_scale = if scale.is_finite() && scale > 0.0 {
+                scale
+            } else {
+                1.0
+            };
             match drop_event {
                 DragDropEvent::Enter { paths, position } => {
                     let flags = app_handle.state::<OverlayRuntimeFlags>();
                     let now = epoch_millis();
                     flags.first_native_drag_event_ms.store(now, Ordering::SeqCst);
                     flags.last_native_over_ms.store(now, Ordering::SeqCst);
+                    flags.native_leave_ms.store(0, Ordering::SeqCst);
+                    flags.native_in_overlay.store(true, Ordering::SeqCst);
+                    let css_x = position.x / safe_scale;
+                    let css_y = position.y / safe_scale;
+                    if let Some(diag) = app_handle.try_state::<SharedDiagnostics>() {
+                        diag.record_drag_event(
+                            "enter",
+                            Some([position.x, position.y]),
+                            Some([css_x, css_y]),
+                            Some(safe_scale),
+                        );
+                    }
                     let path_strings: Vec<String> = paths
                         .iter()
                         .map(|p| p.to_string_lossy().to_string())
@@ -97,26 +123,68 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                         OverlayDragEventPayload {
                             kind: "enter".to_string(),
                             paths: Some(path_strings),
-                            x: Some(position.x / scale),
-                            y: Some(position.y / scale),
+                            x: Some(css_x),
+                            y: Some(css_y),
+                            raw_x: Some(position.x),
+                            raw_y: Some(position.y),
+                            scale_factor: Some(safe_scale),
                         },
                     );
                 }
                 DragDropEvent::Over { position } => {
                     let flags = app_handle.state::<OverlayRuntimeFlags>();
-                    flags.last_native_over_ms.store(epoch_millis(), Ordering::SeqCst);
+                    let now = epoch_millis();
+                    flags.first_native_drag_event_ms.compare_exchange(
+                        0,
+                        now,
+                        Ordering::SeqCst,
+                        Ordering::SeqCst,
+                    ).ok();
+                    flags.last_native_over_ms.store(now, Ordering::SeqCst);
+                    flags.native_leave_ms.store(0, Ordering::SeqCst);
+                    flags.native_in_overlay.store(true, Ordering::SeqCst);
+                    let css_x = position.x / safe_scale;
+                    let css_y = position.y / safe_scale;
+                    if let Some(diag) = app_handle.try_state::<SharedDiagnostics>() {
+                        diag.record_drag_event(
+                            "over",
+                            Some([position.x, position.y]),
+                            Some([css_x, css_y]),
+                            Some(safe_scale),
+                        );
+                    }
                     let _ = app_handle.emit_to(
                         OVERLAY_LABEL,
                         "droppdf://overlay-drag-event",
                         OverlayDragEventPayload {
                             kind: "over".to_string(),
                             paths: None,
-                            x: Some(position.x / scale),
-                            y: Some(position.y / scale),
+                            x: Some(css_x),
+                            y: Some(css_y),
+                            raw_x: Some(position.x),
+                            raw_y: Some(position.y),
+                            scale_factor: Some(safe_scale),
                         },
                     );
                 }
                 DragDropEvent::Drop { paths, position } => {
+                    // Drop ALWAYS wins: set dropping BEFORE emitting or anything else can hide.
+                    // Do NOT call hide_ring here; frontend hit-tests, runs the tool, shows toast,
+                    // or hides immediately when dropped outside the segments.
+                    let flags = app_handle.state::<OverlayRuntimeFlags>();
+                    flags.dropping.store(true, Ordering::SeqCst);
+                    flags.native_leave_ms.store(0, Ordering::SeqCst);
+                    flags.native_in_overlay.store(true, Ordering::SeqCst);
+                    let css_x = position.x / safe_scale;
+                    let css_y = position.y / safe_scale;
+                    if let Some(diag) = app_handle.try_state::<SharedDiagnostics>() {
+                        diag.record_drag_event(
+                            "drop",
+                            Some([position.x, position.y]),
+                            Some([css_x, css_y]),
+                            Some(safe_scale),
+                        );
+                    }
                     let path_strings: Vec<String> = paths
                         .iter()
                         .map(|p| p.to_string_lossy().to_string())
@@ -127,13 +195,35 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                         OverlayDragEventPayload {
                             kind: "drop".to_string(),
                             paths: Some(path_strings),
-                            x: Some(position.x / scale),
-                            y: Some(position.y / scale),
+                            x: Some(css_x),
+                            y: Some(css_y),
+                            raw_x: Some(position.x),
+                            raw_y: Some(position.y),
+                            scale_factor: Some(safe_scale),
                         },
                     );
-                    hide_ring(&app_handle, RingHideReason::NativeDrop);
                 }
                 DragDropEvent::Leave => {
+                    let flags = app_handle.state::<OverlayRuntimeFlags>();
+                    if let Some(diag) = app_handle.try_state::<SharedDiagnostics>() {
+                        diag.record_drag_event("leave", None, None, Some(safe_scale));
+                    }
+                    // Ignore Leave while dropping or showing toast/popover.
+                    if flags.dropping.load(Ordering::SeqCst)
+                        || flags.post_drop_ui_active.load(Ordering::SeqCst)
+                    {
+                        return;
+                    }
+                    // Record timestamp for watcher grace period instead of hiding synchronously
+                    // so a Leave firing right before Drop or before re-entering cannot cancel it.
+                    flags.native_in_overlay.store(false, Ordering::SeqCst);
+                    let now = epoch_millis();
+                    flags.native_leave_ms.compare_exchange(
+                        0,
+                        now,
+                        Ordering::SeqCst,
+                        Ordering::SeqCst,
+                    ).ok();
                     let _ = app_handle.emit_to(
                         OVERLAY_LABEL,
                         "droppdf://overlay-drag-event",
@@ -142,9 +232,11 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                             paths: None,
                             x: None,
                             y: None,
+                            raw_x: None,
+                            raw_y: None,
+                            scale_factor: Some(safe_scale),
                         },
                     );
-                    hide_ring(&app_handle, RingHideReason::NativeLeave);
                 }
                 _ => {}
             }
@@ -161,6 +253,7 @@ fn apply_non_activating_styles(win: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED,
         SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TRANSPARENT,
     };
 
     if let Ok(handle) = win.window_handle() {
@@ -168,7 +261,10 @@ fn apply_non_activating_styles(win: &WebviewWindow) {
             let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
             unsafe {
                 let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                let next_style = ex_style | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+                // Keep WS_EX_NOACTIVATE + WS_EX_TOOLWINDOW, and explicitly strip
+                // WS_EX_TRANSPARENT so the overlay accepts native OS file drops.
+                let next_style = (ex_style | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize)
+                    & !(WS_EX_TRANSPARENT.0 as isize);
                 let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next_style);
                 let _ = SetWindowPos(
                     hwnd,
@@ -219,7 +315,20 @@ fn show_window_no_activate(win: &WebviewWindow) {
     let _ = win.show();
 }
 
+pub fn set_overlay_dropping(app: &AppHandle, dropping: bool) {
+    let flags = app.state::<OverlayRuntimeFlags>();
+    flags.dropping.store(dropping, Ordering::SeqCst);
+    if dropping {
+        flags.native_leave_ms.store(0, Ordering::SeqCst);
+    }
+}
+
 pub fn set_overlay_focusable(app: &AppHandle, focusable: bool) {
+    let flags = app.state::<OverlayRuntimeFlags>();
+    flags.post_drop_ui_active.store(focusable, Ordering::SeqCst);
+    if focusable {
+        flags.native_leave_ms.store(0, Ordering::SeqCst);
+    }
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
         let _ = win.set_focusable(focusable);
         if focusable {
@@ -229,13 +338,16 @@ pub fn set_overlay_focusable(app: &AppHandle, focusable: bool) {
                 use windows::Win32::Foundation::HWND;
                 use windows::Win32::UI::WindowsAndMessaging::{
                     GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,
+                    WS_EX_TRANSPARENT,
                 };
                 if let Ok(handle) = win.window_handle() {
                     if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {
                         let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
                         unsafe {
                             let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                            let next = ex_style & !(WS_EX_NOACTIVATE.0 as isize);
+                            let next = ex_style
+                                & !(WS_EX_NOACTIVATE.0 as isize)
+                                & !(WS_EX_TRANSPARENT.0 as isize);
                             let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
                         }
                     }
@@ -322,6 +434,10 @@ pub fn show_ring_at(
     flags
         .automatic_drag
         .store(automatic_drag, Ordering::SeqCst);
+    flags.dropping.store(false, Ordering::SeqCst);
+    flags.post_drop_ui_active.store(false, Ordering::SeqCst);
+    flags.native_in_overlay.store(false, Ordering::SeqCst);
+    flags.native_leave_ms.store(0, Ordering::SeqCst);
     flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
     flags.last_native_over_ms.store(0, Ordering::SeqCst);
     flags.visible.store(true, Ordering::SeqCst);
@@ -355,6 +471,10 @@ pub fn hide_ring(app: &AppHandle, reason: RingHideReason) {
         return;
     }
     flags.automatic_drag.store(false, Ordering::SeqCst);
+    flags.dropping.store(false, Ordering::SeqCst);
+    flags.post_drop_ui_active.store(false, Ordering::SeqCst);
+    flags.native_in_overlay.store(false, Ordering::SeqCst);
+    flags.native_leave_ms.store(0, Ordering::SeqCst);
     flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
     flags.last_native_over_ms.store(0, Ordering::SeqCst);
     flags.close_generation.fetch_add(1, Ordering::SeqCst);

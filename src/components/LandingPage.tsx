@@ -113,9 +113,11 @@ const FAQ_ITEMS = [
 export function LandingPage({
   onOpenApp,
   onOpenTool,
+  onOpenDocs,
 }: {
   onOpenApp: () => void;
   onOpenTool: (toolId: ToolId) => void;
+  onOpenDocs?: () => void;
 }) {
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
@@ -175,6 +177,18 @@ export function LandingPage({
               className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
             >
               {t.landing.navFaq}
+            </a>
+            <a
+              href="/docs"
+              onClick={(e) => {
+                if (onOpenDocs) {
+                  e.preventDefault();
+                  onOpenDocs();
+                }
+              }}
+              className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
+            >
+              {t.navDocs}
             </a>
           </nav>
 
@@ -534,6 +548,18 @@ export function LandingPage({
             <span>No cookies. No tracking.</span>
           </div>
           <div className="flex items-center gap-4">
+            <a
+              href="/docs"
+              onClick={(e) => {
+                if (onOpenDocs) {
+                  e.preventDefault();
+                  onOpenDocs();
+                }
+              }}
+              className="hover:text-[var(--color-text)] hover:underline underline-offset-4"
+            >
+              {t.navDocs}
+            </a>
             <a
               href={repoHref}
               target="_blank"

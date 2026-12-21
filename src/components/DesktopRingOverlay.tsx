@@ -1,5 +1,5 @@
-import { CheckCircle2, ExternalLink, FolderOpen, RotateCcw, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, ExternalLink, FolderOpen, RotateCcw, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_RING_SETTINGS,
   RING_SIZE_RADII,
@@ -13,7 +13,12 @@ import type { CompressionLevel, EngineFileInput, EngineResult, OcrLanguage } fro
 import { getPlatform } from '../platform';
 import { filesToEngineInputs } from '../utils/fileUtils';
 import { RadialDropRing } from './RadialDropRing';
-import { hitTestRingSegment, isPointInRingCenterHub } from './ringGeometry';
+import {
+  clampRingToViewport,
+  convertPhysicalToCssPoint,
+  hitTestRingSegment,
+  isPointInRingCenterHub,
+} from './ringGeometry';
 
 interface OverlaySession {
   files: string[];
@@ -27,7 +32,7 @@ interface ToastState {
   summary: string;
 }
 
-const OVERLAY_CENTER = { x: 230, y: 230 };
+const DEFAULT_OVERLAY_SIZE = 460;
 
 const OUTPUT_SUFFIX: Partial<Record<RingToolKey, string>> = {
   merge: '_merged',
@@ -52,6 +57,19 @@ const OUTPUT_SUFFIX: Partial<Record<RingToolKey, string>> = {
   removeBackground: '_nobg',
 };
 
+// Only tools that strictly require interactive input (password) or full page editors
+// defer away from direct execution on drop. Every other tool runs immediately on drop
+// with sensible defaults and saves next to the original with a suffix.
+const INTERACTIVE_MAIN_WINDOW_TOOLS = new Set<RingToolKey>([
+  'annotate',
+  'reorder',
+  'deletePages',
+  'editMetadata',
+  'imageUtilities',
+]);
+
+const PASSWORD_POPOVER_TOOLS = new Set<RingToolKey>(['protect', 'unlock']);
+
 function formatGroupCountLabel(files: string[], group: RingFileGroup): string {
   const count = files.length;
   if (count === 0) return 'Drop files here';
@@ -68,6 +86,7 @@ export function DesktopRingOverlay() {
     settings: DEFAULT_RING_SETTINGS,
   });
   const [highlightedToolId, setHighlightedToolId] = useState<RingToolKey | null>(null);
+  const [centerHighlighted, setCenterHighlighted] = useState(false);
   const [popoverToolId, setPopoverToolId] = useState<RingToolKey | null>(null);
   const [running, setRunning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -109,17 +128,77 @@ export function DesktopRingOverlay() {
   const toolIds = useMemo(() => resolved.tools.map((t) => t.id), [resolved.tools]);
   const baseRadius = RING_SIZE_RADII[session.settings.ringSize];
 
+  // Live overlay center matching RadialDropRing's clamped viewport geometry
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : DEFAULT_OVERLAY_SIZE,
+    vh: typeof window !== 'undefined' ? window.innerHeight : DEFAULT_OVERLAY_SIZE,
+  }));
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const overlayCenter = useMemo(
+    () => ({ x: viewport.vw / 2, y: viewport.vh / 2 }),
+    [viewport.vw, viewport.vh],
+  );
+
+  const ringLayout = useMemo(
+    () =>
+      clampRingToViewport(overlayCenter.x, overlayCenter.y, viewport.vw, viewport.vh, {
+        baseRadius,
+      }),
+    [overlayCenter.x, overlayCenter.y, viewport.vw, viewport.vh, baseRadius],
+  );
+
+  // Refs keep Tauri event listeners subscribed ONCE with zero stale closures
+  const sessionRef = useRef(session);
+  const toolIdsRef = useRef(toolIds);
+  const ringLayoutRef = useRef(ringLayout);
+  const droppingRef = useRef(false);
+  const lastHighlightDiagRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    toolIdsRef.current = toolIds;
+  }, [toolIds]);
+
+  useEffect(() => {
+    ringLayoutRef.current = ringLayout;
+  }, [ringLayout]);
+
+  const reportHighlight = useCallback(
+    (segment: string | null) => {
+      if (lastHighlightDiagRef.current === segment) return;
+      lastHighlightDiagRef.current = segment;
+      platform.recordRingHighlight?.(segment);
+    },
+    [platform],
+  );
+
   const resetOverlayState = useCallback(() => {
+    droppingRef.current = false;
+    lastHighlightDiagRef.current = null;
     setPopoverToolId(null);
     setHighlightedToolId(null);
+    setCenterHighlighted(false);
     setErrorMsg(null);
     setStatusMessage(null);
     setToast(null);
+    setRunning(false);
   }, []);
 
   const closeAndReset = useCallback(
     async (reason = 'frontend-close') => {
       resetOverlayState();
+      await platform.setOverlayDropping?.(false).catch(() => {});
       await platform.hideOverlayWindow(reason);
     },
     [platform, resetOverlayState],
@@ -131,26 +210,25 @@ export function DesktopRingOverlay() {
         paths.length === 0 ||
         (paths.length === 1 && paths[0] === 'Sample_Tax_Return.pdf')
       ) {
+        await platform.recordRingDropResult?.(toolId, 'opened-main-window-sample');
         await platform.openMainWindow({ toolId, paths: [] });
-        await closeAndReset();
+        await closeAndReset('drop-on-segment');
         return;
       }
 
-      if (
-        toolId === 'annotate' ||
-        toolId === 'reorder' ||
-        toolId === 'deletePages' ||
-        toolId === 'editMetadata' ||
-        toolId === 'imageUtilities'
-      ) {
+      if (INTERACTIVE_MAIN_WINDOW_TOOLS.has(toolId)) {
+        await platform.recordRingDropResult?.(toolId, 'opened-main-window');
         await platform.openMainWindow({ toolId, paths });
-        await closeAndReset();
+        await closeAndReset('drop-on-segment');
         return;
       }
 
+      const activeSettings = sessionRef.current.settings;
       setRunning(true);
       setErrorMsg(null);
       setStatusMessage('Running locally...');
+      await platform.setOverlayFocusable(true).catch(() => {});
+
       try {
         const readFiles = platform.readFilesFromPaths
           ? await platform.readFilesFromPaths(paths)
@@ -265,15 +343,19 @@ export function DesktopRingOverlay() {
           paths[0],
           suffix,
           outFile,
-          session.settings.outputFolderMode,
-          session.settings.customOutputFolder,
+          activeSettings.outputFolderMode,
+          activeSettings.customOutputFolder,
         );
 
-        if (session.settings.openFolderAfterDone) {
+        await platform.recordRingDropResult?.(toolId, `ok: ${savedPath}`);
+
+        if (activeSettings.openFolderAfterDone) {
           await platform.showInFolder(savedPath);
         }
 
-        await platform.setOverlayFocusable(true);
+        droppingRef.current = false;
+        await platform.setOverlayDropping?.(false).catch(() => {});
+        await platform.setOverlayFocusable(true).catch(() => {});
         setPopoverToolId(null);
         setToast({
           savedPath,
@@ -281,8 +363,12 @@ export function DesktopRingOverlay() {
           summary: res.summary,
         });
       } catch (err) {
-        await platform.setOverlayFocusable(true);
-        setErrorMsg(err instanceof Error ? err.message : 'Processing failed.');
+        const msg = err instanceof Error ? err.message : 'Processing failed.';
+        await platform.recordRingDropResult?.(toolId, `error: ${msg}`);
+        droppingRef.current = false;
+        await platform.setOverlayDropping?.(false).catch(() => {});
+        await platform.setOverlayFocusable(true).catch(() => {});
+        setErrorMsg(msg);
       } finally {
         setRunning(false);
         setStatusMessage(null);
@@ -300,50 +386,68 @@ export function DesktopRingOverlay() {
       imgQuality,
       imgWidth,
       imgFormat,
-      session.settings.outputFolderMode,
-      session.settings.customOutputFolder,
-      session.settings.openFolderAfterDone,
     ],
   );
 
   const handleSegmentActivated = useCallback(
-    async (toolId: RingToolKey, pathsOverride?: string[], fromDrop = false) => {
-      const targetPaths = pathsOverride ?? session.files;
-      const needsPopover =
-        toolId === 'compress' ||
-        toolId === 'protect' ||
-        toolId === 'unlock' ||
-        toolId === 'split' ||
-        toolId === 'watermark' ||
-        toolId === 'rotate' ||
-        toolId === 'ocr' ||
-        toolId === 'imageResize' ||
-        toolId === 'imageCompress' ||
-        toolId === 'imageConvert';
+    async (toolId: RingToolKey, pathsOverride?: string[]) => {
+      const targetPaths = pathsOverride ?? sessionRef.current.files;
 
-      if (needsPopover) {
-        if (fromDrop) {
-          await platform.openMainWindow({ toolId, paths: targetPaths });
-          await closeAndReset('drop-on-segment');
-          return;
-        }
-        await platform.setOverlayFocusable(true);
+      if (PASSWORD_POPOVER_TOOLS.has(toolId)) {
+        droppingRef.current = false;
+        await platform.setOverlayDropping?.(false).catch(() => {});
+        await platform.setOverlayFocusable(true).catch(() => {});
         setErrorMsg(null);
         setPopoverToolId(toolId);
+        await platform.recordRingDropResult?.(toolId, 'opened-password-popover');
         return;
       }
 
       await executeToolOnPaths(toolId, targetPaths);
     },
-    [session.files, platform, executeToolOnPaths],
+    [platform, executeToolOnPaths],
   );
 
-  // Listen to backend show / drag / settings events
+  const executeToolRef = useRef(executeToolOnPaths);
+  const activateSegmentRef = useRef(handleSegmentActivated);
   useEffect(() => {
+    executeToolRef.current = executeToolOnPaths;
+  }, [executeToolOnPaths]);
+  useEffect(() => {
+    activateSegmentRef.current = handleSegmentActivated;
+  }, [handleSegmentActivated]);
+
+  // Subscribe once so no Tauri drag-drop enter/over/leave/drop event is lost on state updates
+  useEffect(() => {
+    const resolveCssPoint = (ev: {
+      x?: number;
+      y?: number;
+      rawX?: number;
+      rawY?: number;
+      scaleFactor?: number;
+    }): { x: number; y: number } | null => {
+      if (typeof ev.rawX === 'number' && typeof ev.rawY === 'number') {
+        const scale =
+          typeof ev.scaleFactor === 'number' && ev.scaleFactor > 0
+            ? ev.scaleFactor
+            : window.devicePixelRatio || 1;
+        return convertPhysicalToCssPoint({ x: ev.rawX, y: ev.rawY }, scale);
+      }
+      if (typeof ev.x === 'number' && typeof ev.y === 'number') {
+        return { x: ev.x, y: ev.y };
+      }
+      return null;
+    };
+
     const unlistenShow = platform.listenOverlayShow?.((payload) => {
+      droppingRef.current = false;
+      lastHighlightDiagRef.current = null;
       setToast(null);
       setErrorMsg(null);
       setPopoverToolId(null);
+      setRunning(false);
+      setStatusMessage(null);
+      setCenterHighlighted(false);
       setHighlightedToolId(payload.preselectedTool ?? null);
       setSession({
         files: payload.files,
@@ -358,39 +462,96 @@ export function DesktopRingOverlay() {
 
     const unlistenDrag = platform.listenOverlayDrag?.((ev) => {
       if (ev.type === 'enter' || ev.type === 'over') {
+        if (droppingRef.current) return;
         if (ev.paths?.length) {
-          setSession((prev) => ({ ...prev, files: ev.paths! }));
+          setSession((prev) => {
+            const next = { ...prev, files: ev.paths! };
+            sessionRef.current = next;
+            return next;
+          });
         }
-        if (typeof ev.x === 'number' && typeof ev.y === 'number') {
-          const hit = hitTestRingSegment(
-            { x: ev.x, y: ev.y },
-            OVERLAY_CENTER,
-            toolIds,
-            { baseRadius },
-          );
-          setHighlightedToolId(hit);
+        const pt = resolveCssPoint(ev);
+        if (pt) {
+          const layout = ringLayoutRef.current;
+          const activeToolIds = resolveRingToolsForFiles(
+            (ev.paths?.length ? ev.paths : sessionRef.current.files).map((p) => ({
+              name: p.split(/[\\/]/).pop() || p,
+              mimeType: '',
+            })),
+            sessionRef.current.settings,
+          ).tools.map((t) => t.id);
+
+          const inCenter = isPointInRingCenterHub(pt, { x: layout.x, y: layout.y }, layout.scale);
+          if (inCenter) {
+            setHighlightedToolId(null);
+            setCenterHighlighted(true);
+            reportHighlight('center');
+          } else {
+            const hit = hitTestRingSegment(
+              pt,
+              { x: layout.x, y: layout.y },
+              activeToolIds.length > 0 ? activeToolIds : toolIdsRef.current,
+              { scale: layout.scale, baseRadius: layout.baseRadius },
+            );
+            setHighlightedToolId(hit);
+            setCenterHighlighted(false);
+            reportHighlight(hit);
+          }
         }
       } else if (ev.type === 'drop') {
-        const dropPaths = ev.paths?.length ? ev.paths : session.files;
-        if (typeof ev.x === 'number' && typeof ev.y === 'number') {
-          if (isPointInRingCenterHub({ x: ev.x, y: ev.y }, OVERLAY_CENTER)) {
-            platform.openMainWindow({ paths: dropPaths }).then(() => closeAndReset());
+        // DROP MUST WIN: mark dropping synchronously before any leave/hide race
+        droppingRef.current = true;
+        platform.setOverlayDropping?.(true).catch(() => {});
+
+        const dropPaths = ev.paths?.length ? ev.paths : sessionRef.current.files;
+        if (ev.paths?.length) {
+          setSession((prev) => {
+            const next = { ...prev, files: ev.paths! };
+            sessionRef.current = next;
+            return next;
+          });
+        }
+
+        const pt = resolveCssPoint(ev);
+        if (pt) {
+          const layout = ringLayoutRef.current;
+          const activeToolIds = resolveRingToolsForFiles(
+            dropPaths.map((p) => ({
+              name: p.split(/[\\/]/).pop() || p,
+              mimeType: '',
+            })),
+            sessionRef.current.settings,
+          ).tools.map((t) => t.id);
+
+          if (isPointInRingCenterHub(pt, { x: layout.x, y: layout.y }, layout.scale)) {
+            platform.recordRingDropResult?.('center', 'opened-main-window');
+            platform
+              .openMainWindow({ paths: dropPaths })
+              .then(() => closeAndReset('drop-on-center'));
             return;
           }
           const hit = hitTestRingSegment(
-            { x: ev.x, y: ev.y },
-            OVERLAY_CENTER,
-            toolIds,
-            { baseRadius },
+            pt,
+            { x: layout.x, y: layout.y },
+            activeToolIds.length > 0 ? activeToolIds : toolIdsRef.current,
+            { scale: layout.scale, baseRadius: layout.baseRadius },
           );
           if (hit) {
-            handleSegmentActivated(hit, dropPaths, true);
+            setHighlightedToolId(hit);
+            setCenterHighlighted(false);
+            reportHighlight(hit);
+            activateSegmentRef.current(hit, dropPaths);
             return;
           }
         }
+        platform.recordRingDropResult?.(null, 'dropped-outside');
         closeAndReset('drop-outside');
       } else if (ev.type === 'leave') {
+        // Ignore leave that arrives right before/after a drop
+        if (droppingRef.current) return;
         setHighlightedToolId(null);
+        setCenterHighlighted(false);
+        reportHighlight(null);
       }
     });
 
@@ -409,34 +570,31 @@ export function DesktopRingOverlay() {
       unlistenHide?.();
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [
-    platform,
-    toolIds,
-    baseRadius,
-    session.files,
-    closeAndReset,
-    resetOverlayState,
-    handleSegmentActivated,
-  ]);
+  }, [platform, closeAndReset, resetOverlayState, reportHighlight]);
 
   const countTitle = formatGroupCountLabel(session.files, resolved.group);
   const subtitle = running
     ? statusMessage || 'Processing...'
-    : highlightedToolId
-      ? 'Release to run'
-      : 'Drop on a tool';
+    : centerHighlighted
+      ? 'Release to open app'
+      : highlightedToolId
+        ? 'Release to run'
+        : 'Drop on a tool';
+
+  const showErrorCard = Boolean(errorMsg) && !popoverToolId && !toast && !running;
 
   return (
     <div className="relative h-screen w-screen bg-transparent select-none overflow-hidden">
-      {!toast && !popoverToolId && (
+      {!toast && !popoverToolId && !showErrorCard && (
         <RadialDropRing
-          center={OVERLAY_CENTER}
+          center={overlayCenter}
           demoMode={{
             open: true,
-            center: OVERLAY_CENTER,
+            center: overlayCenter,
             isDragging: false,
             tools: resolved.tools,
             highlightedToolId,
+            centerHighlighted,
             centerTitle: countTitle,
             centerSubtitle: subtitle,
             privacyLine: '100% Offline',
@@ -445,11 +603,49 @@ export function DesktopRingOverlay() {
             onHoverTool: (id) => setHighlightedToolId(id),
             onSelectTool: (id) => handleSegmentActivated(id),
             onCenterClick: () => {
-              platform.openMainWindow({ paths: session.files }).then(() => closeAndReset());
+              platform.openMainWindow({ paths: session.files }).then(() => closeAndReset('drop-on-center'));
             },
-            onClose: closeAndReset,
+            onClose: () => closeAndReset('frontend-close'),
           }}
         />
+      )}
+
+      {/* Standalone error feedback if a dropped tool fails */}
+      {showErrorCard && (
+        <div className="fixed inset-0 flex items-center justify-center p-4">
+          <div className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--color-text)]">
+                    Could not finish operation
+                  </p>
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 break-words">
+                    {errorMsg}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => closeAndReset('frontend-close')}
+                className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => closeAndReset('frontend-close')}
+                className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Compact Option Popover near ring center */}
@@ -462,7 +658,7 @@ export function DesktopRingOverlay() {
               </h3>
               <button
                 type="button"
-                onClick={() => closeAndReset()}
+                onClick={() => closeAndReset('frontend-close')}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 aria-label="Close"
               >
@@ -609,7 +805,7 @@ export function DesktopRingOverlay() {
                 onClick={() => {
                   platform
                     .openMainWindow({ toolId: popoverToolId, paths: session.files })
-                    .then(() => closeAndReset());
+                    .then(() => closeAndReset('frontend-close'));
                 }}
                 className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline cursor-pointer"
               >
@@ -618,7 +814,7 @@ export function DesktopRingOverlay() {
               <button
                 type="button"
                 disabled={running}
-                onClick={() => executeToolOnPaths(popoverToolId, session.files)}
+                onClick={() => executeToolRef.current(popoverToolId, session.files)}
                 className="rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
               >
                 {running ? 'Running...' : 'Run'}
@@ -646,7 +842,7 @@ export function DesktopRingOverlay() {
               </div>
               <button
                 type="button"
-                onClick={() => closeAndReset()}
+                onClick={() => closeAndReset('drop-on-segment')}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 aria-label="Dismiss"
               >
@@ -657,7 +853,7 @@ export function DesktopRingOverlay() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => platform.openFilePath(toast.savedPath).then(() => closeAndReset())}
+                onClick={() => platform.openFilePath(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
                 <ExternalLink className="w-3 h-3" />
@@ -665,7 +861,7 @@ export function DesktopRingOverlay() {
               </button>
               <button
                 type="button"
-                onClick={() => platform.showInFolder(toast.savedPath).then(() => closeAndReset())}
+                onClick={() => platform.showInFolder(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] cursor-pointer"
               >
                 <FolderOpen className="w-3 h-3" />
@@ -673,7 +869,7 @@ export function DesktopRingOverlay() {
               </button>
               <button
                 type="button"
-                onClick={() => platform.deleteFileUndo(toast.savedPath).then(() => closeAndReset())}
+                onClick={() => platform.deleteFileUndo(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-red-600 dark:text-red-400 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />

@@ -764,6 +764,52 @@ export function RingSettingsPanel({
             <span className="font-semibold text-[var(--color-text)]">Input device note: </span>
             <span>{diagnostics?.inputDeviceNote || 'Not available'}</span>
           </div>
+          {diagnostics && (
+            <>
+              <div className="pt-1.5 mt-1.5 border-t border-[var(--color-border)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Drag enter: </span>
+                  {diagnostics.dragEnterCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Over: </span>
+                  {diagnostics.dragOverCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Leave: </span>
+                  {diagnostics.dragLeaveCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Drop: </span>
+                  {diagnostics.dragDropCount ?? 0}
+                </span>
+              </div>
+              <div className="tabular-nums">
+                <span className="font-semibold text-[var(--color-text)]">Last raw / CSS pos: </span>
+                <span>
+                  {diagnostics.lastRawPos
+                    ? `${Math.round(diagnostics.lastRawPos[0])}, ${Math.round(diagnostics.lastRawPos[1])} px`
+                    : '—'}{' '}
+                  /{' '}
+                  {diagnostics.lastConvertedPos
+                    ? `${Math.round(diagnostics.lastConvertedPos[0])}, ${Math.round(diagnostics.lastConvertedPos[1])} css`
+                    : '—'}
+                  {diagnostics.lastScaleFactor ? ` (scale ${diagnostics.lastScaleFactor})` : ''}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-[var(--color-text)]">Last highlighted segment: </span>
+                <span>{diagnostics.lastHighlightedSegment || 'None'}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-[var(--color-text)]">Last dropped tool: </span>
+                <span>
+                  {diagnostics.lastDroppedTool || 'None'}
+                  {diagnostics.lastDropResult ? ` · ${diagnostics.lastDropResult}` : ''}
+                </span>
+              </div>
+            </>
+          )}
           {diagnostics?.lastError && (
             <div className="text-red-600 dark:text-red-400">
               <span className="font-semibold">Last error: </span>

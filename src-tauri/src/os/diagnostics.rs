@@ -30,6 +30,16 @@ pub struct DiagnosticsSnapshot {
     pub last_error: Option<String>,
     pub app_version: String,
     pub log_file_path: Option<String>,
+    pub drag_enter_count: u64,
+    pub drag_over_count: u64,
+    pub drag_leave_count: u64,
+    pub drag_drop_count: u64,
+    pub last_raw_pos: Option<[f64; 2]>,
+    pub last_converted_pos: Option<[f64; 2]>,
+    pub last_scale_factor: Option<f64>,
+    pub last_highlighted_segment: Option<String>,
+    pub last_dropped_tool: Option<String>,
+    pub last_drop_result: Option<String>,
 }
 
 impl Default for DiagnosticsSnapshot {
@@ -48,6 +58,16 @@ impl Default for DiagnosticsSnapshot {
             last_error: None,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             log_file_path: None,
+            drag_enter_count: 0,
+            drag_over_count: 0,
+            drag_leave_count: 0,
+            drag_drop_count: 0,
+            last_raw_pos: None,
+            last_converted_pos: None,
+            last_scale_factor: None,
+            last_highlighted_segment: None,
+            last_dropped_tool: None,
+            last_drop_result: None,
         }
     }
 }
@@ -125,6 +145,54 @@ impl SharedDiagnostics {
         drop(guard);
         self.append_log(&format!(
             "DRAG_DETECTED: ts={ts} class={window_class} count={file_count} type={detected_type}"
+        ));
+    }
+
+    pub fn record_drag_event(
+        &self,
+        kind: &str,
+        raw_pos: Option<[f64; 2]>,
+        converted_pos: Option<[f64; 2]>,
+        scale_factor: Option<f64>,
+    ) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        match kind {
+            "enter" => guard.drag_enter_count = guard.drag_enter_count.saturating_add(1),
+            "over" => guard.drag_over_count = guard.drag_over_count.saturating_add(1),
+            "leave" => guard.drag_leave_count = guard.drag_leave_count.saturating_add(1),
+            "drop" => guard.drag_drop_count = guard.drag_drop_count.saturating_add(1),
+            _ => {}
+        }
+        if raw_pos.is_some() {
+            guard.last_raw_pos = raw_pos;
+        }
+        if converted_pos.is_some() {
+            guard.last_converted_pos = converted_pos;
+        }
+        if scale_factor.is_some() {
+            guard.last_scale_factor = scale_factor;
+        }
+        let log_now = kind != "over" || guard.drag_over_count % 25 == 1;
+        drop(guard);
+        if log_now {
+            self.append_log(&format!(
+                "DRAG_EVENT: kind={kind} raw={raw_pos:?} css={converted_pos:?} scale={scale_factor:?}"
+            ));
+        }
+    }
+
+    pub fn record_highlighted_segment(&self, segment: Option<&str>) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.last_highlighted_segment = segment.map(|s| s.to_string());
+    }
+
+    pub fn record_drop_outcome(&self, tool: Option<&str>, result: &str) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.last_dropped_tool = tool.map(|s| s.to_string());
+        guard.last_drop_result = Some(result.to_string());
+        drop(guard);
+        self.append_log(&format!(
+            "DROP_OUTCOME: tool={tool:?} result={result}"
         ));
     }
 

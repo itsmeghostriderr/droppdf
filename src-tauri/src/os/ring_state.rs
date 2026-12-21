@@ -3,6 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub const NATIVE_LEAVE_GRACE_MS: u64 = 250;
+pub const NATIVE_OVER_STALL_MS: u64 = 400;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FileGroup {
@@ -28,12 +31,14 @@ pub enum DragRingPhase {
     Idle,
     Dragging,
     RingVisible,
+    Dropping,
     Hidden,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RingHideReason {
     DropOnSegment,
+    DropOnCenter,
     DropOutside,
     NativeDrop,
     PrimaryButtonUp,
@@ -52,6 +57,7 @@ impl RingHideReason {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::DropOnSegment => "drop-on-segment",
+            Self::DropOnCenter => "drop-on-center",
             Self::DropOutside => "drop-outside",
             Self::NativeDrop => "native-drop",
             Self::PrimaryButtonUp => "primary-button-up",
@@ -76,6 +82,10 @@ pub struct RingCloseMonitor {
     outside_since_ms: Option<u64>,
     first_native_event_ms: Option<u64>,
     last_native_over_ms: Option<u64>,
+    leave_pending_since_ms: Option<u64>,
+    in_overlay: bool,
+    dropping: bool,
+    post_drop_ui_active: bool,
     automatic_drag: bool,
     active: bool,
 }
@@ -98,17 +108,51 @@ impl RingCloseMonitor {
             outside_since_ms: None,
             first_native_event_ms: None,
             last_native_over_ms: None,
+            leave_pending_since_ms: None,
+            in_overlay: false,
+            dropping: false,
+            post_drop_ui_active: false,
             automatic_drag,
             active: true,
         }
     }
 
     pub fn record_native_over(&mut self, now_ms: u64) {
+        if !self.active {
+            return;
+        }
         self.first_native_event_ms.get_or_insert(now_ms);
         self.last_native_over_ms = Some(now_ms);
+        self.last_activity_at_ms = now_ms;
+        self.in_overlay = true;
+        self.leave_pending_since_ms = None;
+    }
+
+    /// Marks that a drop event arrived. Drop ALWAYS wins over leave, button-up,
+    /// stalled-over, touchpad-idle, cursor-away, and safety timeout checks.
+    pub fn begin_drop(&mut self) {
+        if !self.active {
+            return;
+        }
+        self.dropping = true;
+        self.leave_pending_since_ms = None;
+        self.outside_since_ms = None;
+    }
+
+    pub fn set_post_drop_ui_active(&mut self, active: bool) {
+        self.post_drop_ui_active = active;
+        if active {
+            self.leave_pending_since_ms = None;
+            self.outside_since_ms = None;
+        }
+    }
+
+    pub fn is_dropping(&self) -> bool {
+        self.dropping
     }
 
     pub fn native_drop(&mut self, on_segment: bool) -> Option<RingHideReason> {
+        self.begin_drop();
         self.hide(if on_segment {
             RingHideReason::DropOnSegment
         } else {
@@ -116,8 +160,14 @@ impl RingCloseMonitor {
         })
     }
 
-    pub fn native_leave(&mut self) -> Option<RingHideReason> {
-        self.hide(RingHideReason::NativeLeave)
+    /// Records a native leave event without immediately cancelling a drop that
+    /// may arrive milliseconds before/after leave.
+    pub fn native_leave(&mut self, now_ms: u64) {
+        if !self.active || self.dropping || self.post_drop_ui_active {
+            return;
+        }
+        self.in_overlay = false;
+        self.leave_pending_since_ms.get_or_insert(now_ms);
     }
 
     pub fn poll(&mut self, input: RingCloseInput) -> Option<RingHideReason> {
@@ -133,18 +183,40 @@ impl RingCloseMonitor {
         if input.escape_pressed {
             return self.hide(RingHideReason::Escape);
         }
-        if self.automatic_drag && !input.primary_button_down {
+
+        // Drop handling and result toast / popover suppress all automatic close timers.
+        if self.dropping || self.post_drop_ui_active {
+            return None;
+        }
+
+        // If native leave occurred and neither over nor drop arrived within grace period, hide.
+        if let Some(leave_since) = self.leave_pending_since_ms {
+            if input.now_ms.saturating_sub(leave_since) >= NATIVE_LEAVE_GRACE_MS {
+                return self.hide(RingHideReason::NativeLeave);
+            }
+        }
+
+        // While the pointer is inside the overlay and native over events are actively arriving,
+        // suppress button-up close briefly so a release-to-drop always delivers DragDropEvent::Drop.
+        let native_over_active = self.in_overlay
+            && self
+                .last_native_over_ms
+                .map(|last| input.now_ms.saturating_sub(last) <= NATIVE_OVER_STALL_MS)
+                .unwrap_or(false);
+
+        if self.automatic_drag && !input.primary_button_down && !native_over_active {
             return self.hide(RingHideReason::PrimaryButtonUp);
         }
         if self.automatic_drag
             && !input.primary_button_down
+            && !native_over_active
             && input.now_ms.saturating_sub(self.last_activity_at_ms) >= 300
         {
             return self.hide(RingHideReason::TouchpadIdle);
         }
         if let Some(first_event) = self.first_native_event_ms {
             let last_over = self.last_native_over_ms.unwrap_or(first_event);
-            if input.now_ms.saturating_sub(last_over) > 400 {
+            if input.now_ms.saturating_sub(last_over) > NATIVE_OVER_STALL_MS {
                 return self.hide(RingHideReason::NativeDragStalled);
             }
         }
@@ -168,6 +240,9 @@ impl RingCloseMonitor {
             return None;
         }
         self.active = false;
+        self.dropping = false;
+        self.post_drop_ui_active = false;
+        self.leave_pending_since_ms = None;
         Some(reason)
     }
 }
@@ -233,6 +308,12 @@ impl DragRingMachine {
         self.paths = valid_paths;
         self.file_group = Some(group);
         Some(group)
+    }
+
+    pub fn on_begin_drop(&mut self) {
+        if self.phase == DragRingPhase::RingVisible {
+            self.phase = DragRingPhase::Dropping;
+        }
     }
 
     pub fn on_drop_or_cancel(&mut self) {
@@ -310,6 +391,9 @@ mod tests {
         assert_eq!(group, Some(FileGroup::Pdf));
         assert_eq!(machine.phase, DragRingPhase::RingVisible);
 
+        machine.on_begin_drop();
+        assert_eq!(machine.phase, DragRingPhase::Dropping);
+
         machine.on_drop_or_cancel();
         assert_eq!(machine.phase, DragRingPhase::Hidden);
         assert!(machine.paths.is_empty());
@@ -338,6 +422,74 @@ mod tests {
         assert_eq!(
             outside.native_drop(false),
             Some(RingHideReason::DropOutside)
+        );
+    }
+
+    #[test]
+    fn ring_close_monitor_drop_wins_over_leave_button_up_and_timeouts() {
+        let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
+        monitor.record_native_over(50);
+        // Leave fires right before drop
+        monitor.native_leave(120);
+        // Drop arrives and must win over leave, button-up, stall, and safety timeout
+        monitor.begin_drop();
+        assert!(monitor.is_dropping());
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 25_000,
+                cursor: (900, 900),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        // Subsequent leave after drop is ignored
+        monitor.native_leave(25_100);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 26_000,
+                cursor: (900, 900),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        // Explicit hide still works
+        assert_eq!(
+            monitor.hide(RingHideReason::DropOnSegment),
+            Some(RingHideReason::DropOnSegment)
+        );
+    }
+
+    #[test]
+    fn ring_close_monitor_leave_then_over_again_cancels_hide() {
+        let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
+        monitor.record_native_over(20);
+        monitor.native_leave(50);
+        // Pointer re-enters before grace period elapses
+        monitor.record_native_over(150);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 350,
+                cursor: (100, 100),
+                cursor_inside: true,
+                primary_button_down: true,
+                escape_pressed: false,
+            }),
+            None
+        );
+        // Button-up inside overlay while over events are fresh must NOT prematurely close
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 400,
+                cursor: (100, 100),
+                cursor_inside: true,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
         );
     }
 
@@ -373,7 +525,27 @@ mod tests {
     #[test]
     fn ring_close_monitor_handles_native_leave_escape_timeouts_and_cursor_away() {
         let mut left = RingCloseMonitor::new(0, (0, 0), true);
-        assert_eq!(left.native_leave(), Some(RingHideReason::NativeLeave));
+        left.native_leave(10);
+        assert_eq!(
+            left.poll(RingCloseInput {
+                now_ms: 100,
+                cursor: (0, 0),
+                cursor_inside: false,
+                primary_button_down: true,
+                escape_pressed: false,
+            }),
+            None
+        );
+        assert_eq!(
+            left.poll(RingCloseInput {
+                now_ms: 10 + NATIVE_LEAVE_GRACE_MS,
+                cursor: (0, 0),
+                cursor_inside: false,
+                primary_button_down: true,
+                escape_pressed: false,
+            }),
+            Some(RingHideReason::NativeLeave)
+        );
 
         let mut escape = RingCloseMonitor::new(0, (0, 0), false);
         assert_eq!(
@@ -428,5 +600,31 @@ mod tests {
             Some(RingHideReason::NativeDragStalled)
         );
         assert_eq!(monitor.hide(RingHideReason::Escape), None);
+    }
+
+    #[test]
+    fn ring_close_monitor_post_drop_ui_suppresses_auto_hide_except_escape() {
+        let mut monitor = RingCloseMonitor::new(0, (0, 0), true);
+        monitor.set_post_drop_ui_active(true);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 30_000,
+                cursor: (1000, 1000),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 30_050,
+                cursor: (1000, 1000),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: true,
+            }),
+            Some(RingHideReason::Escape)
+        );
     }
 }
