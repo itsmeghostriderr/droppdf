@@ -133,8 +133,12 @@ test('desktopRingReducer handles drag -> over -> center -> leave -> over -> drop
   assert.equal(afterCenter.lastOutcome, 'dropped');
   assert.equal(afterCenter.centerHovered, true);
 
-  // Cancelling / dropping outside clears paths and records cancelled
-  const cancelled = desktopRingReducer(state, { type: 'DROP_OUTSIDE_OR_CANCEL' });
+  // While in dropping, DROP_OUTSIDE_OR_CANCEL must NOT cancel the active drop
+  const ignoredCancel = desktopRingReducer(state, { type: 'DROP_OUTSIDE_OR_CANCEL' });
+  assert.equal(ignoredCancel.phase, 'dropping');
+
+  // Cancelling / dropping outside from ring-visible clears paths and records cancelled
+  const cancelled = desktopRingReducer(centerDropped, { type: 'DROP_OUTSIDE_OR_CANCEL' });
   assert.equal(cancelled.phase, 'hidden');
   assert.equal(cancelled.lastOutcome, 'cancelled');
   assert.equal(cancelled.paths.length, 0);
@@ -260,8 +264,9 @@ test('resolveRingToolsForFiles ensures Merge for 2+ PDFs and Images to PDF for 2
     customNoMerge,
   );
   assert.equal(multiPdf.group, 'pdf');
+  assert.equal(multiPdf.multiFileRule, 'pdfs');
   assert.equal(multiPdf.tools[0].id, 'merge');
-  assert.equal(multiPdf.tools.length, RING_MAX_SEGMENTS);
+  assert.equal(multiPdf.tools.length, 1);
 
   const multiImg = resolveRingToolsForFiles(
     [
@@ -271,7 +276,9 @@ test('resolveRingToolsForFiles ensures Merge for 2+ PDFs and Images to PDF for 2
     customNoMerge,
   );
   assert.equal(multiImg.group, 'image');
+  assert.equal(multiImg.multiFileRule, 'images');
   assert.equal(multiImg.tools[0].id, 'imagesToPdf');
+  assert.equal(multiImg.tools.length, 1);
 });
 
 test('ring settings persist cleanly to storage and survive reload', () => {

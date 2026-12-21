@@ -8,11 +8,14 @@ import {
 } from '../config/ringSettings';
 import { APP_VERSION } from '../config/releases';
 import type { OutputFile } from '../engine/types';
-import type { PlatformBridge } from './types';
+import type { OverlayStateKind, PlatformBridge } from './types';
 
 export class BrowserPlatformBridge implements PlatformBridge {
   readonly isDesktop = false;
   private listeners = new Set<(settings: RingSettings) => void>();
+  private lastPopoverState: string | null = null;
+  private lastOptionNames: string[] = [];
+  private lastOpenInApp: string | null = null;
 
   async saveFile(file: OutputFile): Promise<void> {
     const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType });
@@ -76,6 +79,10 @@ export class BrowserPlatformBridge implements PlatformBridge {
       lastHighlightedSegment: null,
       lastDroppedTool: null,
       lastDropResult: null,
+      popoverState: this.lastPopoverState,
+      focusResult: 'browser-simulated',
+      lastToolOptionNames: this.lastOptionNames,
+      lastOpenInApp: this.lastOpenInApp,
     };
   }
 
@@ -101,16 +108,45 @@ export class BrowserPlatformBridge implements PlatformBridge {
     // Browser mode uses in-window hotkey listener
   }
 
-  async openMainWindow(): Promise<void> {
-    // No-op in browser
+  async openMainWindow(options?: {
+    toolId?: string;
+    paths?: string[];
+    options?: Record<string, unknown>;
+  }): Promise<void> {
+    if (options?.toolId) {
+      this.lastOpenInApp = options.toolId;
+    }
   }
 
   async hideOverlayWindow(): Promise<void> {
+    this.lastPopoverState = 'hidden';
+  }
+
+  async setOverlayFocusable(_focusable: boolean): Promise<boolean> {
+    return true;
+  }
+
+  async setOverlayState(state: OverlayStateKind): Promise<void> {
+    this.lastPopoverState = state;
+  }
+
+  async recordPopoverActivity(): Promise<void> {
     // No-op in browser
   }
 
-  async setOverlayFocusable(_focusable: boolean): Promise<void> {
-    // No-op in browser
+  async recordRingDropResult(
+    _tool: string | null,
+    _result: string,
+    optionNames?: string[],
+  ): Promise<void> {
+    if (optionNames) {
+      this.lastOptionNames = optionNames.filter((n) => !/pass|pwd|secret|token/i.test(n));
+    }
+  }
+
+  async recordOpenInApp(toolId: string, optionNames: string[]): Promise<void> {
+    this.lastOpenInApp = toolId;
+    this.lastOptionNames = optionNames.filter((n) => !/pass|pwd|secret|token/i.test(n));
   }
 
   async saveOutputBesideOriginal(
@@ -143,6 +179,14 @@ export class BrowserPlatformBridge implements PlatformBridge {
     return () => {
       this.listeners.delete(handler);
     };
+  }
+
+  async fileExists(_path: string): Promise<boolean> {
+    return false;
+  }
+
+  listenOpenToolWithFiles(): () => void {
+    return () => {};
   }
 }
 

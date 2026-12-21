@@ -81,6 +81,9 @@ export function ToolIcon({
     case 'imageResize':
       return <Maximize2 className={className} />;
     case 'imageConvert':
+    case 'imageToPng':
+    case 'imageToJpg':
+    case 'imageToWebp':
       return <RefreshCw className={className} />;
     case 'removeBackground':
       return <Eraser className={className} />;

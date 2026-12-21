@@ -42,7 +42,7 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
 
 ---
 
-## 3. Manual Test Checklist (All 22 Tools)
+## 3. Manual Test Checklist (All 23 Tools)
 
 1. **Merge PDFs**: Drop 2+ PDFs, reorder with arrows, run -> verify combined page count.
 2. **Split PDF**: Test `Ranges` (`1-2`), `Select` (thumbnail clicks), and `Every Page` (ZIP download).
@@ -65,7 +65,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
 19. **Flatten PDF**: Drop fillable PDF -> verify fields are baked cleanly.
 20. **Sign & Annotate**: Draw or upload signature, add text stamp & highlight, click page to place -> verify baked PDF.
 21. **Image Utilities**: Test Resize, Compress, Convert (PNG/JPG/WebP), and EXIF/GPS strip.
-22. **Remove Background**: Drop photo -> verify transparent PNG output on checkerboard preview offline.
+22. **Remove Background**: Drop photo -> pick Fast/Balanced/High quality, test live mask sliders (threshold, feather, edge shift, fill holes, remove specks, defringe), Restore/Erase brushes + undo/redo + Before/After slider, export PNG/WebP/JPG.
+23. **Base64 Converter**: Encode any file to plain / data URI / wrapped 76-char / URL-safe Base64; decode plain/data URI/URL-safe back to binary and verify magic-byte MIME/extension detection & preview.
 
 ---
 
@@ -90,8 +91,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.4_x64_en-US.msi`
-   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.4_x64-setup.exe`
+   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.7_x64_en-US.msi`
+   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.7_x64-setup.exe`
 
 ### B. Linux (`.AppImage` and `.deb`)
 1. Install Rust:
@@ -111,8 +112,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.4_amd64.AppImage`
-   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.4_amd64.deb`
+   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.7_amd64.AppImage`
+   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.7_amd64.deb`
 
 ---
 
@@ -148,7 +149,7 @@ Run every step on a real Windows 10/11 desktop after installing `DropPDF-Setup.e
 2. In GitHub: **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Run:
    ```bash
-   git tag v0.1.4 && git push origin v0.1.4
+   git tag v0.1.7 && git push origin v0.1.7
    ```
 4. Wait for the Actions run to finish; the release is published automatically with `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 5. Host the website (Vercel recommended — see Section 9; or Cloudflare Pages / Netlify / GitHub Pages using `public/_redirects` and `public/404.html`).

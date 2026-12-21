@@ -258,13 +258,15 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     category: 'images',
     name: 'Remove Background',
     shortName: 'Remove BG',
-    description: 'Cut out subjects locally into a transparent PNG.',
+    description: 'Cut out subjects locally with quality presets, mask controls, and touch-up brushes.',
     accepts: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',
     acceptKinds: ['image'],
     allowMultiple: true,
     ringOrder: 3,
   },
 ];
+
+export const TOOL_COUNT = TOOLS_CATALOG.length;
 
 export function getToolById(id: ToolId): ToolDefinition {
   const found = TOOLS_CATALOG.find((t) => t.id === id);

@@ -53,7 +53,9 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,wasm,gz,json,pfb}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,wasm,gz,json,pfb,ttf}'],
+          globIgnores: ['**/encode*.js', '**/encode*.css', '**/Encode*.js', '**/Encode*.css'],
+          navigateFallbackDenylist: [/^\/encode(\/|$)/],
         },
         devOptions: {
           enabled: true,

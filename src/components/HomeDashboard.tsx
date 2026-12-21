@@ -1,6 +1,6 @@
 import { Compass, Download, FolderUp, Search } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { TOOL_CATEGORIES, TOOLS_CATALOG } from '../engine/toolsCatalog';
+import { TOOL_CATEGORIES, TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory } from '../engine/types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { getPlatform } from '../platform';
@@ -99,7 +99,7 @@ export function HomeDashboard() {
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            All (22)
+            All ({TOOL_COUNT})
           </button>
           {TOOL_CATEGORIES.map((cat) => (
             <button

@@ -1,3 +1,4 @@
+import { TOOL_COUNT } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
 
 export type UiLanguage = 'en' | 'gu' | 'hi';
@@ -77,6 +78,179 @@ export interface TranslationPack {
     oomFallback: string;
     closeOtherTabs: string;
   };
+  bgRemoval: {
+    qualityLabel: string;
+    preserveRes: string;
+    preserveResHint: string;
+    runBtn: string;
+    rerunBtn: string;
+    downloadPackBtn: string;
+    bundledReady: string;
+    optionalPack: string;
+    fallbackNotice: string;
+    maskControlsTitle: string;
+    thresholdLabel: string;
+    keepMore: string;
+    removeMore: string;
+    featherLabel: string;
+    edgeShiftLabel: string;
+    fillHolesLabel: string;
+    removeSpecksLabel: string;
+    defringeLabel: string;
+    touchUpTitle: string;
+    restoreBrush: string;
+    eraseBrush: string;
+    panTool: string;
+    brushSize: string;
+    brushHardness: string;
+    beforeAfter: string;
+    zoom: string;
+    undo: string;
+    redo: string;
+    resetMask: string;
+    exportTitle: string;
+    bgModeLabel: string;
+    bgTransparent: string;
+    bgWhite: string;
+    bgSolid: string;
+    bgBlurred: string;
+    formatLabel: string;
+    qualityExportLabel: string;
+    outputSize: string;
+    downloadOutput: string;
+    exporting: string;
+    noMaskYet: string;
+    offlinePacksTitle: string;
+  };
+  base64: {
+    tabEncode: string;
+    tabDecode: string;
+    chooseAnyFile: string;
+    outputFormat: string;
+    plainB64: string;
+    dataUri: string;
+    lineWrapping: string;
+    singleLine: string;
+    wrap76: string;
+    urlSafe: string;
+    encodeBtn: string;
+    decodeBtn: string;
+    copyBtn: string;
+    copied: string;
+    downloadTxt: string;
+    loadTxt: string;
+    pastePlaceholder: string;
+    originalSize: string;
+    encodedSize: string;
+    detectedMime: string;
+    suggestedName: string;
+    previewLabel: string;
+    downloadFile: string;
+    clearBtn: string;
+    invalidInput: string;
+    emptyHint: string;
+    truncatedNotice: string;
+  };
+  docConvert: {
+    pdfToWordMode: string;
+    modeAuto: string;
+    modeEditable: string;
+    modeHybrid: string;
+    modeExact: string;
+    modePlain: string;
+    keepImagesSeparate: string;
+    keepScanImage: string;
+    perPageOverrides: string;
+    perPagePlaceholder: string;
+    runVisualCheck: string;
+    pdfToWordHonest: string;
+    officeMode: string;
+    officeSelectable: string;
+    officeExact: string;
+    officeDpi: string;
+    addSearchableOcr: string;
+    excelOptions: string;
+    fitOnePageWide: string;
+    repeatHeaderRow: string;
+    showGridlines: string;
+    orientation: string;
+    orientAuto: string;
+    orientPortrait: string;
+    orientLandscape: string;
+    sheetPicker: string;
+    allSheetsSelected: string;
+    officeHonest: string;
+    fidelityTitle: string;
+    fidelitySimilarity: string;
+    fidelityPages: string;
+    fidelityWords: string;
+    fidelityImages: string;
+    fidelityTables: string;
+    fidelityBackgrounds: string;
+    fidelityWatermarksHeader: string;
+    fidelityOcrPages: string;
+    fidelityFallbackPages: string;
+    fidelityFontsSub: string;
+    fidelityColPage: string;
+    fidelityColMode: string;
+    fidelityColScore: string;
+  };
+  workspace: {
+    newFile: string;
+    addMore: string;
+    startNewList: string;
+    recent: string;
+    noCompatibleRecents: string;
+    remove: string;
+    fileNotFound: string;
+    pagesLabel: string;
+    continueWithResult: string;
+    resultLoadedNotice: string;
+    autoUseResultLabel: string;
+    recentFilesTitle: string;
+    clearRecentFiles: string;
+    recentsDesktopHint: string;
+    recentsWebHint: string;
+    dropHint: string;
+    acceptedLabel: string;
+    currentFilesLabel: string;
+  };
+  ringExtra: {
+    convertImagesTo: string;
+    askEachTime: string;
+    qualityLabel: string;
+    jpgBgLabel: string;
+    rememberLastOptions: string;
+    rememberNeverPasswords: string;
+    inputModeTitle: string;
+    modeQuick: string;
+    modeOpenInApp: string;
+    modeDefaults: string;
+    multiFileTitle: string;
+    multiPdfs: string;
+    multiImages: string;
+    multiMixed: string;
+    multiOffice: string;
+    popoverStateLabel: string;
+    focusResultLabel: string;
+    lastOptionNamesLabel: string;
+    lastOpenInAppLabel: string;
+  };
+  encode: {
+    navLabel: string;
+    bannerText: string;
+    searchPlaceholder: string;
+    historyLabel: string;
+    backToApp: string;
+    offlineTitle: string;
+    offlineBody: string;
+    retryBtn: string;
+    externalTitle: string;
+    externalBody: string;
+    copyLink: string;
+    openInBrowser: string;
+    landingOfflineNote: string;
+  };
 }
 
 export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
@@ -95,7 +269,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     dropHubShortcut: 'Press Ctrl+Shift+D for quick ring',
     ringHint: 'Pick a tool for dropped files',
     ringCancel: 'Close (Esc)',
-    ringAllTools: 'All 22 Tools',
+    ringAllTools: `All ${TOOL_COUNT} Tools`,
     recentResults: 'Recent Results',
     emptyResults: 'Processed files appear here for preview and download.',
     download: 'Download',
@@ -122,7 +296,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     onboardingStep1Title: '1. Drop anywhere for the Ring',
     onboardingStep1Body:
       'Drag any PDF, image, or Office document onto the window—a radial ring of matching tools opens right at your cursor.',
-    onboardingStep2Title: '2. 22 Local PDF & Image Tools',
+    onboardingStep2Title: `2. ${TOOL_COUNT} Local PDF & Image Tools`,
     onboardingStep2Body:
       'Merge, split, compress, OCR, sign, convert to Word/Excel, or strip image EXIF & backgrounds with zero cloud uploads.',
     onboardingStep3Title: '3. Originals stay untouched',
@@ -150,7 +324,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       demoHeading: 'Try it: Pick up the page',
       demoSub: 'Pick up the sample file and drop it onto any tool in the ring around your pointer.',
       offlineProofTitle: 'Your files never leave your device',
-      toolsSectionTitle: 'All 22 tools',
+      toolsSectionTitle: `All ${TOOL_COUNT} tools`,
       safeTitle: 'Safe by design',
       freeTitle: 'Free and offline',
       faqTitle: 'Frequently asked questions',
@@ -166,6 +340,182 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       oomFallback:
         'Not enough memory for this file in the browser. Close other tabs, split the PDF first, or use the Windows desktop app.',
       closeOtherTabs: 'Close other tabs first for best stability.',
+    },
+    bgRemoval: {
+      qualityLabel: 'Segmentation Quality',
+      preserveRes: 'Preserve original resolution',
+      preserveResHint: 'Upscales the alpha mask onto full original pixels (honors EXIF orientation).',
+      runBtn: 'Remove Background',
+      rerunBtn: 'Re-run Model',
+      downloadPackBtn: 'Download Pack',
+      bundledReady: 'Bundled offline',
+      optionalPack: 'Optional download',
+      fallbackNotice: 'Selected model is not cached locally yet. Using bundled Fast (isnet_quint8) so it works offline now.',
+      maskControlsTitle: 'Refine Mask (Live)',
+      thresholdLabel: 'Keep more / Remove more',
+      keepMore: 'Keep more',
+      removeMore: 'Remove more',
+      featherLabel: 'Edge softness (feather)',
+      edgeShiftLabel: 'Edge shift (erode / dilate)',
+      fillHolesLabel: 'Fill small holes',
+      removeSpecksLabel: 'Remove small specks',
+      defringeLabel: 'Defringe (remove halo)',
+      touchUpTitle: 'Manual Touch-Up',
+      restoreBrush: 'Restore',
+      eraseBrush: 'Erase',
+      panTool: 'Pan',
+      brushSize: 'Brush size',
+      brushHardness: 'Hardness',
+      beforeAfter: 'Before / After',
+      zoom: 'Zoom',
+      undo: 'Undo',
+      redo: 'Redo',
+      resetMask: 'Reset',
+      exportTitle: 'Export',
+      bgModeLabel: 'Background',
+      bgTransparent: 'Transparent',
+      bgWhite: 'White',
+      bgSolid: 'Solid color',
+      bgBlurred: 'Blurred original',
+      formatLabel: 'Format',
+      qualityExportLabel: 'Quality',
+      outputSize: 'Output size',
+      downloadOutput: 'Download Result',
+      exporting: 'Encoding...',
+      noMaskYet: 'Click "Remove Background" to extract the full-resolution mask, then fine-tune edges or paint with Restore/Erase brushes.',
+      offlinePacksTitle: 'Background Removal Model Packs',
+    },
+    base64: {
+      tabEncode: 'File to Base64',
+      tabDecode: 'Base64 to File',
+      chooseAnyFile: 'Choose any file (*/*)',
+      outputFormat: 'Output format',
+      plainB64: 'Plain Base64',
+      dataUri: 'Data URI (data:...;base64,)',
+      lineWrapping: 'Line wrapping',
+      singleLine: 'Single line',
+      wrap76: 'Wrapped (76 chars)',
+      urlSafe: 'URL-safe (- and _, no padding)',
+      encodeBtn: 'Encode to Base64',
+      decodeBtn: 'Decode to File',
+      copyBtn: 'Copy Base64',
+      copied: 'Copied!',
+      downloadTxt: 'Download .txt',
+      loadTxt: 'Load .txt file',
+      pastePlaceholder: 'Paste plain Base64, URL-safe Base64, or a data:...;base64,... URI here...',
+      originalSize: 'Original size',
+      encodedSize: 'Base64 size',
+      detectedMime: 'Detected MIME type',
+      suggestedName: 'Output filename',
+      previewLabel: 'Preview',
+      downloadFile: 'Download File',
+      clearBtn: 'Clear',
+      invalidInput: 'Invalid Base64 input.',
+      emptyHint: 'Drop or pick any file to encode locally inside a Web Worker.',
+      truncatedNotice: 'Showing first 25,000 characters for smooth editing. Copy and Download .txt include the full output.',
+    },
+    docConvert: {
+      pdfToWordMode: 'Conversion Mode',
+      modeAuto: 'Auto (Recommended)',
+      modeEditable: 'Editable Layout',
+      modeHybrid: 'Hybrid (Keep Design)',
+      modeExact: 'Exact Layout',
+      modePlain: 'Plain Text',
+      keepImagesSeparate: 'Keep images as separate editable pictures',
+      keepScanImage: 'Keep original scan image behind OCR text',
+      perPageOverrides: 'Per-page overrides (optional)',
+      perPagePlaceholder: 'e.g. 1:hybrid, 2:editable, 3:exact',
+      runVisualCheck: 'Run visual similarity check after conversion',
+      pdfToWordHonest: 'Word cannot be pixel-perfect for every PDF inside a browser. Hybrid keeps backgrounds & logos behind editable text; Editable creates flowing paragraphs & tables; Exact pins text coordinates. A future native Windows engine improves fidelity further.',
+      officeMode: 'PDF Mode',
+      officeSelectable: 'Selectable Text',
+      officeExact: 'Exact Look (Image)',
+      officeDpi: 'Render DPI',
+      addSearchableOcr: 'Add searchable OCR text layer (for Exact pages)',
+      excelOptions: 'Spreadsheet Page Setup',
+      fitOnePageWide: 'Fit sheet to one page wide',
+      repeatHeaderRow: 'Repeat header row on print pages',
+      showGridlines: 'Show gridlines',
+      orientation: 'Orientation',
+      orientAuto: 'Auto',
+      orientPortrait: 'Portrait',
+      orientLandscape: 'Landscape',
+      sheetPicker: 'Sheets to export',
+      allSheetsSelected: 'All sheets selected by default',
+      officeHonest: 'Rendered locally with docx-preview and bundled Noto/Liberation fonts (no CDN). Pages with Gujarati/Hindi shaping or complex CSS effects auto-switch to Exact look. A future native Windows LibreOffice engine gives closer Office parity.',
+      fidelityTitle: 'Conversion Fidelity Report',
+      fidelitySimilarity: 'Visual similarity',
+      fidelityPages: 'Pages',
+      fidelityWords: 'Words (out / src)',
+      fidelityImages: 'Images',
+      fidelityTables: 'Tables',
+      fidelityBackgrounds: 'Background layers',
+      fidelityWatermarksHeader: 'Watermarks moved to header',
+      fidelityOcrPages: 'OCR pages',
+      fidelityFallbackPages: 'Auto-switched to Exact',
+      fidelityFontsSub: 'Fonts substituted',
+      fidelityColPage: 'Page',
+      fidelityColMode: 'Mode',
+      fidelityColScore: 'Similarity',
+    },
+    workspace: {
+      newFile: 'New file',
+      addMore: 'Add more',
+      startNewList: 'Start new list',
+      recent: 'Recent',
+      noCompatibleRecents: 'No compatible recent files',
+      remove: 'Remove',
+      fileNotFound: 'File not found',
+      pagesLabel: 'pages',
+      continueWithResult: 'Continue with this result',
+      resultLoadedNotice: 'Loaded as current working file',
+      autoUseResultLabel: 'Use the result as the current file automatically',
+      recentFilesTitle: 'Recent files',
+      clearRecentFiles: 'Clear recent files',
+      recentsDesktopHint: 'Saved locally as file paths and names only (never copies your files).',
+      recentsWebHint: 'Kept in memory only in the browser and cleared when you reload the page.',
+      dropHint: 'Click to choose or drop files anywhere',
+      acceptedLabel: 'Accepted',
+      currentFilesLabel: 'Input Files',
+    },
+    ringExtra: {
+      convertImagesTo: 'Convert images to',
+      askEachTime: 'Ask each time',
+      qualityLabel: 'JPG / WebP quality',
+      jpgBgLabel: 'Background color for transparent → JPG',
+      rememberLastOptions: 'Remember last used options',
+      rememberNeverPasswords: 'Passwords are never remembered or logged.',
+      inputModeTitle: 'Per-tool Input Mode',
+      modeQuick: 'Quick (in ring)',
+      modeOpenInApp: 'Open in app',
+      modeDefaults: 'Run with defaults',
+      multiFileTitle: 'When several files are selected, show only these tools',
+      multiPdfs: '2 or more PDFs',
+      multiImages: '2 or more images',
+      multiMixed: 'PDFs and images mixed',
+      multiOffice: 'Several Word / Excel files',
+      popoverStateLabel: 'Popover state',
+      focusResultLabel: 'Focus result',
+      lastOptionNamesLabel: 'Last tool option names',
+      lastOpenInAppLabel: 'Last open-in-app event',
+    },
+    encode: {
+      navLabel: 'Encode',
+      bannerText:
+        'Encode tools run on the website, so you need an internet connection to open this page. We do not store or upload what you type or drop. Everything is processed in your browser on your device.',
+      searchPlaceholder: 'Filter Base64 tools, learn & guides...',
+      historyLabel: 'History',
+      backToApp: 'Back to App',
+      offlineTitle: 'Internet connection needed',
+      offlineBody:
+        'The Encode tools need an internet connection to open. Everything else in DropPDF works offline.',
+      retryBtn: 'Retry',
+      externalTitle: 'Open Encode Toolkit on the website',
+      externalBody:
+        'The Base64 Encode toolkit lives on the DropPDF website and needs an internet connection to open. Your inputs stay on your device.',
+      copyLink: 'Copy link',
+      openInBrowser: 'Open in browser',
+      landingOfflineNote: `Every one of the ${TOOL_COUNT} tools works offline. The Encode toolkit is a website page and needs an internet connection to open.`,
     },
   },
   gu: {
@@ -183,7 +533,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     dropHubShortcut: 'ઝડપી રિંગ માટે Ctrl+Shift+D દબાવો',
     ringHint: 'ફાઇલો માટે ટૂલ પસંદ કરો',
     ringCancel: 'બંધ કરો (Esc)',
-    ringAllTools: 'બધા 22 ટૂલ્સ',
+    ringAllTools: `બધા ${TOOL_COUNT} ટૂલ્સ`,
     recentResults: 'તાજેતરના પરિણામો',
     emptyResults: 'પ્રક્રિયા કરેલી ફાઇલો પૂર્વાવલોકન અને ડાઉનલોડ માટે અહીં દેખાશે.',
     download: 'ડાઉનલોડ',
@@ -210,7 +560,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     onboardingStep1Title: '1. રિંગ માટે ગમે ત્યાં ડ્રોપ કરો',
     onboardingStep1Body:
       'વિન્ડો પર કોઈપણ PDF, ઇમેજ અથવા Office ફાઇલ ડ્રોપ કરો — કર્સર પાસે ટૂલ રિંગ ખુલશે.',
-    onboardingStep2Title: '2. 22 લોકલ PDF અને ઇમેજ ટૂલ્સ',
+    onboardingStep2Title: `2. ${TOOL_COUNT} લોકલ PDF અને ઇમેજ ટૂલ્સ`,
     onboardingStep2Body:
       'મર્જ, સ્પ્લિટ, કોમ્પ્રેસ, OCR, સાઇન અથવા Word/Excel રૂપાંતરણ ક્લાઉડ વગર કરો.',
     onboardingStep3Title: '3. મૂળ ફાઇલો સુરક્ષિત રહે છે',
@@ -244,7 +594,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       demoHeading: 'અજમાવો: પેજ ઉપાડો',
       demoSub: 'નમૂના ફાઇલને ઉપાડીને કર્સરની આસપાસની રિંગમાં કોઈપણ ટૂલ પર મૂકો.',
       offlineProofTitle: 'તમારી ફાઇલો ક્યારેય ડિવાઇસ બહાર જતી નથી',
-      toolsSectionTitle: 'બધા 22 ટૂલ્સ',
+      toolsSectionTitle: `બધા ${TOOL_COUNT} ટૂલ્સ`,
       safeTitle: 'ડિઝાઇનથી સુરક્ષિત',
       freeTitle: 'મફત અને ઑફલાઇન',
       faqTitle: 'વારંવાર પૂછાતા પ્રશ્નો',
@@ -260,6 +610,182 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       oomFallback:
         'બ્રાઉઝરમાં આ ફાઇલ માટે પૂરતી મેમરી નથી. બીજા ટેબ બંધ કરો, પહેલા PDF સ્પ્લિટ કરો અથવા Windows એપ વાપરો.',
       closeOtherTabs: 'સારી સ્થિરતા માટે પહેલા બીજા ટેબ બંધ કરો.',
+    },
+    bgRemoval: {
+      qualityLabel: 'સેગ્મેન્ટેશન ગુણવત્તા',
+      preserveRes: 'મૂળ રિઝોલ્યુશન જાળવો',
+      preserveResHint: 'માસ્કને મૂળ પિક્સેલ્સ પર અપસ્કેલ કરે છે (EXIF દિશા સાથે).',
+      runBtn: 'બેકગ્રાઉન્ડ હટાવો',
+      rerunBtn: 'ફરી ચલાવો',
+      downloadPackBtn: 'પેક ડાઉનલોડ કરો',
+      bundledReady: 'ઑફલાઇન તૈયાર',
+      optionalPack: 'વૈકલ્પિક ડાઉનલોડ',
+      fallbackNotice: 'પસંદ કરેલ મોડલ હાલમાં કેશ નથી. ઑફલાઇન Fast (isnet_quint8) વપરાશે.',
+      maskControlsTitle: 'માસ્ક સુધારો (લાઇવ)',
+      thresholdLabel: 'વધુ રાખો / વધુ હટાવો',
+      keepMore: 'વધુ રાખો',
+      removeMore: 'વધુ હટાવો',
+      featherLabel: 'કિનારીની નરમાઈ',
+      edgeShiftLabel: 'કિનારી શિફ્ટ (erode / dilate)',
+      fillHolesLabel: 'નાના કાણા ભરો',
+      removeSpecksLabel: 'નાના ડાઘ હટાવો',
+      defringeLabel: 'કિનારીનો રંગ સાફ કરો (Defringe)',
+      touchUpTitle: 'મેન્યુઅલ ટચ-અપ',
+      restoreBrush: 'પાછું લાવો',
+      eraseBrush: 'ભૂંસો',
+      panTool: 'ખસેડો',
+      brushSize: 'બ્રશ કદ',
+      brushHardness: 'કઠિનતા',
+      beforeAfter: 'પહેલાં / પછી',
+      zoom: 'ઝૂમ',
+      undo: 'પૂર્વવત્',
+      redo: 'ફરી કરો',
+      resetMask: 'રીસેટ',
+      exportTitle: 'એક્સપોર્ટ',
+      bgModeLabel: 'બેકગ્રાઉન્ડ',
+      bgTransparent: 'પારદર્શક',
+      bgWhite: 'સફેદ',
+      bgSolid: 'સોલિડ રંગ',
+      bgBlurred: 'બ્લર મૂળ',
+      formatLabel: 'ફોર્મેટ',
+      qualityExportLabel: 'ગુણવત્તા',
+      outputSize: 'આઉટપુટ કદ',
+      downloadOutput: 'પરિણામ ડાઉનલોડ કરો',
+      exporting: 'એન્કોડ થઈ રહ્યું છે...',
+      noMaskYet: 'માસ્ક બનાવવા માટે "બેકગ્રાઉન્ડ હટાવો" દબાવો.',
+      offlinePacksTitle: 'બેકગ્રાઉન્ડ રિમૂવલ મોડલ પેક',
+    },
+    base64: {
+      tabEncode: 'ફાઇલ થી Base64',
+      tabDecode: 'Base64 થી ફાઇલ',
+      chooseAnyFile: 'કોઈપણ ફાઇલ પસંદ કરો (*/*)',
+      outputFormat: 'આઉટપુટ ફોર્મેટ',
+      plainB64: 'સાદું Base64',
+      dataUri: 'Data URI (data:...;base64,)',
+      lineWrapping: 'લાઇન રેપિંગ',
+      singleLine: 'એક લાઇન',
+      wrap76: 'રેપ કરેલ (76 અક્ષર)',
+      urlSafe: 'URL-safe (- અને _, પેડિંગ વગર)',
+      encodeBtn: 'Base64 માં ફેરવો',
+      decodeBtn: 'ફાઇલ બનાવો',
+      copyBtn: 'કોપી કરો',
+      copied: 'કોપી થઈ ગયું!',
+      downloadTxt: '.txt ડાઉનલોડ કરો',
+      loadTxt: '.txt ફાઇલ લોડ કરો',
+      pastePlaceholder: 'Base64 અથવા data:...;base64,... અહીં પેસ્ટ કરો...',
+      originalSize: 'મૂળ કદ',
+      encodedSize: 'Base64 કદ',
+      detectedMime: 'ઓળખાયેલ MIME પ્રકાર',
+      suggestedName: 'આઉટપુટ ફાઇલનામ',
+      previewLabel: 'પૂર્વાવલોકન',
+      downloadFile: 'ફાઇલ ડાઉનલોડ કરો',
+      clearBtn: 'સાફ કરો',
+      invalidInput: 'અમાન્ય Base64 ઇનપુટ.',
+      emptyHint: 'વેબ વર્કરમાં લોકલ એન્કોડિંગ માટે કોઈપણ ફાઇલ પસંદ કરો.',
+      truncatedNotice: 'ઝડપી એડિટિંગ માટે પ્રથમ 25,000 અક્ષરો બતાવેલ છે. કોપી અને ડાઉનલોડમાં સંપૂર્ણ આઉટપુટ મળશે.',
+    },
+    docConvert: {
+      pdfToWordMode: 'કન્વર્ઝન મોડ',
+      modeAuto: 'ઓટો (ભલામણ કરેલ)',
+      modeEditable: 'એડિટેબલ લેઆઉટ',
+      modeHybrid: 'હાઇબ્રિડ (ડિઝાઇન સાચવો)',
+      modeExact: 'એક્ઝેક્ટ લેઆઉટ',
+      modePlain: 'પ્લેન ટેક્સ્ટ',
+      keepImagesSeparate: 'ઇમેજને અલગ એડિટેબલ ચિત્ર તરીકે રાખો',
+      keepScanImage: 'OCR ટેક્સ્ટ પાછળ મૂળ સ્કેન ઇમેજ રાખો',
+      perPageOverrides: 'પેજ દીઠ મોડ (વૈકલ્પિક)',
+      perPagePlaceholder: 'દા.ત. 1:hybrid, 2:editable, 3:exact',
+      runVisualCheck: 'કન્વર્ઝન પછી વિઝ્યુઅલ સમાનતા તપાસો',
+      pdfToWordHonest: 'બ્રાઉઝરમાં દરેક PDF માટે Word પિક્સેલ-પરફેક્ટ ન હોઈ શકે. Hybrid બેકગ્રાઉન્ડ અને લોગો સાચવે છે; Editable પેરેગ્રાફ અને ટેબલ બનાવે છે; Exact ટેક્સ્ટનું સ્થાન જાળવે છે.',
+      officeMode: 'PDF મોડ',
+      officeSelectable: 'સિલેક્ટેબલ ટેક્સ્ટ',
+      officeExact: 'એક્ઝેક્ટ લુક (ઇમેજ)',
+      officeDpi: 'રેન્ડર DPI',
+      addSearchableOcr: 'સર્ચેબલ OCR ટેક્સ્ટ લેયર ઉમેરો',
+      excelOptions: 'સ્પ્રેડશીટ પેજ સેટઅપ',
+      fitOnePageWide: 'શીટને એક પેજ પહોળાઈમાં ફિટ કરો',
+      repeatHeaderRow: 'હેડર રો દરેક પેજ પર દોહરાવો',
+      showGridlines: 'ગ્રીડલાઇન્સ બતાવો',
+      orientation: 'ઓરિએન્ટેશન',
+      orientAuto: 'ઓટો',
+      orientPortrait: 'પોર્ટ્રેટ',
+      orientLandscape: 'લેન્ડસ્કેપ',
+      sheetPicker: 'એક્સપોર્ટ કરવાની શીટ્સ',
+      allSheetsSelected: 'ડિફોલ્ટ રૂપે બધી શીટ પસંદ છે',
+      officeHonest: 'docx-preview અને સ્થાનિક Noto/Liberation ફોન્ટ્સ સાથે ઓફલાઇન રેન્ડર થાય છે. ગુજરાતી/હિન્દી શેપિંગ ધરાવતા પેજ આપમેળે Exact મોડમાં જશે.',
+      fidelityTitle: 'કન્વર્ઝન ફિડેલિટી રિપોર્ટ',
+      fidelitySimilarity: 'વિઝ્યુઅલ સમાનતા',
+      fidelityPages: 'પેજ',
+      fidelityWords: 'શબ્દો (આઉટ / મૂળ)',
+      fidelityImages: 'ઇમેજ',
+      fidelityTables: 'ટેબલ',
+      fidelityBackgrounds: 'બેકગ્રાઉન્ડ લેયર',
+      fidelityWatermarksHeader: 'હેડરમાં ખસેડેલા વોટરમાર્ક',
+      fidelityOcrPages: 'OCR પેજ',
+      fidelityFallbackPages: 'Exact માં બદલેલા પેજ',
+      fidelityFontsSub: 'બદલાયેલા ફોન્ટ્સ',
+      fidelityColPage: 'પેજ',
+      fidelityColMode: 'મોડ',
+      fidelityColScore: 'સમાનતા',
+    },
+    workspace: {
+      newFile: 'નવી ફાઇલ',
+      addMore: 'વધુ ઉમેરો',
+      startNewList: 'નવી યાદી શરૂ કરો',
+      recent: 'તાજેતરની',
+      noCompatibleRecents: 'સુસંગત તાજેતરની ફાઇલ નથી',
+      remove: 'દૂર કરો',
+      fileNotFound: 'ફાઇલ મળી નથી',
+      pagesLabel: 'પેજ',
+      continueWithResult: 'આ પરિણામ સાથે આગળ વધો',
+      resultLoadedNotice: 'હાલની વર્કિંગ ફાઇલ તરીકે લોડ થયું',
+      autoUseResultLabel: 'પરિણામને આપમેળે હાલની ફાઇલ તરીકે વાપરો',
+      recentFilesTitle: 'તાજેતરની ફાઇલો',
+      clearRecentFiles: 'તાજેતરની ફાઇલો સાફ કરો',
+      recentsDesktopHint: 'ફક્ત ફાઇલ પાથ અને નામ સ્થાનિક રીતે સાચવવામાં આવે છે.',
+      recentsWebHint: 'બ્રાઉઝરમાં ફક્ત મેમરીમાં રહે છે અને પેજ રીલોડ કરવા પર સાફ થાય છે.',
+      dropHint: 'ફાઇલ પસંદ કરવા ક્લિક કરો અથવા ગમે ત્યાં ડ્રોપ કરો',
+      acceptedLabel: 'સ્વીકાર્ય',
+      currentFilesLabel: 'ઇનપુટ ફાઇલો',
+    },
+    ringExtra: {
+      convertImagesTo: 'ઇમેજ શેમાં કન્વર્ટ કરવી',
+      askEachTime: 'દર વખતે પૂછો',
+      qualityLabel: 'JPG / WebP ક્વોલિટી',
+      jpgBgLabel: 'પારદર્શક → JPG બેકગ્રાઉન્ડ રંગ',
+      rememberLastOptions: 'છેલ્લે વપરાયેલ વિકલ્પો યાદ રાખો',
+      rememberNeverPasswords: 'પાસવર્ડ ક્યારેય સાચવવામાં કે લૉગ થતા નથી.',
+      inputModeTitle: 'દરેક ટૂલ માટે ઇનપુટ મોડ',
+      modeQuick: 'ઝડપી (રિંગમાં)',
+      modeOpenInApp: 'એપમાં ખોલો',
+      modeDefaults: 'ડિફોલ્ટ સાથે ચલાવો',
+      multiFileTitle: 'એકથી વધુ ફાઇલો પસંદ થાય ત્યારે ફક્ત આ ટૂલ્સ બતાવો',
+      multiPdfs: '2 કે વધુ PDF',
+      multiImages: '2 કે વધુ ઇમેજ',
+      multiMixed: 'PDF અને ઇમેજ મિશ્રિત',
+      multiOffice: 'એકથી વધુ Word / Excel ફાઇલો',
+      popoverStateLabel: 'પોપઓવર સ્થિતિ',
+      focusResultLabel: 'ફોકસ પરિણામ',
+      lastOptionNamesLabel: 'છેલ્લા ટૂલ વિકલ્પ નામો',
+      lastOpenInAppLabel: 'છેલ્લું એપમાં ખોલવાનું ઇવેન્ટ',
+    },
+    encode: {
+      navLabel: 'Encode',
+      bannerText:
+        'Encode ટૂલ્સ વેબસાઇટ પર ચાલે છે, તેથી આ પેજ ખોલવા માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે. તમે જે લખો કે ડ્રોપ કરો છો તે અમે સાચવતા કે અપલોડ કરતા નથી. બધું તમારા ડિવાઇસ પર બ્રાઉઝરમાં પ્રોસેસ થાય છે.',
+      searchPlaceholder: 'Base64 ટૂલ્સ અને ગાઇડ શોધો...',
+      historyLabel: 'ઇતિહાસ',
+      backToApp: 'એપ પર પાછા જાઓ',
+      offlineTitle: 'ઇન્ટરનેટ કનેક્શન જરૂરી છે',
+      offlineBody:
+        'Encode ટૂલ્સ ખોલવા માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે. DropPDF માં બાકી બધું ઑફલાઇન ચાલે છે.',
+      retryBtn: 'ફરી પ્રયાસ કરો',
+      externalTitle: 'વેબસાઇટ પર Encode ટૂલકિટ ખોલો',
+      externalBody:
+        'Base64 Encode ટૂલકિટ DropPDF વેબસાઇટ પર છે અને તેને ખોલવા માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે. તમારો ડેટા તમારા ડિવાઇસ પર જ રહે છે.',
+      copyLink: 'લિંક કૉપિ કરો',
+      openInBrowser: 'બ્રાઉઝરમાં ખોલો',
+      landingOfflineNote: `આ બધા ${TOOL_COUNT} ટૂલ્સ ઑફલાઇન ચાલે છે. Encode ટૂલકિટ વેબસાઇટ પેજ છે અને તેને ખોલવા માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે.`,
     },
   },
   hi: {
@@ -277,7 +803,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     dropHubShortcut: 'त्वरित रिंग के लिए Ctrl+Shift+D दबाएं',
     ringHint: 'फ़ाइलों के लिए टूल चुनें',
     ringCancel: 'बंद करें (Esc)',
-    ringAllTools: 'सभी 22 टूल्स',
+    ringAllTools: `सभी ${TOOL_COUNT} टूल्स`,
     recentResults: 'हाल के परिणाम',
     emptyResults: 'प्रोसेस की गई फ़ाइलें पूर्वावलोकन और डाउनलोड के लिए यहाँ दिखेंगी।',
     download: 'डाउनलोड',
@@ -304,7 +830,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     onboardingStep1Title: '1. रिंग के लिए कहीं भी ड्रॉप करें',
     onboardingStep1Body:
       'विंडो पर कोई भी PDF, इमेज या Office फ़ाइल ड्रॉप करें — कर्सर पर टूल रिंग खुल जाएगी।',
-    onboardingStep2Title: '2. 22 लोकल PDF और इमेज टूल्स',
+    onboardingStep2Title: `2. ${TOOL_COUNT} लोकल PDF और इमेज टूल्स`,
     onboardingStep2Body:
       'मर्ज, स्प्लिट, कॉम्प्रेस, OCR, साइन या Word/Excel रूपांतरण बिना क्लाउड के करें।',
     onboardingStep3Title: '3. मूल फ़ाइलें सुरक्षित रहती हैं',
@@ -338,7 +864,7 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       demoHeading: 'आज़माएं: पेज उठाएं',
       demoSub: 'सैंपल फ़ाइल उठाकर पॉइंटर के चारों ओर खुली रिंग के किसी टूल पर छोड़ें।',
       offlineProofTitle: 'आपकी फ़ाइलें कभी डिवाइस से बाहर नहीं जातीं',
-      toolsSectionTitle: 'सभी 22 टूल्स',
+      toolsSectionTitle: `सभी ${TOOL_COUNT} टूल्स`,
       safeTitle: 'डिज़ाइन से सुरक्षित',
       freeTitle: 'मुफ़्त और ऑफ़लाइन',
       faqTitle: 'अक्सर पूछे जाने वाले सवाल',
@@ -354,6 +880,182 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       oomFallback:
         'ब्राउज़र में इस फ़ाइल के लिए पर्याप्त मेमोरी नहीं है। अन्य टैब बंद करें, पहले PDF स्प्लिट करें या Windows ऐप का उपयोग करें।',
       closeOtherTabs: 'बेहतर स्थिरता के लिए पहले अन्य टैब बंद करें।',
+    },
+    bgRemoval: {
+      qualityLabel: 'सेगमेंटेशन गुणवत्ता',
+      preserveRes: 'मूल रिज़ॉल्यूशन बनाए रखें',
+      preserveResHint: 'मास्क को मूल पिक्सेल पर अपस्केल करता है (EXIF दिशा सहित)।',
+      runBtn: 'बैकग्राउंड हटाएं',
+      rerunBtn: 'पुनः चलाएं',
+      downloadPackBtn: 'पैक डाउनलोड करें',
+      bundledReady: 'ऑफ़लाइन उपलब्ध',
+      optionalPack: 'वैकल्पिक डाउनलोड',
+      fallbackNotice: 'चयनित मॉडल कैश नहीं है। ऑफ़लाइन Fast (isnet_quint8) का उपयोग किया जा रहा है।',
+      maskControlsTitle: 'मास्क सुधारें (लाइव)',
+      thresholdLabel: 'ज़्यादा रखें / ज़्यादा हटाएं',
+      keepMore: 'ज़्यादा रखें',
+      removeMore: 'ज़्यादा हटाएं',
+      featherLabel: 'किनारे की कोमलता',
+      edgeShiftLabel: 'किनारा शिफ्ट (erode / dilate)',
+      fillHolesLabel: 'छोटे छेद भरें',
+      removeSpecksLabel: 'छोटे धब्बे हटाएं',
+      defringeLabel: 'रंग हेलो हटाएं (Defringe)',
+      touchUpTitle: 'मैनुअल टच-अप',
+      restoreBrush: 'वापस लाएं',
+      eraseBrush: 'मिटाएं',
+      panTool: 'पैन',
+      brushSize: 'ब्रश आकार',
+      brushHardness: 'कठोरता',
+      beforeAfter: 'पहले / बाद',
+      zoom: 'ज़ूम',
+      undo: 'पूर्ववत',
+      redo: 'दोहराएं',
+      resetMask: 'रीसेट',
+      exportTitle: 'एक्सपोर्ट',
+      bgModeLabel: 'बैकग्राउंड',
+      bgTransparent: 'पारदर्शी',
+      bgWhite: 'सफ़ेद',
+      bgSolid: 'सॉलिड रंग',
+      bgBlurred: 'धुंधला मूल',
+      formatLabel: 'फ़ॉर्मेट',
+      qualityExportLabel: 'गुणवत्ता',
+      outputSize: 'आउटपुट आकार',
+      downloadOutput: 'परिणाम डाउनलोड करें',
+      exporting: 'एन्कोड हो रहा है...',
+      noMaskYet: 'मास्क निकालने के लिए "बैकग्राउंड हटाएं" दबाएं।',
+      offlinePacksTitle: 'बैकग्राउंड रिमूवल मॉडल पैक',
+    },
+    base64: {
+      tabEncode: 'फ़ाइल से Base64',
+      tabDecode: 'Base64 से फ़ाइल',
+      chooseAnyFile: 'कोई भी फ़ाइल चुनें (*/*)',
+      outputFormat: 'आउटपुट फ़ॉर्मेट',
+      plainB64: 'सादा Base64',
+      dataUri: 'Data URI (data:...;base64,)',
+      lineWrapping: 'लाइन रैपिंग',
+      singleLine: 'एक लाइन',
+      wrap76: 'रैप (76 अक्षर)',
+      urlSafe: 'URL-safe (- और _, बिना पैडिंग)',
+      encodeBtn: 'Base64 में बदलें',
+      decodeBtn: 'फ़ाइल बनाएं',
+      copyBtn: 'कॉपी करें',
+      copied: 'कॉपी हो गया!',
+      downloadTxt: '.txt डाउनलोड करें',
+      loadTxt: '.txt फ़ाइल लोड करें',
+      pastePlaceholder: 'Base64 या data:...;base64,... यहाँ पेस्ट करें...',
+      originalSize: 'मूल आकार',
+      encodedSize: 'Base64 आकार',
+      detectedMime: 'पहचाना गया MIME प्रकार',
+      suggestedName: 'आउटपुट फ़ाइलनाम',
+      previewLabel: 'प्रीव्यू',
+      downloadFile: 'फ़ाइल डाउनलोड करें',
+      clearBtn: 'साफ़ करें',
+      invalidInput: 'अमान्य Base64 इनपुट।',
+      emptyHint: 'वेब वर्कर में लोकल एन्कोडिंग के लिए कोई भी फ़ाइल चुनें।',
+      truncatedNotice: 'सुगम संपादन के लिए पहले 25,000 अक्षर दिखाए गए हैं। कॉपी और डाउनलोड में पूरा आउटपुट मिलेगा।',
+    },
+    docConvert: {
+      pdfToWordMode: 'कन्वर्ज़न मोड',
+      modeAuto: 'ऑटो (अनुशंसित)',
+      modeEditable: 'एडिटेबल लेआउट',
+      modeHybrid: 'हाइब्रिड (डिज़ाइन रखें)',
+      modeExact: 'एग्ज़ैक्ट लेआउट',
+      modePlain: 'सादा टेक्स्ट',
+      keepImagesSeparate: 'इमेज को अलग एडिटेबल चित्र के रूप में रखें',
+      keepScanImage: 'OCR टेक्स्ट के पीछे मूल स्कैन इमेज रखें',
+      perPageOverrides: 'पेज के अनुसार मोड (वैकल्पिक)',
+      perPagePlaceholder: 'उदा. 1:hybrid, 2:editable, 3:exact',
+      runVisualCheck: 'कन्वर्ज़न के बाद विज़ुअल समानता जाँचें',
+      pdfToWordHonest: 'ब्राउज़र में हर PDF के लिए Word पिक्सेल-परफेक्ट नहीं हो सकता। Hybrid बैकग्राउंड व लोगो रखता है; Editable पैराग्राफ व टेबल बनाता है; Exact स्थिति सुरक्षित रखता है।',
+      officeMode: 'PDF मोड',
+      officeSelectable: 'सिलेक्टेबल टेक्स्ट',
+      officeExact: 'एग्ज़ैक्ट लुक (इमेज)',
+      officeDpi: 'रेंडर DPI',
+      addSearchableOcr: 'खोजने योग्य OCR टेक्स्ट लेयर जोड़ें',
+      excelOptions: 'स्प्रेडशीट पेज सेटअप',
+      fitOnePageWide: 'शीट को एक पेज चौड़ाई में फिट करें',
+      repeatHeaderRow: 'हेडर रो दोहराएँ',
+      showGridlines: 'ग्रिडलाइन दिखाएँ',
+      orientation: 'ओरिएंटेशन',
+      orientAuto: 'ऑटो',
+      orientPortrait: 'पोर्ट्रेट',
+      orientLandscape: 'लैंडस्केप',
+      sheetPicker: 'एक्सपोर्ट करने वाली शीट्स',
+      allSheetsSelected: 'डिफ़ॉल्ट रूप से सभी शीट्स चुनी गई हैं',
+      officeHonest: 'docx-preview और स्थानीय Noto/Liberation फ़ॉन्ट्स के साथ ऑफ़लाइन रेंडर किया जाता है। गुजराती/हिंदी शेपिंग वाले पेज स्वतः Exact मोड में जाएँगे।',
+      fidelityTitle: 'कन्वर्ज़न फ़िडेलिटी रिपोर्ट',
+      fidelitySimilarity: 'विज़ुअल समानता',
+      fidelityPages: 'पेज',
+      fidelityWords: 'शब्द (आउट / मूल)',
+      fidelityImages: 'इमेज',
+      fidelityTables: 'टेबल',
+      fidelityBackgrounds: 'बैकग्राउंड लेयर',
+      fidelityWatermarksHeader: 'हेडर में भेजे गए वॉटरमार्क',
+      fidelityOcrPages: 'OCR पेज',
+      fidelityFallbackPages: 'Exact में बदले गए पेज',
+      fidelityFontsSub: 'बदले गए फ़ॉन्ट्स',
+      fidelityColPage: 'पेज',
+      fidelityColMode: 'मोड',
+      fidelityColScore: 'समानता',
+    },
+    workspace: {
+      newFile: 'नई फ़ाइल',
+      addMore: 'और जोड़ें',
+      startNewList: 'नई सूची शुरू करें',
+      recent: 'हाल ही की',
+      noCompatibleRecents: 'कोई संगत हालिया फ़ाइल नहीं',
+      remove: 'हटाएँ',
+      fileNotFound: 'फ़ाइल नहीं मिली',
+      pagesLabel: 'पेज',
+      continueWithResult: 'इस परिणाम के साथ जारी रखें',
+      resultLoadedNotice: 'वर्तमान वर्किंग फ़ाइल के रूप में लोड किया गया',
+      autoUseResultLabel: 'परिणाम को स्वतः वर्तमान फ़ाइल के रूप में उपयोग करें',
+      recentFilesTitle: 'हालिया फ़ाइलें',
+      clearRecentFiles: 'हालिया फ़ाइलें साफ़ करें',
+      recentsDesktopHint: 'केवल फ़ाइल पथ और नाम स्थानीय रूप से सहेजे जाते हैं।',
+      recentsWebHint: 'ब्राउज़र में केवल मेमोरी में रहती हैं और पेज रीलोड करने पर साफ़ हो जाती हैं।',
+      dropHint: 'फ़ाइल चुनने के लिए क्लिक करें या कहीं भी ड्रॉप करें',
+      acceptedLabel: 'स्वीकार्य',
+      currentFilesLabel: 'इनपुट फ़ाइलें',
+    },
+    ringExtra: {
+      convertImagesTo: 'इमेज किसमें बदलें',
+      askEachTime: 'हर बार पूछें',
+      qualityLabel: 'JPG / WebP गुणवत्ता',
+      jpgBgLabel: 'पारदर्शी → JPG पृष्ठभूमि रंग',
+      rememberLastOptions: 'अंतिम उपयोग किए गए विकल्प याद रखें',
+      rememberNeverPasswords: 'पासवर्ड कभी सहेजे या लॉग नहीं किए जाते।',
+      inputModeTitle: 'प्रति-टूल इनपुट मोड',
+      modeQuick: 'त्वरित (रिंग में)',
+      modeOpenInApp: 'ऐप में खोलें',
+      modeDefaults: 'डिफ़ॉल्ट के साथ चलाएँ',
+      multiFileTitle: 'जब कई फ़ाइलें चुनी हों, केवल ये टूल दिखाएँ',
+      multiPdfs: '2 या अधिक PDF',
+      multiImages: '2 या अधिक इमेज',
+      multiMixed: 'PDF और इमेज मिश्रित',
+      multiOffice: 'कई Word / Excel फ़ाइलें',
+      popoverStateLabel: 'पॉपओवर स्थिति',
+      focusResultLabel: 'फ़ोकस परिणाम',
+      lastOptionNamesLabel: 'अंतिम टूल विकल्प नाम',
+      lastOpenInAppLabel: 'अंतिम ऐप-ओपन इवेंट',
+    },
+    encode: {
+      navLabel: 'Encode',
+      bannerText:
+        'Encode टूल्स वेबसाइट पर चलते हैं, इसलिए इस पेज को खोलने के लिए इंटरनेट कनेक्शन आवश्यक है। आप जो टाइप या ड्रॉप करते हैं उसे हम स्टोर या अपलोड नहीं करते। सब कुछ आपके डिवाइस के ब्राउज़र में प्रोसेस होता है।',
+      searchPlaceholder: 'Base64 टूल्स और गाइड खोजें...',
+      historyLabel: 'इतिहास',
+      backToApp: 'ऐप पर वापस जाएं',
+      offlineTitle: 'इंटरनेट कनेक्शन आवश्यक है',
+      offlineBody:
+        'Encode टूल्स खोलने के लिए इंटरनेट कनेक्शन चाहिए। DropPDF में बाकी सब कुछ ऑफ़लाइन चलता है।',
+      retryBtn: 'पुनः प्रयास करें',
+      externalTitle: 'वेबसाइट पर Encode टूलकिट खोलें',
+      externalBody:
+        'Base64 Encode टूलकिट DropPDF वेबसाइट पर है और इसे खोलने के लिए इंटरनेट कनेक्शन चाहिए। आपका डेटा आपके डिवाइस पर ही रहता है।',
+      copyLink: 'लिंक कॉपी करें',
+      openInBrowser: 'ब्राउज़र में खोलें',
+      landingOfflineNote: `ये सभी ${TOOL_COUNT} टूल्स ऑफ़लाइन चलते हैं। Encode टूलकिट वेबसाइट पेज है और इसे खोलने के लिए इंटरनेट कनेक्शन चाहिए।`,
     },
   },
 };

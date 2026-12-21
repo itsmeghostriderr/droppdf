@@ -1,17 +1,13 @@
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   CheckCircle2,
   Download,
   Eye,
-  FilePlus2,
   Info,
   Play,
   Scissors,
-  Trash2,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +19,7 @@ import {
 import { getPdfEngine } from '../engine';
 import { getPdfPageCount, renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
 import { readPdfMetadataOp } from '../engine/browser/pdfLibOps';
+import { inspectXlsxSheets } from '../engine/browser/officeToPdfEngine';
 import { isTauriRuntime } from '../engine/native';
 import { getToolById } from '../engine/toolsCatalog';
 import type {
@@ -40,11 +37,17 @@ import type {
 import { TRANSLATIONS } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
+import type { OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpers';
 import { filesToEngineInputs, formatBytes } from '../utils/fileUtils';
+import { parsePrefillOptions } from '../utils/toolOptionsPrefill';
+import { useWorkspaceStore, createWorkFileFromEngineInput, createWorkFileFromFile, resolvePreloadForTool, workFileToEngineInput, type WorkFile } from '../store/useWorkspaceStore';
 import { AnnotateEditor } from './AnnotateEditor';
+import { FidelityReportCard } from './FidelityReportCard';
 import { PageThumbnailEditor } from './PageThumbnailEditor';
+import { RemoveBackgroundEditor } from './RemoveBackgroundEditor';
 import { ResultPreviewModal } from './ResultsDrawer';
 import { ToolIcon } from './ToolIcon';
+import { WorkspaceFileBar } from './WorkspaceFileBar';
 
 export function ToolWorkspace() {
   const activeToolId = useAppStore((s) => s.activeToolId);
@@ -57,10 +60,20 @@ export function ToolWorkspace() {
   const setJob = useAppStore((s) => s.setJob);
   const addResult = useAppStore((s) => s.addResult);
   const autoDownload = useAppStore((s) => s.autoDownload);
+  const autoUseResultAsCurrent = useAppStore((s) => s.autoUseResultAsCurrent);
   const markOcrPackCached = useAppStore((s) => s.markOcrPackCached);
   const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
   const t = TRANSLATIONS[language];
+
+  const wsCurrentPdf = useWorkspaceStore((s) => s.currentPdf);
+  const wsCurrentPdfs = useWorkspaceStore((s) => s.currentPdfs);
+  const wsCurrentImage = useWorkspaceStore((s) => s.currentImage);
+  const wsCurrentImages = useWorkspaceStore((s) => s.currentImages);
+  const wsCurrentOffice = useWorkspaceStore((s) => s.currentOffice);
+  const wsUseResultAsCurrent = useWorkspaceStore((s) => s.useResultAsCurrent);
+  const wsUpdateFileMeta = useWorkspaceStore((s) => s.updateFileMeta);
+  const wsMarkFileMissing = useWorkspaceStore((s) => s.markFileMissing);
 
   const [error, setError] = useState<string | null>(null);
   const [latestResult, setLatestResult] = useState<EngineResult | null>(null);
@@ -129,8 +142,24 @@ export function ToolWorkspace() {
   const [ocrTxt, setOcrTxt] = useState(true);
   const [extractHeaders, setExtractHeaders] = useState(true);
   const [wordHeadings, setWordHeadings] = useState(true);
+  const [wordMode, setWordMode] = useState<PdfToWordMode>('auto');
+  const [wordKeepImagesSeparate, setWordKeepImagesSeparate] = useState(false);
+  const [wordKeepScanImage, setWordKeepScanImage] = useState(true);
+  const [wordPerPageSpec, setWordPerPageSpec] = useState('');
+  const [wordVisualCheck, setWordVisualCheck] = useState(true);
+
   const [excelSheetsPerPage, setExcelSheetsPerPage] = useState(true);
   const [officePageSize, setOfficePageSize] = useState<'a4' | 'letter'>('a4');
+  const [officeMode, setOfficeMode] = useState<OfficeToPdfMode>('selectable');
+  const [officeDpi, setOfficeDpi] = useState<150 | 200>(150);
+  const [officeAddOcr, setOfficeAddOcr] = useState(false);
+  const [officeFitWide, setOfficeFitWide] = useState(true);
+  const [officeRepeatHeader, setOfficeRepeatHeader] = useState(true);
+  const [officeShowGrid, setOfficeShowGrid] = useState(true);
+  const [officeOrientation, setOfficeOrientation] = useState<'auto' | 'portrait' | 'landscape'>('auto');
+  const [officeVisualCheck, setOfficeVisualCheck] = useState(true);
+  const [officeSheetNames, setOfficeSheetNames] = useState<string[]>([]);
+  const [officeSelectedSheets, setOfficeSelectedSheets] = useState<string[]>([]);
 
   const [imgUtilTab, setImgUtilTab] = useState<'resize' | 'compress' | 'convert'>('resize');
   const [resizeW, setResizeW] = useState<string>('1200');
@@ -141,12 +170,14 @@ export function ToolWorkspace() {
   const [targetImgFormat, setTargetImgFormat] = useState<TargetImageFormat>('webp');
   const [stripExif, setStripExif] = useState(true);
 
-  const [bgModel, setBgModel] = useState<'isnet_quint8' | 'isnet_fp16'>('isnet_quint8');
+  const [bgModel, setBgModel] = useState<'isnet_quint8' | 'isnet_fp16' | 'isnet'>('isnet_fp16');
+  const [continuedFileName, setContinuedFileName] = useState<string | null>(null);
 
-  // Reset transient state when switching tools
+  // Reset transient state, prefill ring options, and preload compatible workspace files when switching tools
   useEffect(() => {
     setError(null);
     setLatestResult(null);
+    setContinuedFileName(null);
     setSelectedPages([]);
     setPageOrder([]);
     setPerPageRotations({});
@@ -156,7 +187,82 @@ export function ToolWorkspace() {
     setStagedImageDims({});
     setStrongModalOpen(false);
     setAcceptedStrongSig(null);
-  }, [activeToolId]);
+
+    if (!activeToolId) return;
+    const def = getToolById(activeToolId);
+    const wsState = useWorkspaceStore.getState();
+
+    // 1) Apply any prefilled options sent from the desktop ring ("open-tool-with-files")
+    const rawOpts = wsState.consumePendingToolOptions(activeToolId);
+    if (rawOpts) {
+      const pre = parsePrefillOptions(activeToolId, rawOpts);
+      if (pre.imgUtilTab) setImgUtilTab(pre.imgUtilTab);
+      if (pre.resizeW) setResizeW(pre.resizeW);
+      if (pre.resizeH) setResizeH(pre.resizeH);
+      if (pre.keepAspect !== undefined) setKeepAspect(pre.keepAspect);
+      if (pre.stripExif !== undefined) setStripExif(pre.stripExif);
+      if (pre.imgQuality !== undefined) setImgQuality(pre.imgQuality);
+      if (pre.imgMaxMB !== undefined) setImgMaxMB(pre.imgMaxMB);
+      if (pre.targetImgFormat) setTargetImgFormat(pre.targetImgFormat);
+      if (pre.compressLevel) setCompressLevel(pre.compressLevel);
+      if (pre.pdfToImgDpi) setPdfToImgDpi(pre.pdfToImgDpi);
+      if (pre.pdfToImgFormat) setPdfToImgFormat(pre.pdfToImgFormat);
+      if (pre.rotateAngle) setRotateAngle(pre.rotateAngle);
+      if (pre.splitRanges) setSplitRanges(pre.splitRanges);
+      if (pre.ocrLang) setOcrLang(pre.ocrLang);
+      if (pre.wordMode) setWordMode(pre.wordMode);
+      if (pre.officeMode) setOfficeMode(pre.officeMode);
+      if (pre.officePageSize) setOfficePageSize(pre.officePageSize);
+      if (pre.officeDpi) setOfficeDpi(pre.officeDpi);
+      if (pre.wmText) setWmText(pre.wmText);
+      if (pre.wmOpacity !== undefined) setWmOpacity(pre.wmOpacity);
+      if (pre.bgModel) setBgModel(pre.bgModel);
+    }
+
+    // 2) Preload compatible files from shared workspace (never auto-run)
+    const currentStaged = useAppStore.getState().stagedFiles;
+    const isMultiList = def.id === 'merge' || def.id === 'imagesToPdf';
+    if (currentStaged.length > 0) {
+      // Files were explicitly passed (e.g. from the ring): sync compatible ones into the shared workspace
+      const created = currentStaged.map((inp) => createWorkFileFromEngineInput(inp));
+      const byKind = new Map<WorkFile['kind'], WorkFile[]>();
+      for (const wf of created) {
+        if (!def.acceptKinds.includes(wf.kind as 'pdf' | 'image' | 'office')) continue;
+        const arr = byKind.get(wf.kind) || [];
+        arr.push(wf);
+        byKind.set(wf.kind, arr);
+      }
+      for (const [kind, list] of byKind.entries()) {
+        wsState.setCurrent(kind, list);
+      }
+      return;
+    }
+
+    const preload = resolvePreloadForTool(wsState, def.acceptKinds, isMultiList);
+    if (preload.length === 0) return;
+
+    let cancelled = false;
+    const platform = getPlatform();
+    Promise.all(
+      preload.map(async (wf) => {
+        const res = await workFileToEngineInput(wf, platform);
+        if (res.missing && !cancelled) {
+          wsMarkFileMissing(wf.id, true);
+        }
+        return res.input;
+      }),
+    ).then((loaded) => {
+      if (cancelled) return;
+      const valid = loaded.filter((x): x is EngineFileInput => x !== null);
+      if (valid.length > 0) {
+        setStagedFiles(isMultiList ? valid : [valid[0]]);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeToolId, setStagedFiles, wsMarkFileMissing]);
 
   // Populate previews, page counts, image dimensions, & metadata when stagedFiles change
   useEffect(() => {
@@ -177,13 +283,35 @@ export function ToolWorkspace() {
     if (isPdf) {
       getPdfPageCount(primary.bytes)
         .then((count) => {
-          if (!cancelled) setStagedPageCount(count);
+          if (!cancelled) {
+            setStagedPageCount(count);
+            if (activeToolId) {
+              const def = getToolById(activeToolId);
+              const wfList = resolvePreloadForTool(
+                useWorkspaceStore.getState(),
+                def.acceptKinds,
+                def.id === 'merge' || def.id === 'imagesToPdf',
+              );
+              if (wfList[0] && wfList[0].name === primary.name && wfList[0].pageCount !== count) {
+                wsUpdateFileMeta(wfList[0].id, { pageCount: count });
+              }
+            }
+          }
         })
         .catch(() => {
           if (!cancelled) setStagedPageCount(undefined);
         });
     } else {
       setStagedPageCount(undefined);
+    }
+
+    if (activeToolId === 'officeToPdf' && /\.(xlsx|xls|csv)$/i.test(primary.name)) {
+      const sheets = inspectXlsxSheets(primary.bytes);
+      setOfficeSheetNames(sheets);
+      setOfficeSelectedSheets([]);
+    } else {
+      setOfficeSheetNames([]);
+      setOfficeSelectedSheets([]);
     }
 
     // Measure natural dimensions for image inputs (megapixel checks)
@@ -222,7 +350,20 @@ export function ToolWorkspace() {
     if (isPdf) {
       renderPdfPageDataUrl(primary.bytes, 1, 460)
         .then((res) => {
-          if (!cancelled) setFirstPageThumb(res.dataUrl);
+          if (!cancelled) {
+            setFirstPageThumb(res.dataUrl);
+            if (activeToolId) {
+              const def = getToolById(activeToolId);
+              const wfList = resolvePreloadForTool(
+                useWorkspaceStore.getState(),
+                def.acceptKinds,
+                def.id === 'merge' || def.id === 'imagesToPdf',
+              );
+              if (wfList[0] && wfList[0].name === primary.name && !wfList[0].thumbnail) {
+                wsUpdateFileMeta(wfList[0].id, { thumbnail: res.dataUrl });
+              }
+            }
+          }
         })
         .catch(() => {
           if (!cancelled) setFirstPageThumb(null);
@@ -307,15 +448,96 @@ export function ToolWorkspace() {
   const toolDesc = t.tools[tool.id]?.description || tool.description;
   const primaryFile = stagedFiles[0];
 
-  const handleChooseFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.length) return;
-    const loaded = await filesToEngineInputs(e.target.files);
-    if (tool.allowMultiple) {
+  const isMultiListTool = tool.id === 'merge' || tool.id === 'imagesToPdf';
+  const activeWorkFiles = useMemo(
+    () =>
+      resolvePreloadForTool(
+        {
+          currentPdf: wsCurrentPdf,
+          currentPdfs: wsCurrentPdfs,
+          currentImage: wsCurrentImage,
+          currentImages: wsCurrentImages,
+          currentOffice: wsCurrentOffice,
+        },
+        tool.acceptKinds,
+        isMultiListTool,
+      ),
+    [wsCurrentPdf, wsCurrentPdfs, wsCurrentImage, wsCurrentImages, wsCurrentOffice, tool.acceptKinds, isMultiListTool],
+  );
+
+  const syncPickedFilesToWorkspace = async (picked: File[], mode: 'replace' | 'append') => {
+    if (!picked.length) return;
+    const wsState = useWorkspaceStore.getState();
+    const wfs = picked.map((f) => createWorkFileFromFile(f));
+    const byKind = new Map<WorkFile['kind'], WorkFile[]>();
+    for (const wf of wfs) {
+      const arr = byKind.get(wf.kind) || [];
+      arr.push(wf);
+      byKind.set(wf.kind, arr);
+    }
+    for (const [kind, list] of byKind.entries()) {
+      if (mode === 'append' && (kind === 'pdf' || kind === 'image')) {
+        wsState.addToCurrent(kind, list);
+      } else {
+        wsState.setCurrent(kind, mode === 'replace' && !isMultiListTool ? [list[0]] : list);
+      }
+    }
+    const loaded = await filesToEngineInputs(picked);
+    if (mode === 'append') {
       addStagedFiles(loaded);
     } else {
-      setStagedFiles([loaded[0]]);
+      setStagedFiles(isMultiListTool ? loaded : [loaded[0]]);
     }
+  };
+
+  const handleChooseFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.length) return;
+    const picked = Array.from(e.target.files);
+    await syncPickedFilesToWorkspace(picked, isMultiListTool ? 'append' : 'replace');
     e.target.value = '';
+  };
+
+  const handlePickRecent = async (id: string, append: boolean) => {
+    const wsState = useWorkspaceStore.getState();
+    const picked = wsState.pickFromRecents(id, tool.acceptKinds, append);
+    if (!picked) return;
+    const res = await workFileToEngineInput(picked, getPlatform());
+    if (res.missing) {
+      wsMarkFileMissing(picked.id, true);
+      return;
+    }
+    if (res.input) {
+      if (append && isMultiListTool) addStagedFiles([res.input]);
+      else setStagedFiles([res.input]);
+    }
+  };
+
+  const handleRemoveWorkFile = (id: string) => {
+    const idx = activeWorkFiles.findIndex((f) => f.id === id);
+    const target = activeWorkFiles[idx];
+    if (!target) return;
+    useWorkspaceStore.getState().removeFromList(target.kind, id);
+    if (isMultiListTool && idx >= 0) {
+      removeStagedFile(idx);
+    } else {
+      setStagedFiles([]);
+    }
+  };
+
+  const handleClearWorkFiles = () => {
+    const wsState = useWorkspaceStore.getState();
+    const kinds = new Set(activeWorkFiles.map((f) => f.kind));
+    kinds.forEach((k) => wsState.clearCurrent(k));
+    setStagedFiles([]);
+  };
+
+  const handleContinueWithResult = async (outFile: OutputFile) => {
+    const wf = wsUseResultAsCurrent(outFile);
+    setContinuedFileName(outFile.name);
+    const isCompat = tool.acceptKinds.includes(wf.kind as 'pdf' | 'image' | 'office');
+    if (isCompat) {
+      setStagedFiles([{ name: outFile.name, mimeType: outFile.mimeType, bytes: outFile.bytes }]);
+    }
   };
 
   const moveStagedFile = (idx: number, dir: -1 | 1) => {
@@ -325,6 +547,15 @@ export function ToolWorkspace() {
     const [moved] = copy.splice(idx, 1);
     copy.splice(target, 0, moved);
     setStagedFiles(copy);
+
+    if (activeWorkFiles.length === stagedFiles.length) {
+      const wfCopy = activeWorkFiles.slice();
+      const [wfMoved] = wfCopy.splice(idx, 1);
+      wfCopy.splice(target, 0, wfMoved);
+      if (wfMoved?.kind === 'pdf' || wfMoved?.kind === 'image') {
+        useWorkspaceStore.getState().setCurrent(wfMoved.kind, wfCopy);
+      }
+    }
   };
 
   const handleWatermarkImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -365,7 +596,22 @@ export function ToolWorkspace() {
       case 'compress':
         return engine.compress(file, { level: compressLevel }, ctx);
       case 'officeToPdf':
-        return engine.officeToPdf(file, { pageSize: officePageSize }, ctx);
+        return engine.officeToPdf(
+          file,
+          {
+            pageSize: officePageSize,
+            mode: officeMode,
+            dpi: officeDpi,
+            addSearchableOcr: officeAddOcr,
+            fitToPageWidth: officeFitWide,
+            repeatHeaderRow: officeRepeatHeader,
+            showGridlines: officeShowGrid,
+            orientation: officeOrientation,
+            selectedSheets: officeSelectedSheets.length > 0 ? officeSelectedSheets : undefined,
+            runVisualCheck: officeVisualCheck,
+          },
+          ctx,
+        );
       case 'pdfToImages':
         return engine.pdfToImages(file, { format: pdfToImgFormat, dpi: pdfToImgDpi, bundleAsZip }, ctx);
       case 'extractText':
@@ -381,8 +627,31 @@ export function ToolWorkspace() {
         if (ocrLang.includes('guj')) markOcrPackCached('guj');
         return res;
       }
-      case 'pdfToWord':
-        return engine.pdfToWord(file, { preserveHeadings: wordHeadings }, ctx);
+      case 'pdfToWord': {
+        const perPageModes: Record<number, PdfToWordMode> = {};
+        for (const token of wordPerPageSpec.split(',')) {
+          const [pRaw, mRaw] = token.split(':').map((s) => s.trim().toLowerCase());
+          const pNum = parseInt(pRaw, 10);
+          if (
+            pNum >= 1 &&
+            (mRaw === 'auto' || mRaw === 'editable' || mRaw === 'hybrid' || mRaw === 'exact' || mRaw === 'plain')
+          ) {
+            perPageModes[pNum] = mRaw;
+          }
+        }
+        return engine.pdfToWord(
+          file,
+          {
+            preserveHeadings: wordHeadings,
+            mode: wordMode,
+            perPageModes: Object.keys(perPageModes).length > 0 ? perPageModes : undefined,
+            keepImagesSeparate: wordKeepImagesSeparate,
+            keepScanImage: wordKeepScanImage,
+            runVisualCheck: wordVisualCheck,
+          },
+          ctx,
+        );
+      }
       case 'pdfToExcel':
         return engine.pdfToExcel(file, { separateSheetsPerPage: excelSheetsPerPage }, ctx);
       case 'protect':
@@ -556,6 +825,7 @@ export function ToolWorkspace() {
       }
 
       setLatestResult(finalResult);
+      setContinuedFileName(null);
       addResult({
         id: `res_${Date.now()}`,
         toolId: tool.id,
@@ -563,6 +833,11 @@ export function ToolWorkspace() {
         createdAt: Date.now(),
         result: finalResult,
       });
+
+      if (autoUseResultAsCurrent && finalResult.files.length > 0) {
+        wsUseResultAsCurrent(finalResult.files[0]);
+        setContinuedFileName(finalResult.files[0].name);
+      }
 
       if (autoDownload && finalResult.files.length === 1) {
         await getPlatform().saveFile(finalResult.files[0]);
@@ -620,95 +895,20 @@ export function ToolWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Options Panel */}
         <section className="lg:col-span-5 win-card p-5 space-y-5">
-          {/* Staged Files List */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[var(--color-text)]">
-                Input Files ({stagedFiles.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
-              >
-                <FilePlus2 className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-                <span>{t.addMoreFiles}</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={tool.accepts}
-                multiple={tool.allowMultiple}
-                onChange={handleChooseFiles}
-                className="hidden"
-              />
-            </div>
-
-            {stagedFiles.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full rounded-[12px] border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg)] py-8 px-4 text-center hover:border-[var(--color-primary)] transition-colors cursor-pointer"
-              >
-                <p className="text-xs font-medium text-[var(--color-text)]">
-                  Click to choose or drop files anywhere
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                  Accepted: {tool.acceptKinds.join(', ').toUpperCase()}
-                </p>
-              </button>
-            ) : (
-              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                {stagedFiles.map((file, idx) => (
-                  <div
-                    key={`${file.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text)] truncate">
-                        {file.name}
-                      </p>
-                      <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                        {formatBytes(file.bytes.byteLength)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {(tool.id === 'merge' || tool.id === 'imagesToPdf') && stagedFiles.length > 1 && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => moveStagedFile(idx, -1)}
-                            className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                            aria-label="Move up"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === stagedFiles.length - 1}
-                            onClick={() => moveStagedFile(idx, 1)}
-                            className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                            aria-label="Move down"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removeStagedFile(idx)}
-                        className="rounded p-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer"
-                        aria-label="Remove file"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Shared Workspace File Bar */}
+          <WorkspaceFileBar
+            tool={tool}
+            workFiles={activeWorkFiles}
+            isMultiList={isMultiListTool}
+            primaryThumbnail={firstPageThumb || imagePreviewUrl}
+            primaryPageCount={stagedPageCount}
+            onReplaceFiles={(files) => syncPickedFilesToWorkspace(files, 'replace')}
+            onAddFiles={(files) => syncPickedFilesToWorkspace(files, 'append')}
+            onPickRecent={handlePickRecent}
+            onRemoveFile={handleRemoveWorkFile}
+            onClearAll={handleClearWorkFiles}
+            onMoveFile={isMultiListTool ? moveStagedFile : undefined}
+          />
 
           {/* Tool-Specific Options */}
           <div className="space-y-4 pt-2 border-t border-[var(--color-border)]">
@@ -894,23 +1094,173 @@ export function ToolWorkspace() {
             )}
 
             {tool.id === 'officeToPdf' && (
-              <div>
-                <label className="block text-xs font-medium mb-1">Output Page Size</label>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">{t.docConvert.officeMode}</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      { id: 'selectable', label: t.docConvert.officeSelectable },
+                      { id: 'exact', label: t.docConvert.officeExact },
+                    ] as const).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setOfficeMode(m.id)}
+                        className={`rounded-[10px] border px-2 py-2 text-xs font-medium cursor-pointer ${
+                          officeMode === m.id
+                            ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
+                            : 'border-[var(--color-border)]'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
-                  {(['a4', 'letter'] as const).map((ps) => (
-                    <button
-                      key={ps}
-                      type="button"
-                      onClick={() => setOfficePageSize(ps)}
-                      className={`rounded-[10px] border py-2 text-xs font-medium uppercase cursor-pointer ${
-                        officePageSize === ps
-                          ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
-                          : 'border-[var(--color-border)]'
-                      }`}
-                    >
-                      {ps}
-                    </button>
-                  ))}
+                  <div>
+                    <label className="block text-xs font-medium mb-1">Output Page Size</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(['a4', 'letter'] as const).map((ps) => (
+                        <button
+                          key={ps}
+                          type="button"
+                          onClick={() => setOfficePageSize(ps)}
+                          className={`rounded-[8px] border py-1.5 text-xs font-medium uppercase cursor-pointer ${
+                            officePageSize === ps
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
+                              : 'border-[var(--color-border)]'
+                          }`}
+                        >
+                          {ps}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1">{t.docConvert.officeDpi}</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([150, 200] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setOfficeDpi(d)}
+                          className={`rounded-[8px] border py-1.5 text-xs font-medium tabular-nums cursor-pointer ${
+                            officeDpi === d
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
+                              : 'border-[var(--color-border)]'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {officeMode === 'exact' && (
+                  <label className="flex items-center gap-2 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={officeAddOcr}
+                      onChange={(e) => setOfficeAddOcr(e.target.checked)}
+                      className="accent-[var(--color-primary)]"
+                    />
+                    <span>{t.docConvert.addSearchableOcr}</span>
+                  </label>
+                )}
+
+                {primaryFile && /\.(xlsx|xls|csv)$/i.test(primaryFile.name) && (
+                  <div className="space-y-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3">
+                    <p className="text-[11px] font-semibold text-[var(--color-text)]">{t.docConvert.excelOptions}</p>
+                    <label className="flex items-center gap-2 text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={officeFitWide}
+                        onChange={(e) => setOfficeFitWide(e.target.checked)}
+                        className="accent-[var(--color-primary)]"
+                      />
+                      <span>{t.docConvert.fitOnePageWide}</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={officeRepeatHeader}
+                        onChange={(e) => setOfficeRepeatHeader(e.target.checked)}
+                        className="accent-[var(--color-primary)]"
+                      />
+                      <span>{t.docConvert.repeatHeaderRow}</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={officeShowGrid}
+                        onChange={(e) => setOfficeShowGrid(e.target.checked)}
+                        className="accent-[var(--color-primary)]"
+                      />
+                      <span>{t.docConvert.showGridlines}</span>
+                    </label>
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1">{t.docConvert.orientation}</label>
+                      <select
+                        value={officeOrientation}
+                        onChange={(e) => setOfficeOrientation(e.target.value as 'auto' | 'portrait' | 'landscape')}
+                        className="w-full rounded-[8px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="auto">{t.docConvert.orientAuto}</option>
+                        <option value="portrait">{t.docConvert.orientPortrait}</option>
+                        <option value="landscape">{t.docConvert.orientLandscape}</option>
+                      </select>
+                    </div>
+                    {officeSheetNames.length > 1 && (
+                      <div>
+                        <p className="text-[11px] font-medium mb-1">{t.docConvert.sheetPicker}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {officeSheetNames.map((sn) => {
+                            const checked = officeSelectedSheets.length === 0 || officeSelectedSheets.includes(sn);
+                            return (
+                              <label
+                                key={sn}
+                                className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setOfficeSelectedSheets((prev) => {
+                                      const base = prev.length === 0 ? officeSheetNames.slice() : prev;
+                                      return base.includes(sn)
+                                        ? base.filter((x) => x !== sn)
+                                        : [...base, sn];
+                                    });
+                                  }}
+                                  className="accent-[var(--color-primary)]"
+                                />
+                                <span>{sn}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={officeVisualCheck}
+                    onChange={(e) => setOfficeVisualCheck(e.target.checked)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>{t.docConvert.runVisualCheck}</span>
+                </label>
+
+                <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
+                  <span>{t.docConvert.officeHonest}</span>
                 </div>
               </div>
             )}
@@ -1020,15 +1370,82 @@ export function ToolWorkspace() {
             )}
 
             {tool.id === 'pdfToWord' && (
-              <label className="flex items-center gap-2 text-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={wordHeadings}
-                  onChange={(e) => setWordHeadings(e.target.checked)}
-                  className="accent-[var(--color-primary)]"
-                />
-                <span>Detect larger font headings automatically</span>
-              </label>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">{t.docConvert.pdfToWordMode}</label>
+                  <select
+                    value={wordMode}
+                    onChange={(e) => {
+                      const next = e.target.value as PdfToWordMode;
+                      setWordMode(next);
+                      setWordKeepImagesSeparate(next === 'editable');
+                    }}
+                    className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
+                  >
+                    <option value="auto">{t.docConvert.modeAuto}</option>
+                    <option value="editable">{t.docConvert.modeEditable}</option>
+                    <option value="hybrid">{t.docConvert.modeHybrid}</option>
+                    <option value="exact">{t.docConvert.modeExact}</option>
+                    <option value="plain">{t.docConvert.modePlain}</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wordHeadings}
+                    onChange={(e) => setWordHeadings(e.target.checked)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>Detect larger font headings automatically</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wordKeepImagesSeparate}
+                    onChange={(e) => setWordKeepImagesSeparate(e.target.checked)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>{t.docConvert.keepImagesSeparate}</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wordKeepScanImage}
+                    onChange={(e) => setWordKeepScanImage(e.target.checked)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>{t.docConvert.keepScanImage}</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wordVisualCheck}
+                    onChange={(e) => setWordVisualCheck(e.target.checked)}
+                    className="accent-[var(--color-primary)]"
+                  />
+                  <span>{t.docConvert.runVisualCheck}</span>
+                </label>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1">{t.docConvert.perPageOverrides}</label>
+                  <input
+                    type="text"
+                    value={wordPerPageSpec}
+                    onChange={(e) => setWordPerPageSpec(e.target.value)}
+                    placeholder={t.docConvert.perPagePlaceholder}
+                    className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
+                  />
+                </div>
+
+                <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
+                  <span>{t.docConvert.pdfToWordHonest}</span>
+                </div>
+              </div>
             )}
 
             {tool.id === 'pdfToExcel' && (
@@ -1427,19 +1844,23 @@ export function ToolWorkspace() {
             {tool.id === 'removeBackground' && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Local Segmentation Model</label>
+                  <label className="block text-xs font-medium mb-1">Batch Model Preset</label>
                   <select
                     value={bgModel}
-                    onChange={(e) => setBgModel(e.target.value as 'isnet_quint8' | 'isnet_fp16')}
+                    onChange={(e) =>
+                      setBgModel(e.target.value as 'isnet_quint8' | 'isnet_fp16' | 'isnet')
+                    }
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   >
-                    <option value="isnet_quint8">ISNet Quantized (Bundled Local — 100% Offline)</option>
+                    <option value="isnet_quint8">Fast — ISNet Quantized (42.3 MB bundled)</option>
+                    <option value="isnet_fp16">Balanced — ISNet FP16 (~80 MB optional)</option>
+                    <option value="isnet">High — ISNet Full (~162 MB optional)</option>
                   </select>
                 </div>
                 <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
                   <span>
-                    The ONNX segmentation model and WebAssembly runtime are bundled locally in this app — works with Wi-Fi off.
+                    Use the interactive studio on the right to extract the full-resolution mask, refine edges live, paint Restore/Erase brushes, and export PNG/WebP/JPG.
                   </span>
                 </div>
               </div>
@@ -1547,7 +1968,33 @@ export function ToolWorkspace() {
 
         {/* Right Live Preview / Editor / Output Panel */}
         <section className="lg:col-span-7 win-card p-5 space-y-5">
-          {tool.id === 'annotate' && primaryFile ? (
+          {tool.id === 'removeBackground' ? (
+            <RemoveBackgroundEditor
+              file={primaryFile}
+              onOutputReady={(outFile) => {
+                const res: EngineResult = {
+                  files: [outFile],
+                  summary: `Exported ${outFile.name} (${formatBytes(outFile.bytes.byteLength)}).`,
+                  stats: {
+                    originalBytes: primaryFile?.bytes.byteLength,
+                    outputBytes: outFile.bytes.byteLength,
+                  },
+                };
+                setLatestResult(res);
+                addResult({
+                  id: `res_${Date.now()}`,
+                  toolId: tool.id,
+                  toolName: toolTitle,
+                  createdAt: Date.now(),
+                  result: res,
+                });
+                if (autoUseResultAsCurrent) {
+                  wsUseResultAsCurrent(outFile);
+                  setContinuedFileName(outFile.name);
+                }
+              }}
+            />
+          ) : tool.id === 'annotate' && primaryFile ? (
             <AnnotateEditor
               pdfBytes={primaryFile.bytes}
               placements={placements}
@@ -1655,6 +2102,10 @@ export function ToolWorkspace() {
                 </div>
               </div>
 
+              {latestResult.fidelityReport && (
+                <FidelityReportCard report={latestResult.fidelityReport} />
+              )}
+
               {latestResult.warnings?.map((w, idx) => (
                 <p
                   key={idx}
@@ -1694,7 +2145,18 @@ export function ToolWorkspace() {
                         {formatBytes(file.bytes.byteLength)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleContinueWithResult(file)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/20 cursor-pointer"
+                      >
+                        <span>
+                          {continuedFileName === file.name
+                            ? t.workspace.resultLoadedNotice
+                            : t.workspace.continueWithResult}
+                        </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setPreviewFile(file)}

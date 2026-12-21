@@ -154,6 +154,7 @@ export const TOOL_FILE_LIMITS: Record<ToolId, ToolFileLimits> = {
     warnPages: 50,
     strongPages: 150,
     suggestSplit: true,
+    note: 'Hybrid/Exact modes render a compressed 150 DPI background layer per page.',
   },
   pdfToExcel: {
     warnMB: 20,
@@ -203,14 +204,21 @@ export const TOOL_FILE_LIMITS: Record<ToolId, ToolFileLimits> = {
     warnMegapixels: 10,
     strongMegapixels: 25,
     suggestSplit: false,
-    note: 'Large images over 10 MP may be downscaled during local segmentation.',
+    note: 'Preserves full original resolution by upscaling the mask; large images use more RAM.',
   },
   officeToPdf: {
     warnMB: 20,
     strongMB: 50,
     suggestSplit: false,
-    note: 'Best-effort local layout conversion.',
+    note: 'Uses local docx-preview, SheetJS styled parsing, and bundled Noto/Liberation fonts.',
   },
+};
+
+export const ENCODE_FILE_LIMITS: ToolFileLimits = {
+  warnMB: 20,
+  strongMB: 50,
+  suggestSplit: false,
+  note: 'Chunked local encoding/decoding in a Web Worker. Base64 text is ~33% larger than the original file.',
 };
 
 export function getDeviceMemoryMultiplier(options?: {
@@ -290,12 +298,12 @@ const LEVEL_RANK: Record<FileLimitLevel, number> = {
 };
 
 export function checkFileLimits(
-  toolId: ToolId,
+  toolId: ToolId | 'base64',
   files: FileLimitInputFile[],
   pageCount?: number,
   options?: FileLimitOptions,
 ): FileLimitResult {
-  const cfg = TOOL_FILE_LIMITS[toolId];
+  const cfg = toolId === 'base64' ? ENCODE_FILE_LIMITS : TOOL_FILE_LIMITS[toolId];
   const multiplier =
     options?.multiplierOverride ??
     getDeviceMemoryMultiplier({ isTauri: options?.isTauri });
@@ -525,7 +533,7 @@ export const BIG_FILE_GUIDE_ROWS: BigFileGuideRow[] = [
     comfortable: `Up to ${TOOL_FILE_LIMITS.pdfToWord.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.warnPages} pages`,
     strongWarn: `${TOOL_FILE_LIMITS.pdfToWord.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.strongPages} pages`,
     hardLimit: 'Soft warning',
-    notes: 'Scanned PDFs need OCR first.',
+    notes: 'Hybrid/Exact keep backgrounds behind editable text; scanned pages auto-trigger OCR.',
   },
   {
     group: 'Password Security',
@@ -557,7 +565,7 @@ export const BIG_FILE_GUIDE_ROWS: BigFileGuideRow[] = [
     comfortable: `Up to ${TOOL_FILE_LIMITS.removeBackground.warnMegapixels} MP`,
     strongWarn: `${TOOL_FILE_LIMITS.removeBackground.strongMegapixels} MP`,
     hardLimit: 'Soft warning',
-    notes: 'Images over 10 MP may be downscaled.',
+    notes: 'Mask upscaled onto original full-res pixels; optional quality packs.',
   },
   {
     group: 'Office to PDF',
@@ -565,6 +573,6 @@ export const BIG_FILE_GUIDE_ROWS: BigFileGuideRow[] = [
     comfortable: `Up to ${TOOL_FILE_LIMITS.officeToPdf.warnMB} MB`,
     strongWarn: `${TOOL_FILE_LIMITS.officeToPdf.strongMB} MB`,
     hardLimit: 'Soft warning',
-    notes: 'Best-effort local layout conversion.',
+    notes: 'Local docx-preview, styled Excel sheets, bundled fonts & auto Exact fallback for Indic scripts.',
   },
 ];

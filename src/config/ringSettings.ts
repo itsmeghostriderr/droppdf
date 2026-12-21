@@ -1,17 +1,34 @@
 import { TOOLS_CATALOG, detectFileKind, type ToolDefinition } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
+import {
+  canRunToolWithDefaults,
+  DEFAULT_MULTI_FILE_RULES,
+  detectMultiFileRuleKey,
+  type MultiFileRuleKey,
+  type MultiFileRulesConfig,
+  type RingToolInputMode,
+} from './ringTools';
+import { stripPasswordsFromObject } from '../utils/ringHelpers';
 
 export type RingFileGroup = 'pdf' | 'image' | 'office';
 export type RingTriggerMode = 'automatic' | 'alt' | 'ctrl' | 'shift';
 export type RingSizePreset = 'small' | 'medium' | 'large';
 export type RingPresetId = 'simple' | 'standard' | 'all' | 'default';
+export type ImageConvertTargetSetting = 'png' | 'jpg' | 'webp' | 'ask';
 
 /**
  * Tool identifiers usable inside the radial ring.
- * Matches all 22 catalog ToolIds plus direct single-action image ops
- * supported by PdfEngine (imageCompress, imageResize, imageConvert).
+ * Matches all catalog ToolIds plus direct single-action image ops
+ * supported by PdfEngine (imageCompress, imageResize, imageConvert, imageToPng/Jpg/Webp).
  */
-export type RingToolKey = ToolId | 'imageCompress' | 'imageResize' | 'imageConvert';
+export type RingToolKey =
+  | ToolId
+  | 'imageCompress'
+  | 'imageResize'
+  | 'imageConvert'
+  | 'imageToPng'
+  | 'imageToJpg'
+  | 'imageToWebp';
 
 export interface RingToolMeta {
   id: RingToolKey;
@@ -37,6 +54,14 @@ export interface RingSettings {
   pausedUntil: number | null;
   firstRunAutostartPrompted: boolean;
   toolsByGroup: Record<RingFileGroup, RingToolKey[]>;
+  // Part 2 settings (stored alongside desktop settings / shared localStorage so settings_store.rs stays untouched)
+  imageConvertTarget: ImageConvertTargetSetting;
+  imageConvertQuality: number; // 10–100 (default 90)
+  imageConvertJpgBg: string; // hex color, default '#FFFFFF'
+  rememberLastOptions: boolean; // never saves passwords
+  toolInputModes: Partial<Record<RingToolKey, RingToolInputMode>>;
+  multiFileRules: MultiFileRulesConfig;
+  lastUsedToolOptions: Record<string, Record<string, unknown>>;
 }
 
 export interface RingDiagnostics {
@@ -67,6 +92,11 @@ export interface RingDiagnostics {
   lastHighlightedSegment: string | null;
   lastDroppedTool: string | null;
   lastDropResult: string | null;
+  // Part 2 diagnostics additions (never contain passwords)
+  popoverState?: string | null;
+  focusResult?: string | null;
+  lastToolOptionNames?: string[] | null;
+  lastOpenInApp?: string | null;
 }
 
 export const RING_MAX_SEGMENTS = 8;
@@ -106,6 +136,33 @@ const DIRECT_IMAGE_RING_TOOLS: RingToolMeta[] = [
     acceptKinds: ['image'],
     needsOptionsInOverlay: true,
   },
+  {
+    id: 'imageToPng',
+    engineToolId: 'imageUtilities',
+    name: 'To PNG',
+    shortName: 'To PNG',
+    description: 'Convert image directly to lossless PNG format offline.',
+    acceptKinds: ['image'],
+    needsOptionsInOverlay: false,
+  },
+  {
+    id: 'imageToJpg',
+    engineToolId: 'imageUtilities',
+    name: 'To JPG',
+    shortName: 'To JPG',
+    description: 'Convert image directly to JPG using configured quality and background.',
+    acceptKinds: ['image'],
+    needsOptionsInOverlay: false,
+  },
+  {
+    id: 'imageToWebp',
+    engineToolId: 'imageUtilities',
+    name: 'To WebP',
+    shortName: 'To WebP',
+    description: 'Convert image directly to compact WebP format offline.',
+    acceptKinds: ['image'],
+    needsOptionsInOverlay: false,
+  },
 ];
 
 const OPTION_POPOVER_TOOLS = new Set<RingToolKey>([
@@ -120,8 +177,9 @@ const OPTION_POPOVER_TOOLS = new Set<RingToolKey>([
   'imageCompress',
   'imageResize',
   'imageConvert',
-  'reorder',
+  'merge',
   'deletePages',
+  'reorder',
   'annotate',
   'editMetadata',
 ]);
@@ -167,7 +225,7 @@ export const RING_TOOL_PRESETS: Record<
   image: {
     simple: ['imagesToPdf', 'imageCompress', 'imageResize', 'imageConvert', 'removeBackground'],
     standard: ['imagesToPdf', 'imageCompress', 'imageResize', 'imageConvert', 'removeBackground', 'ocr', 'imageUtilities'],
-    all: ['imagesToPdf', 'imageCompress', 'imageResize', 'imageConvert', 'removeBackground', 'ocr', 'imageUtilities'],
+    all: ['imagesToPdf', 'imageCompress', 'imageResize', 'imageConvert', 'removeBackground', 'imageToJpg', 'imageToWebp', 'ocr'],
     default: [...DEFAULT_RING_TOOLS_BY_GROUP.image],
   },
   office: {
@@ -196,6 +254,18 @@ export const DEFAULT_RING_SETTINGS: RingSettings = {
     image: [...DEFAULT_RING_TOOLS_BY_GROUP.image],
     office: [...DEFAULT_RING_TOOLS_BY_GROUP.office],
   },
+  imageConvertTarget: 'png',
+  imageConvertQuality: 90,
+  imageConvertJpgBg: '#FFFFFF',
+  rememberLastOptions: true,
+  toolInputModes: {},
+  multiFileRules: {
+    pdfs: [...DEFAULT_MULTI_FILE_RULES.pdfs],
+    images: [...DEFAULT_MULTI_FILE_RULES.images],
+    mixed: [...DEFAULT_MULTI_FILE_RULES.mixed],
+    office: [...DEFAULT_MULTI_FILE_RULES.office],
+  },
+  lastUsedToolOptions: {},
 };
 
 export function getEligibleToolsForGroup(group: RingFileGroup): RingToolMeta[] {
@@ -203,12 +273,27 @@ export function getEligibleToolsForGroup(group: RingFileGroup): RingToolMeta[] {
 }
 
 export function getMinSegmentsForGroup(group: RingFileGroup): number {
+  if (group === 'office') return 1;
   const eligibleCount = getEligibleToolsForGroup(group).length;
   return Math.min(RING_MIN_SEGMENTS, Math.max(1, eligibleCount));
 }
 
 export function getRingToolMeta(id: RingToolKey): RingToolMeta | undefined {
   return RING_ELIGIBLE_TOOLS.find((t) => t.id === id);
+}
+
+export function getImageConvertTargetLabel(target: ImageConvertTargetSetting): string {
+  switch (target) {
+    case 'jpg':
+      return 'To JPG';
+    case 'webp':
+      return 'To WebP';
+    case 'ask':
+      return 'Convert';
+    case 'png':
+    default:
+      return 'To PNG';
+  }
 }
 
 export function toRingToolDefinition(id: RingToolKey): ToolDefinition {
@@ -256,6 +341,53 @@ export function sanitizeGroupTools(
   return cleaned.slice(0, RING_MAX_SEGMENTS);
 }
 
+function sanitizeRuleList(raw: unknown, fallback: RingToolKey[]): RingToolKey[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const validIds = new Set(RING_ELIGIBLE_TOOLS.map((t) => t.id));
+  const out: RingToolKey[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && validIds.has(item as RingToolKey) && !out.includes(item as RingToolKey)) {
+      out.push(item as RingToolKey);
+    }
+    if (out.length >= RING_MAX_SEGMENTS) break;
+  }
+  return out.length > 0 ? out : [...fallback];
+}
+
+function sanitizeToolInputModes(
+  raw: unknown,
+): Partial<Record<RingToolKey, RingToolInputMode>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<Record<RingToolKey, RingToolInputMode>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = k as RingToolKey;
+    if (v === 'quick' || v === 'open-in-app') {
+      out[key] = v;
+    } else if (v === 'defaults' && canRunToolWithDefaults(key)) {
+      out[key] = 'defaults';
+    }
+  }
+  return out;
+}
+
+function sanitizeLastUsedOptions(
+  raw: unknown,
+): Record<string, Record<string, unknown>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [toolId, val] of Object.entries(raw as Record<string, unknown>)) {
+    // Passwords are NEVER persisted for protect or unlock (or any key matching /pass|pwd|secret|token/i).
+    if (toolId === 'protect' || toolId === 'unlock') continue;
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      const cleaned = stripPasswordsFromObject(val as Record<string, unknown>);
+      if (Object.keys(cleaned).length > 0) {
+        out[toolId] = cleaned;
+      }
+    }
+  }
+  return out;
+}
+
 export function normalizeRingSettings(raw: unknown): RingSettings {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const triggerMode: RingTriggerMode =
@@ -274,6 +406,27 @@ export function normalizeRingSettings(raw: unknown): RingSettings {
   const toolsRaw =
     obj.toolsByGroup && typeof obj.toolsByGroup === 'object'
       ? (obj.toolsByGroup as Record<string, unknown>)
+      : {};
+
+  const imageConvertTarget: ImageConvertTargetSetting =
+    obj.imageConvertTarget === 'png' ||
+    obj.imageConvertTarget === 'jpg' ||
+    obj.imageConvertTarget === 'webp' ||
+    obj.imageConvertTarget === 'ask'
+      ? obj.imageConvertTarget
+      : DEFAULT_RING_SETTINGS.imageConvertTarget;
+
+  const rawQuality = typeof obj.imageConvertQuality === 'number' ? obj.imageConvertQuality : 90;
+  const imageConvertQuality = Math.max(10, Math.min(100, Math.round(rawQuality || 90)));
+
+  const imageConvertJpgBg =
+    typeof obj.imageConvertJpgBg === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(obj.imageConvertJpgBg.trim())
+      ? obj.imageConvertJpgBg.trim()
+      : DEFAULT_RING_SETTINGS.imageConvertJpgBg;
+
+  const rulesRaw =
+    obj.multiFileRules && typeof obj.multiFileRules === 'object'
+      ? (obj.multiFileRules as Partial<Record<MultiFileRuleKey, unknown>>)
       : {};
 
   return {
@@ -317,6 +470,21 @@ export function normalizeRingSettings(raw: unknown): RingSettings {
       image: sanitizeGroupTools('image', toolsRaw.image),
       office: sanitizeGroupTools('office', toolsRaw.office),
     },
+    imageConvertTarget,
+    imageConvertQuality,
+    imageConvertJpgBg,
+    rememberLastOptions:
+      typeof obj.rememberLastOptions === 'boolean'
+        ? obj.rememberLastOptions
+        : DEFAULT_RING_SETTINGS.rememberLastOptions,
+    toolInputModes: sanitizeToolInputModes(obj.toolInputModes),
+    multiFileRules: {
+      pdfs: sanitizeRuleList(rulesRaw.pdfs, DEFAULT_MULTI_FILE_RULES.pdfs),
+      images: sanitizeRuleList(rulesRaw.images, DEFAULT_MULTI_FILE_RULES.images),
+      mixed: sanitizeRuleList(rulesRaw.mixed, DEFAULT_MULTI_FILE_RULES.mixed),
+      office: sanitizeRuleList(rulesRaw.office, DEFAULT_MULTI_FILE_RULES.office),
+    },
+    lastUsedToolOptions: sanitizeLastUsedOptions(obj.lastUsedToolOptions),
   };
 }
 
@@ -403,26 +571,54 @@ export function detectRingFileGroup(
   return null;
 }
 
+export function getEffectiveToolInputMode(
+  settings: RingSettings,
+  toolId: RingToolKey,
+): RingToolInputMode {
+  const saved = settings.toolInputModes[toolId];
+  if (saved === 'open-in-app') return 'open-in-app';
+  if (saved === 'defaults' && canRunToolWithDefaults(toolId)) return 'defaults';
+  return 'quick';
+}
+
 export function resolveRingToolsForFiles(
   files: readonly { name: string; mimeType?: string }[],
   settings: RingSettings,
-): { group: RingFileGroup; tools: RingToolMeta[] } {
+): { group: RingFileGroup; tools: RingToolMeta[]; multiFileRule: MultiFileRuleKey | null } {
   const group = detectRingFileGroup(files) ?? 'pdf';
-  let ids = [...sanitizeGroupTools(group, settings.toolsByGroup[group])];
+  const multiRule = detectMultiFileRuleKey(files);
 
-  // Requirement 3: Merge appears for 2+ PDFs, Images to PDF for 2+ images.
-  if (files.length >= 2 && group === 'pdf' && !ids.includes('merge')) {
-    ids = (['merge', ...ids] as RingToolKey[]).slice(0, RING_MAX_SEGMENTS);
-  }
-  if (files.length >= 2 && group === 'image' && !ids.includes('imagesToPdf')) {
-    ids = (['imagesToPdf', ...ids] as RingToolKey[]).slice(0, RING_MAX_SEGMENTS);
+  let ids: RingToolKey[];
+  if (multiRule) {
+    const configured = settings.multiFileRules?.[multiRule] ?? DEFAULT_MULTI_FILE_RULES[multiRule];
+    ids = [...sanitizeRuleList(configured, DEFAULT_MULTI_FILE_RULES[multiRule])];
+  } else {
+    ids = [...sanitizeGroupTools(group, settings.toolsByGroup[group])];
   }
 
   const tools = ids
     .map((id) => getRingToolMeta(id))
-    .filter((m): m is RingToolMeta => Boolean(m));
+    .filter((m): m is RingToolMeta => Boolean(m))
+    .map((meta) => {
+      if (meta.id === 'imageConvert') {
+        const label = getImageConvertTargetLabel(settings.imageConvertTarget);
+        return {
+          ...meta,
+          shortName: label,
+          name: settings.imageConvertTarget === 'ask' ? 'Convert Image' : `Convert Image (${label})`,
+        };
+      }
+      if (multiRule === 'mixed' && meta.id === 'merge') {
+        return {
+          ...meta,
+          name: 'Merge into one PDF',
+          shortName: 'Merge PDF',
+        };
+      }
+      return meta;
+    });
 
-  return { group, tools };
+  return { group, tools, multiFileRule: multiRule };
 }
 
 export function isRingCurrentlyActive(settings: RingSettings, nowMs = Date.now()): boolean {
@@ -432,13 +628,59 @@ export function isRingCurrentlyActive(settings: RingSettings, nowMs = Date.now()
 }
 
 export const RING_SETTINGS_STORAGE_KEY = 'droppdf.ringSettings.v1';
+export const RING_EXTRA_SETTINGS_STORAGE_KEY = 'droppdf.ringSettings.v2.extra';
+
+export interface RingExtraSettings {
+  imageConvertTarget: ImageConvertTargetSetting;
+  imageConvertQuality: number;
+  imageConvertJpgBg: string;
+  rememberLastOptions: boolean;
+  toolInputModes: Partial<Record<RingToolKey, RingToolInputMode>>;
+  multiFileRules: MultiFileRulesConfig;
+  lastUsedToolOptions: Record<string, Record<string, unknown>>;
+}
+
+export function extractExtraRingSettings(settings: RingSettings): RingExtraSettings {
+  return {
+    imageConvertTarget: settings.imageConvertTarget,
+    imageConvertQuality: settings.imageConvertQuality,
+    imageConvertJpgBg: settings.imageConvertJpgBg,
+    rememberLastOptions: settings.rememberLastOptions,
+    toolInputModes: sanitizeToolInputModes(settings.toolInputModes),
+    multiFileRules: settings.multiFileRules,
+    lastUsedToolOptions: sanitizeLastUsedOptions(settings.lastUsedToolOptions),
+  };
+}
+
+export function readExtraRingSettings(): Partial<RingExtraSettings> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(RING_EXTRA_SETTINGS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<RingExtraSettings>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeExtraRingSettings(settings: RingSettings): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload = extractExtraRingSettings(normalizeRingSettings(settings));
+    window.localStorage.setItem(RING_EXTRA_SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function readBrowserRingSettings(): RingSettings {
   if (typeof window === 'undefined') return DEFAULT_RING_SETTINGS;
   try {
     const raw = window.localStorage.getItem(RING_SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_RING_SETTINGS;
-    return normalizeRingSettings(JSON.parse(raw));
+    const extra = readExtraRingSettings();
+    const base = raw ? JSON.parse(raw) : {};
+    return normalizeRingSettings({ ...base, ...extra });
   } catch {
     return DEFAULT_RING_SETTINGS;
   }
@@ -449,6 +691,7 @@ export function writeBrowserRingSettings(settings: RingSettings): RingSettings {
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(RING_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+      writeExtraRingSettings(normalized);
     } catch {
       // ignore storage quota errors
     }

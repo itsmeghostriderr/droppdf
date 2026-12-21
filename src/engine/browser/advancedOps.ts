@@ -1,8 +1,5 @@
 import imageCompression from 'browser-image-compression';
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
-import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
-import mammoth from 'mammoth';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { createWorker } from 'tesseract.js';
 import * as XLSX from 'xlsx';
@@ -33,6 +30,8 @@ import {
 } from './pdfjsHelper';
 import { finalizeCompressedPdf } from './compressGuard';
 import { checkAborted, stripExtension } from './pdfLibOps';
+import { officeToPdfEngineOp } from './officeToPdfEngine';
+import { pdfToWordEngineOp } from './pdfToWordEngine';
 
 export async function compressPdfOp(
   file: EngineFileInput,
@@ -377,128 +376,7 @@ export async function pdfToWordOp(
   options: PdfToWordOptions,
   ctx?: EngineContext,
 ): Promise<EngineResult> {
-  checkAborted(ctx?.signal);
-  ctx?.onProgress?.(10, 'Analyzing PDF layout for Word export...');
-  const pdfDoc = await loadPdfJsDocument(file.bytes);
-  const numPages = pdfDoc.numPages;
-  const paragraphs: Paragraph[] = [];
-
-  try {
-    for (let p = 1; p <= numPages; p++) {
-      checkAborted(ctx?.signal);
-      ctx?.onProgress?.(
-        10 + Math.round((p / numPages) * 75),
-        `Converting page ${p} of ${numPages}...`,
-      );
-      const { items } = await extractPageTextItems(pdfDoc, p);
-      if (items.length === 0) continue;
-
-      const fontSizes = items.map((i) => i.fontSize).sort((a, b) => a - b);
-      const medianSize = fontSizes[Math.floor(fontSizes.length / 2)] || 11;
-
-      // Group into horizontal lines
-      const sorted = items.slice().sort((a, b) => a.y - b.y || a.x - b.x);
-      interface LineGroup {
-        y: number;
-        maxFont: number;
-        text: string;
-      }
-      const lines: LineGroup[] = [];
-      let curItems: typeof sorted = [];
-      let curY = -Infinity;
-
-      const flushLine = () => {
-        if (!curItems.length) return;
-        curItems.sort((a, b) => a.x - b.x);
-        const text = curItems.map((t) => t.str).join(' ').replace(/\s+/g, ' ').trim();
-        const maxFont = Math.max(...curItems.map((t) => t.fontSize));
-        if (text) lines.push({ y: curY, maxFont, text });
-      };
-
-      for (const item of sorted) {
-        if (curItems.length === 0 || Math.abs(item.y - curY) <= Math.max(4, item.fontSize * 0.45)) {
-          curItems.push(item);
-          if (curY === -Infinity) curY = item.y;
-        } else {
-          flushLine();
-          curItems = [item];
-          curY = item.y;
-        }
-      }
-      flushLine();
-
-      // Merge adjacent lines into paragraphs when line spacing is compact
-      let buffer: string[] = [];
-      let prevY = lines[0]?.y ?? 0;
-      for (const line of lines) {
-        const isHeading = options.preserveHeadings && line.maxFont > medianSize * 1.28;
-        const gap = line.y - prevY;
-        if (isHeading || gap > medianSize * 1.9) {
-          if (buffer.length) {
-            paragraphs.push(new Paragraph({ children: [new TextRun(buffer.join(' '))] }));
-            buffer = [];
-          }
-          if (isHeading) {
-            paragraphs.push(
-              new Paragraph({
-                heading: line.maxFont > medianSize * 1.6 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2,
-                children: [new TextRun({ text: line.text, bold: true })],
-              }),
-            );
-          } else {
-            buffer.push(line.text);
-          }
-        } else {
-          buffer.push(line.text);
-        }
-        prevY = line.y;
-      }
-      if (buffer.length) {
-        paragraphs.push(new Paragraph({ children: [new TextRun(buffer.join(' '))] }));
-      }
-      await yieldToMainThread();
-    }
-  } finally {
-    await pdfDoc.cleanup();
-  }
-
-  if (paragraphs.length === 0) {
-    paragraphs.push(
-      new Paragraph({
-        children: [
-          new TextRun('No selectable text was found in this PDF. Run OCR first for scanned documents.'),
-        ],
-      }),
-    );
-  }
-
-  checkAborted(ctx?.signal);
-  ctx?.onProgress?.(90, 'Building .docx archive...');
-  const doc = new Document({
-    sections: [{ properties: {}, children: paragraphs }],
-  });
-  const blob = await Packer.toBlob(doc);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  ctx?.onProgress?.(100, 'Done');
-
-  return {
-    files: [
-      {
-        name: `${stripExtension(file.name)}.docx`,
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        bytes,
-      },
-    ],
-    summary: `Converted ${numPages} PDF page(s) into Word document (${paragraphs.length} blocks).`,
-    warnings: [
-      'Browser PDF-to-Word uses text-position heuristics (best-effort for layout/columns). Complex multi-column designs may need light formatting adjustments.',
-    ],
-    stats: {
-      originalBytes: file.bytes.byteLength,
-      outputBytes: bytes.byteLength,
-      pageCount: numPages,
-    },
-  };
+  return pdfToWordEngineOp(file, options, ctx);
 }
 
 export async function pdfToExcelOp(
@@ -616,160 +494,7 @@ export async function officeToPdfOp(
   options: OfficeToPdfOptions,
   ctx?: EngineContext,
 ): Promise<EngineResult> {
-  checkAborted(ctx?.signal);
-  const lower = file.name.toLowerCase();
-  const format = options.pageSize === 'letter' ? 'letter' : 'a4';
-  const doc = new jsPDF({ unit: 'pt', format });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-  const margin = 48;
-  const maxWidth = pageW - margin * 2;
-  const baseFontSize = options.fontSizePt || 11;
-  let cursorY = margin;
-
-  const ensureSpace = (lineHeight: number) => {
-    if (cursorY + lineHeight > pageH - margin) {
-      doc.addPage();
-      cursorY = margin;
-    }
-  };
-
-  if (lower.endsWith('.docx')) {
-    ctx?.onProgress?.(20, 'Parsing Word (.docx) document...');
-    const ab = file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.byteLength) as ArrayBuffer;
-    const htmlRes = await mammoth.convertToHtml({ arrayBuffer: ab });
-    const parsed = new DOMParser().parseFromString(htmlRes.value, 'text/html');
-    const blocks = Array.from(parsed.body.children);
-
-    if (blocks.length === 0) {
-      const rawRes = await mammoth.extractRawText({ arrayBuffer: ab });
-      blocks.push(...rawRes.value.split('\n').map((t) => {
-        const p = parsed.createElement('p');
-        p.textContent = t;
-        return p;
-      }));
-    }
-
-    for (let i = 0; i < blocks.length; i++) {
-      checkAborted(ctx?.signal);
-      const el = blocks[i];
-      const tag = el.tagName.toLowerCase();
-      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
-
-      if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
-        const size = tag === 'h1' ? 18 : tag === 'h2' ? 15 : 13;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(size);
-        cursorY += 6;
-        const lines = doc.splitTextToSize(text, maxWidth) as string[];
-        for (const line of lines) {
-          ensureSpace(size * 1.35);
-          doc.text(line, margin, cursorY);
-          cursorY += size * 1.35;
-        }
-        cursorY += 4;
-      } else if (tag === 'ul' || tag === 'ol') {
-        const items = Array.from(el.querySelectorAll('li'));
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(baseFontSize);
-        items.forEach((li, idx) => {
-          const prefix = tag === 'ol' ? `${idx + 1}. ` : '• ';
-          const lines = doc.splitTextToSize(prefix + (li.textContent || '').trim(), maxWidth - 14) as string[];
-          for (const line of lines) {
-            ensureSpace(baseFontSize * 1.4);
-            doc.text(line, margin + 12, cursorY);
-            cursorY += baseFontSize * 1.4;
-          }
-        });
-        cursorY += 4;
-      } else {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(baseFontSize);
-        const lines = doc.splitTextToSize(text, maxWidth) as string[];
-        for (const line of lines) {
-          ensureSpace(baseFontSize * 1.42);
-          doc.text(line, margin, cursorY);
-          cursorY += baseFontSize * 1.42;
-        }
-        cursorY += 5;
-      }
-      if (i % 10 === 0) {
-        ctx?.onProgress?.(25 + Math.round((i / blocks.length) * 65), 'Laying out PDF pages...');
-      }
-    }
-  } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
-    ctx?.onProgress?.(25, 'Reading spreadsheet sheets...');
-    const wb = XLSX.read(file.bytes, { type: 'array' });
-    wb.SheetNames.forEach((sheetName, sIdx) => {
-      checkAborted(ctx?.signal);
-      if (sIdx > 0) {
-        doc.addPage();
-        cursorY = margin;
-      }
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.text(`Sheet: ${sheetName}`, margin, cursorY);
-      cursorY += 22;
-
-      const sheet = wb.Sheets[sheetName];
-      const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false });
-      const colCount = Math.max(1, Math.min(8, Math.max(...rows.map((r) => r.length), 1)));
-      const colW = maxWidth / colCount;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9.5);
-
-      for (const row of rows) {
-        checkAborted(ctx?.signal);
-        ensureSpace(18);
-        for (let c = 0; c < colCount; c++) {
-          const val = String(row[c] ?? '').slice(0, 32);
-          doc.text(val, margin + c * colW, cursorY, { maxWidth: colW - 6 });
-        }
-        doc.setDrawColor(220, 226, 225);
-        doc.line(margin, cursorY + 4, pageW - margin, cursorY + 4);
-        cursorY += 16;
-      }
-    });
-  } else {
-    // Plain text / markdown
-    ctx?.onProgress?.(30, 'Formatting text into PDF...');
-    const text = new TextDecoder().decode(file.bytes);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(baseFontSize);
-    for (const para of text.split(/\r?\n/)) {
-      const lines = doc.splitTextToSize(para || ' ', maxWidth) as string[];
-      for (const line of lines) {
-        ensureSpace(baseFontSize * 1.42);
-        doc.text(line, margin, cursorY);
-        cursorY += baseFontSize * 1.42;
-      }
-    }
-  }
-
-  checkAborted(ctx?.signal);
-  ctx?.onProgress?.(94, 'Writing PDF bytes...');
-  const outBytes = new Uint8Array(doc.output('arraybuffer'));
-  ctx?.onProgress?.(100, 'Done');
-
-  return {
-    files: [
-      {
-        name: `${stripExtension(file.name)}.pdf`,
-        mimeType: 'application/pdf',
-        bytes: outBytes,
-      },
-    ],
-    summary: `Converted ${file.name} to PDF (${doc.getNumberOfPages()} page(s)).`,
-    warnings: [
-      'Browser Office-to-PDF uses client-side text and table layout (best-effort). Native desktop LibreOffice headless preserves complex Office themes and formulas.',
-    ],
-    stats: {
-      originalBytes: file.bytes.byteLength,
-      outputBytes: outBytes.byteLength,
-      pageCount: doc.getNumberOfPages(),
-    },
-  };
+  return officeToPdfEngineOp(file, options, ctx);
 }
 
 export async function imageResizeOp(
@@ -798,20 +523,46 @@ export async function imageResizeOp(
     }
   }
 
+  if (options.allowEnlarge === false) {
+    if (targetW > origW || targetH > origH) {
+      const clampRatio = Math.min(origW / targetW, origH / targetH);
+      targetW = Math.max(1, Math.round(targetW * clampRatio));
+      targetH = Math.max(1, Math.round(targetH * clampRatio));
+    }
+  }
+
+  const lowerName = file.name.toLowerCase();
+  const isJpg =
+    file.mimeType.includes('jpeg') ||
+    lowerName.endsWith('.jpg') ||
+    lowerName.endsWith('.jpeg');
+  const isWebp = file.mimeType.includes('webp') || lowerName.endsWith('.webp');
+  const outMime: 'image/jpeg' | 'image/webp' | 'image/png' = isJpg
+    ? 'image/jpeg'
+    : isWebp && options.preserveFormat !== false
+      ? 'image/webp'
+      : 'image/png';
+  const ext = outMime === 'image/jpeg' ? 'jpg' : outMime === 'image/webp' ? 'webp' : 'png';
+  const quality =
+    typeof options.quality === 'number' && options.quality >= 0.1 && options.quality <= 1
+      ? options.quality
+      : 0.9;
+
   ctx?.onProgress?.(60, `Resizing to ${targetW}×${targetH}...`);
   const dest = document.createElement('canvas');
   dest.width = targetW;
   dest.height = targetH;
   const dCtx = dest.getContext('2d');
   if (!dCtx) throw new Error('Failed to create image resize canvas.');
+  if (outMime === 'image/jpeg') {
+    dCtx.fillStyle = options.jpgBackgroundColor || '#FFFFFF';
+    dCtx.fillRect(0, 0, targetW, targetH);
+  }
   dCtx.imageSmoothingEnabled = true;
   dCtx.imageSmoothingQuality = 'high';
   dCtx.drawImage(srcCanvas, 0, 0, targetW, targetH);
 
-  const isJpg = file.mimeType.includes('jpeg') || file.name.toLowerCase().endsWith('.jpg') || file.name.toLowerCase().endsWith('.jpeg');
-  const outMime = isJpg ? 'image/jpeg' : 'image/png';
-  const ext = isJpg ? 'jpg' : 'png';
-  const outBytes = await canvasToBytes(dest, outMime, 0.92);
+  const outBytes = await canvasToBytes(dest, outMime, quality);
   ctx?.onProgress?.(100, 'Done');
 
   return {
@@ -910,14 +661,14 @@ export async function imageConvertOp(
   } as const;
   const targetMime = mimeMap[options.targetFormat];
 
-  // If converting transparent image to JPG, composite onto clean white background
+  // If converting transparent image to JPG, composite onto configured background color (default white)
   if (options.targetFormat === 'jpg') {
     const bgCanvas = document.createElement('canvas');
     bgCanvas.width = canvas.width;
     bgCanvas.height = canvas.height;
     const bgCtx = bgCanvas.getContext('2d');
     if (bgCtx) {
-      bgCtx.fillStyle = '#FFFFFF';
+      bgCtx.fillStyle = options.backgroundColor || '#FFFFFF';
       bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
       bgCtx.drawImage(canvas, 0, 0);
       const outBytes = await canvasToBytes(bgCanvas, targetMime, options.quality);
@@ -973,22 +724,46 @@ export async function removeBackgroundOp(
   checkAborted(ctx?.signal);
   ctx?.onProgress?.(8, 'Loading local background-removal model...');
   const { removeBackground } = await import('@imgly/background-removal');
+  const { inspectLocalBgResources, isBgModelCachedInBrowser, IMGLY_DATA_CDN_BASE } = await import(
+    '../../config/bgModels'
+  );
 
-  // Ensure image is browser-decoded PNG/JPEG blob cleanly
+  // Decode with EXIF orientation preserved
   const canvas = await decodeImageToCanvas(file.bytes, file.mimeType, file.name);
   const inputPng = await canvasToBytes(canvas, 'image/png', 0.95);
   const blob = new Blob([new Uint8Array(inputPng)], { type: 'image/png' });
 
+  const requestedModel = options.model || 'isnet_quint8';
+  const avail = await inspectLocalBgResources();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  let effectiveModel = requestedModel;
+  let publicPath = `${origin}/bg-removal/`;
+
+  if (!avail.bundledModels.has(requestedModel)) {
+    const cached = await isBgModelCachedInBrowser(requestedModel);
+    if (cached) {
+      publicPath = IMGLY_DATA_CDN_BASE;
+    } else {
+      effectiveModel = 'isnet_quint8';
+      publicPath = `${origin}/bg-removal/`;
+    }
+  }
+
+  const format = options.outputFormat || 'png';
+  const mime =
+    format === 'webp' ? 'image/webp' : format === 'jpg' ? 'image/jpeg' : 'image/png';
+  const quality = options.quality ?? 0.95;
+
   const resultBlob = await removeBackground(blob, {
-    publicPath: `${origin}/bg-removal/`,
-    model: 'isnet_quint8',
-    output: { format: 'image/png', quality: 0.95 },
+    publicPath,
+    model: effectiveModel,
+    rescale: options.preserveOriginalResolution !== false,
+    output: { format: mime, quality },
     progress: (key, current, total) => {
       if (ctx?.signal?.aborted) return;
       const pct = total > 0 ? Math.round((current / total) * 80) : 40;
       const label = key.includes('fetch')
-        ? 'Loading bundled local background-removal model...'
+        ? `Loading ${effectiveModel} model...`
         : 'Removing background locally...';
       ctx?.onProgress?.(Math.min(94, 10 + pct), label);
     },
@@ -1001,12 +776,12 @@ export async function removeBackgroundOp(
   return {
     files: [
       {
-        name: `${stripExtension(file.name)}_nobg.png`,
-        mimeType: 'image/png',
+        name: `${stripExtension(file.name)}_nobg.${format}`,
+        mimeType: mime,
         bytes: outBytes,
       },
     ],
-    summary: `Removed background from ${file.name} into a transparent PNG.`,
+    summary: `Removed background from ${file.name} (${effectiveModel}) into ${format.toUpperCase()}.`,
     stats: {
       originalBytes: file.bytes.byteLength,
       outputBytes: outBytes.byteLength,

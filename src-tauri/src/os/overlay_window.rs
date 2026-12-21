@@ -1,10 +1,13 @@
-//! Ring overlay window creation, monitor clamping, non-activating show, and drag-drop forwarding.
+//! Ring overlay window creation, monitor clamping, non-activating show, focus switching, and drag-drop forwarding.
 
 use crate::os::diagnostics::SharedDiagnostics;
-use crate::os::ring_state::{FileGroup, RingHideReason};
+use crate::os::ring_state::{
+    FileGroup, RingHideReason, POPOVER_INACTIVITY_TIMEOUT_MS, RESULT_AUTO_HIDE_MS,
+};
 use crate::os::settings_store::DesktopRingSettings;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -24,6 +27,20 @@ pub struct OverlayRuntimeFlags {
     pub first_native_drag_event_ms: AtomicU64,
     pub last_native_over_ms: AtomicU64,
     pub close_generation: AtomicU64,
+    pub popover_activity_ms: AtomicU64,
+    pub result_shown_ms: AtomicU64,
+    pub result_hovered: AtomicBool,
+    pub running: AtomicBool,
+    pub extra_diag: Mutex<OverlayExtraDiagnostics>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayExtraDiagnostics {
+    pub popover_state: Option<String>,
+    pub focus_result: Option<String>,
+    pub last_tool_option_names: Option<Vec<String>>,
+    pub last_open_in_app: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -57,13 +74,170 @@ fn epoch_millis() -> u64 {
         .unwrap_or(0)
 }
 
+pub fn sanitize_option_names(names: Vec<String>) -> Vec<String> {
+    names
+        .into_iter()
+        .filter(|n| {
+            let l = n.to_ascii_lowercase();
+            !l.contains("pass") && !l.contains("pwd") && !l.contains("secret") && !l.contains("token")
+        })
+        .collect()
+}
+
+pub fn get_overlay_extra_diagnostics(app: &AppHandle) -> OverlayExtraDiagnostics {
+    app.state::<OverlayRuntimeFlags>()
+        .extra_diag
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
+}
+
+pub fn record_overlay_tool_option_names(app: &AppHandle, names: Vec<String>) {
+    let clean = sanitize_option_names(names);
+    if let Ok(mut g) = app.state::<OverlayRuntimeFlags>().extra_diag.lock() {
+        g.last_tool_option_names = Some(clean);
+    }
+}
+
+pub fn record_overlay_open_in_app(app: &AppHandle, tool_id: String, names: Vec<String>) {
+    let clean = sanitize_option_names(names);
+    if let Ok(mut g) = app.state::<OverlayRuntimeFlags>().extra_diag.lock() {
+        g.last_open_in_app = Some(tool_id);
+        g.last_tool_option_names = Some(clean);
+    }
+}
+
+pub fn record_popover_activity(app: &AppHandle) {
+    let flags = app.state::<OverlayRuntimeFlags>();
+    if flags.visible.load(Ordering::SeqCst) {
+        flags.popover_activity_ms.store(epoch_millis(), Ordering::SeqCst);
+    }
+}
+
+pub fn set_overlay_state(app: &AppHandle, state: &str, result_hovered: bool) {
+    let flags = app.state::<OverlayRuntimeFlags>();
+    let now = epoch_millis();
+    if let Ok(mut g) = flags.extra_diag.lock() {
+        g.popover_state = Some(state.to_string());
+    }
+    match state {
+        "popover-open" => {
+            flags.dropping.store(false, Ordering::SeqCst);
+            flags.running.store(false, Ordering::SeqCst);
+            flags.result_shown_ms.store(0, Ordering::SeqCst);
+            flags.result_hovered.store(false, Ordering::SeqCst);
+            flags.post_drop_ui_active.store(true, Ordering::SeqCst);
+            flags.popover_activity_ms.store(now, Ordering::SeqCst);
+            flags.native_leave_ms.store(0, Ordering::SeqCst);
+            spawn_popover_guard_thread(app.clone(), flags.close_generation.load(Ordering::SeqCst));
+        }
+        "running" => {
+            flags.dropping.store(false, Ordering::SeqCst);
+            flags.running.store(true, Ordering::SeqCst);
+            flags.post_drop_ui_active.store(true, Ordering::SeqCst);
+            flags.result_shown_ms.store(0, Ordering::SeqCst);
+        }
+        "result" => {
+            flags.dropping.store(false, Ordering::SeqCst);
+            flags.running.store(false, Ordering::SeqCst);
+            flags.popover_activity_ms.store(0, Ordering::SeqCst);
+            flags.post_drop_ui_active.store(true, Ordering::SeqCst);
+            flags.result_hovered.store(result_hovered, Ordering::SeqCst);
+            if !result_hovered {
+                flags.result_shown_ms.store(now, Ordering::SeqCst);
+            } else {
+                flags
+                    .result_shown_ms
+                    .compare_exchange(0, now, Ordering::SeqCst, Ordering::SeqCst)
+                    .ok();
+            }
+            spawn_popover_guard_thread(app.clone(), flags.close_generation.load(Ordering::SeqCst));
+        }
+        _ => {
+            flags.running.store(false, Ordering::SeqCst);
+            flags.popover_activity_ms.store(0, Ordering::SeqCst);
+            flags.result_shown_ms.store(0, Ordering::SeqCst);
+            flags.result_hovered.store(false, Ordering::SeqCst);
+            flags.post_drop_ui_active.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Watches for global outside mouse clicks, 60s popover inactivity timeout, and
+/// 4s result auto-hide (paused on hover) without needing changes to windows_drag_watcher.rs.
+#[cfg(target_os = "windows")]
+fn spawn_popover_guard_thread(app: AppHandle, expected_gen: u64) {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON};
+
+    std::thread::Builder::new()
+        .name("droppdf-popover-guard".to_string())
+        .spawn(move || {
+            let mut was_down = unsafe {
+                let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+                let vk = if swapped { VK_RBUTTON } else { VK_LBUTTON };
+                (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0
+            };
+
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                let flags = app.state::<OverlayRuntimeFlags>();
+                if !flags.visible.load(Ordering::SeqCst)
+                    || flags.close_generation.load(Ordering::SeqCst) != expected_gen
+                    || !flags.post_drop_ui_active.load(Ordering::SeqCst)
+                {
+                    break;
+                }
+
+                let now = epoch_millis();
+                let is_running = flags.running.load(Ordering::SeqCst);
+
+                let result_at = flags.result_shown_ms.load(Ordering::SeqCst);
+                if result_at > 0
+                    && !flags.result_hovered.load(Ordering::SeqCst)
+                    && now.saturating_sub(result_at) >= RESULT_AUTO_HIDE_MS
+                {
+                    hide_ring(&app, RingHideReason::ResultTimeout);
+                    break;
+                }
+
+                let pop_activity = flags.popover_activity_ms.load(Ordering::SeqCst);
+                if pop_activity > 0
+                    && !is_running
+                    && now.saturating_sub(pop_activity) >= POPOVER_INACTIVITY_TIMEOUT_MS
+                {
+                    hide_ring(&app, RingHideReason::PopoverInactivityTimeout);
+                    break;
+                }
+
+                let is_down = unsafe {
+                    let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+                    let vk = if swapped { VK_RBUTTON } else { VK_LBUTTON };
+                    (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0
+                };
+                if is_down && !was_down && !is_running {
+                    let mut pt = POINT::default();
+                    let _ = unsafe { GetCursorPos(&mut pt) };
+                    if !is_cursor_inside_overlay(&app, pt.x, pt.y, 6) {
+                        hide_ring(&app, RingHideReason::OutsideClick);
+                        break;
+                    }
+                }
+                was_down = is_down;
+            }
+        })
+        .ok();
+}
+
+#[cfg(not(target_os = "windows"))]
+fn spawn_popover_guard_thread(_app: AppHandle, _expected_gen: u64) {}
+
 pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, String> {
     if let Some(existing) = app.get_webview_window(OVERLAY_LABEL) {
         return Ok(existing);
     }
 
-    // Native drag-drop handler is enabled by default in Tauri v2 when
-    // disable_drag_drop_handler() is not called.
     let win = WebviewWindowBuilder::new(
         app,
         OVERLAY_LABEL,
@@ -134,12 +308,10 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                 DragDropEvent::Over { position } => {
                     let flags = app_handle.state::<OverlayRuntimeFlags>();
                     let now = epoch_millis();
-                    flags.first_native_drag_event_ms.compare_exchange(
-                        0,
-                        now,
-                        Ordering::SeqCst,
-                        Ordering::SeqCst,
-                    ).ok();
+                    flags
+                        .first_native_drag_event_ms
+                        .compare_exchange(0, now, Ordering::SeqCst, Ordering::SeqCst)
+                        .ok();
                     flags.last_native_over_ms.store(now, Ordering::SeqCst);
                     flags.native_leave_ms.store(0, Ordering::SeqCst);
                     flags.native_in_overlay.store(true, Ordering::SeqCst);
@@ -168,9 +340,6 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                     );
                 }
                 DragDropEvent::Drop { paths, position } => {
-                    // Drop ALWAYS wins: set dropping BEFORE emitting or anything else can hide.
-                    // Do NOT call hide_ring here; frontend hit-tests, runs the tool, shows toast,
-                    // or hides immediately when dropped outside the segments.
                     let flags = app_handle.state::<OverlayRuntimeFlags>();
                     flags.dropping.store(true, Ordering::SeqCst);
                     flags.native_leave_ms.store(0, Ordering::SeqCst);
@@ -208,22 +377,17 @@ pub fn create_overlay_window_once(app: &AppHandle) -> Result<WebviewWindow, Stri
                     if let Some(diag) = app_handle.try_state::<SharedDiagnostics>() {
                         diag.record_drag_event("leave", None, None, Some(safe_scale));
                     }
-                    // Ignore Leave while dropping or showing toast/popover.
                     if flags.dropping.load(Ordering::SeqCst)
                         || flags.post_drop_ui_active.load(Ordering::SeqCst)
                     {
                         return;
                     }
-                    // Record timestamp for watcher grace period instead of hiding synchronously
-                    // so a Leave firing right before Drop or before re-entering cannot cancel it.
                     flags.native_in_overlay.store(false, Ordering::SeqCst);
                     let now = epoch_millis();
-                    flags.native_leave_ms.compare_exchange(
-                        0,
-                        now,
-                        Ordering::SeqCst,
-                        Ordering::SeqCst,
-                    ).ok();
+                    flags
+                        .native_leave_ms
+                        .compare_exchange(0, now, Ordering::SeqCst, Ordering::SeqCst)
+                        .ok();
                     let _ = app_handle.emit_to(
                         OVERLAY_LABEL,
                         "droppdf://overlay-drag-event",
@@ -261,8 +425,6 @@ fn apply_non_activating_styles(win: &WebviewWindow) {
             let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
             unsafe {
                 let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                // Keep WS_EX_NOACTIVATE + WS_EX_TOOLWINDOW, and explicitly strip
-                // WS_EX_TRANSPARENT so the overlay accepts native OS file drops.
                 let next_style = (ex_style | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize)
                     & !(WS_EX_TRANSPARENT.0 as isize);
                 let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next_style);
@@ -323,46 +485,131 @@ pub fn set_overlay_dropping(app: &AppHandle, dropping: bool) {
     }
 }
 
-pub fn set_overlay_focusable(app: &AppHandle, focusable: bool) {
+/// Switches the overlay between non-activating drag mode and focusable popover mode.
+/// On Windows, clears WS_EX_NOACTIVATE and uses SetForegroundWindow + AttachThreadInput
+/// workaround so text inputs inside the popover receive keyboard typing immediately.
+/// Returns `Ok(true)` if focus succeeded, or `Ok(false)` if fallback to main app is needed.
+pub fn set_overlay_focusable(app: &AppHandle, focusable: bool) -> Result<bool, String> {
     let flags = app.state::<OverlayRuntimeFlags>();
     flags.post_drop_ui_active.store(focusable, Ordering::SeqCst);
     if focusable {
         flags.native_leave_ms.store(0, Ordering::SeqCst);
     }
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        let _ = win.set_focusable(focusable);
-        if focusable {
-            #[cfg(target_os = "windows")]
-            {
-                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-                use windows::Win32::Foundation::HWND;
-                use windows::Win32::UI::WindowsAndMessaging::{
-                    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,
-                    WS_EX_TRANSPARENT,
-                };
-                if let Ok(handle) = win.window_handle() {
-                    if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {
-                        let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
-                        unsafe {
-                            let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                            let next = ex_style
-                                & !(WS_EX_NOACTIVATE.0 as isize)
-                                & !(WS_EX_TRANSPARENT.0 as isize);
-                            let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+
+    let Some(win) = app.get_webview_window(OVERLAY_LABEL) else {
+        let msg = "Overlay window unavailable".to_string();
+        if let Ok(mut g) = flags.extra_diag.lock() {
+            g.focus_result = Some(format!("failed: {msg}"));
+        }
+        return Ok(false);
+    };
+
+    let _ = win.set_focusable(focusable);
+
+    if focusable {
+        #[cfg(target_os = "windows")]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            use windows::Win32::Foundation::{FALSE, HWND, TRUE};
+            use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+            use windows::Win32::UI::WindowsAndMessaging::{
+                BringWindowToTop, GetForegroundWindow, GetWindowLongPtrW,
+                GetWindowThreadProcessId, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+                ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE,
+                SW_SHOW, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+            };
+
+            let mut focused = false;
+            let mut detail = "no-win32-handle".to_string();
+
+            if let Ok(handle) = win.window_handle() {
+                if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {
+                    let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);
+                    unsafe {
+                        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                        let next = ex_style
+                            & !(WS_EX_NOACTIVATE.0 as isize)
+                            & !(WS_EX_TRANSPARENT.0 as isize);
+                        let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+                        let _ = ShowWindow(hwnd, SW_SHOW);
+                        let _ = SetWindowPos(
+                            hwnd,
+                            HWND_TOPMOST,
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED,
+                        );
+
+                        if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
+                            focused = true;
+                            detail = "focused".to_string();
+                        } else {
+                            // AttachThreadInput workaround for Windows foreground lock
+                            let fg_hwnd = GetForegroundWindow();
+                            let fg_thread = GetWindowThreadProcessId(fg_hwnd, None);
+                            let cur_thread = GetCurrentThreadId();
+                            let attached = if fg_thread != 0 && fg_thread != cur_thread {
+                                AttachThreadInput(cur_thread, fg_thread, TRUE).as_bool()
+                            } else {
+                                false
+                            };
+                            let _ = BringWindowToTop(hwnd);
+                            let ok_fg = SetForegroundWindow(hwnd).as_bool();
+                            if attached {
+                                let _ = AttachThreadInput(cur_thread, fg_thread, FALSE);
+                            }
+                            if ok_fg || GetForegroundWindow() == hwnd {
+                                focused = true;
+                                detail = "focused-via-attach".to_string();
+                            } else {
+                                detail = "SetForegroundWindow denied by Windows".to_string();
+                            }
                         }
                     }
                 }
             }
-            let _ = win.set_focus();
-        } else {
-            #[cfg(target_os = "windows")]
-            apply_non_activating_styles(&win);
+
+            let tauri_focus = win.set_focus().is_ok();
+            if tauri_focus && !focused {
+                focused = true;
+                detail = "focused-via-tauri".to_string();
+            }
+
+            if let Ok(mut g) = flags.extra_diag.lock() {
+                g.focus_result = Some(detail.clone());
+            }
+            if !focused {
+                if let Some(diag) = app.try_state::<SharedDiagnostics>() {
+                    diag.record_error(&format!("Overlay focus failed: {detail}"));
+                }
+            }
+            return Ok(focused);
         }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let ok = win.set_focus().is_ok();
+            if let Ok(mut g) = flags.extra_diag.lock() {
+                g.focus_result = Some(if ok {
+                    "focused".to_string()
+                } else {
+                    "failed: set_focus returned error".to_string()
+                });
+            }
+            return Ok(ok);
+        }
+    } else {
+        #[cfg(target_os = "windows")]
+        apply_non_activating_styles(&win);
+        if let Ok(mut g) = flags.extra_diag.lock() {
+            g.focus_result = Some("restored-noactivate".to_string());
+        }
+        Ok(true)
     }
 }
 
-/// Computes physical top-left position centered on cursor (cx, cy) and clamped within
-/// the monitor containing the cursor (DPI and multi-monitor safe).
 fn compute_clamped_overlay_position(
     app: &AppHandle,
     win: &WebviewWindow,
@@ -435,12 +682,19 @@ pub fn show_ring_at(
         .automatic_drag
         .store(automatic_drag, Ordering::SeqCst);
     flags.dropping.store(false, Ordering::SeqCst);
+    flags.running.store(false, Ordering::SeqCst);
     flags.post_drop_ui_active.store(false, Ordering::SeqCst);
+    flags.popover_activity_ms.store(0, Ordering::SeqCst);
+    flags.result_shown_ms.store(0, Ordering::SeqCst);
+    flags.result_hovered.store(false, Ordering::SeqCst);
     flags.native_in_overlay.store(false, Ordering::SeqCst);
     flags.native_leave_ms.store(0, Ordering::SeqCst);
     flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
     flags.last_native_over_ms.store(0, Ordering::SeqCst);
     flags.visible.store(true, Ordering::SeqCst);
+    if let Ok(mut g) = flags.extra_diag.lock() {
+        g.popover_state = Some("ring-visible".to_string());
+    }
 
     let _ = win.set_focusable(false);
     #[cfg(target_os = "windows")]
@@ -472,12 +726,19 @@ pub fn hide_ring(app: &AppHandle, reason: RingHideReason) {
     }
     flags.automatic_drag.store(false, Ordering::SeqCst);
     flags.dropping.store(false, Ordering::SeqCst);
+    flags.running.store(false, Ordering::SeqCst);
     flags.post_drop_ui_active.store(false, Ordering::SeqCst);
+    flags.popover_activity_ms.store(0, Ordering::SeqCst);
+    flags.result_shown_ms.store(0, Ordering::SeqCst);
+    flags.result_hovered.store(false, Ordering::SeqCst);
     flags.native_in_overlay.store(false, Ordering::SeqCst);
     flags.native_leave_ms.store(0, Ordering::SeqCst);
     flags.first_native_drag_event_ms.store(0, Ordering::SeqCst);
     flags.last_native_over_ms.store(0, Ordering::SeqCst);
     flags.close_generation.fetch_add(1, Ordering::SeqCst);
+    if let Ok(mut g) = flags.extra_diag.lock() {
+        g.popover_state = Some("hidden".to_string());
+    }
     if let Some(diagnostics) = app.try_state::<SharedDiagnostics>() {
         diagnostics.record_hide(reason.as_str());
     }
@@ -493,9 +754,10 @@ pub fn hide_ring(app: &AppHandle, reason: RingHideReason) {
             use windows::Win32::Foundation::HWND;
             use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
             use windows::Win32::UI::WindowsAndMessaging::{
-                SetWindowPos, ShowWindow, HWND_NOTOPMOST, SWP_NOMOVE, SWP_NOSIZE, SWP_NOACTIVATE,
+                SetWindowPos, ShowWindow, HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
                 SW_HIDE,
             };
+            apply_non_activating_styles(&win);
             if let Ok(handle) = win.window_handle() {
                 if let RawWindowHandle::Win32(win32_handle) = handle.as_raw() {
                     let hwnd = HWND(win32_handle.hwnd.get() as *mut std::ffi::c_void);

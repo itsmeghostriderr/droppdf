@@ -1,18 +1,37 @@
 import { AlertCircle, CheckCircle2, ExternalLink, FolderOpen, RotateCcw, X } from 'lucide-react';
+import { PDFDocument } from 'pdf-lib';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_RING_SETTINGS,
+  getEffectiveToolInputMode,
   RING_SIZE_RADII,
   type RingFileGroup,
   type RingSettings,
   type RingToolKey,
   resolveRingToolsForFiles,
 } from '../config/ringSettings';
+import {
+  POPOVER_INACTIVITY_TIMEOUT_MS,
+  RESULT_AUTO_HIDE_MS,
+} from '../config/desktopRingMachine';
+import { getRingPopoverSchema } from '../config/ringTools';
 import { getPdfEngine } from '../engine';
-import type { CompressionLevel, EngineFileInput, EngineResult, OcrLanguage } from '../engine/types';
+import type { EngineFileInput, EngineResult } from '../engine/types';
 import { getPlatform } from '../platform';
+import { detectFileKind } from '../engine/toolsCatalog';
 import { filesToEngineInputs } from '../utils/fileUtils';
+import {
+  computeResizeDimensions,
+  formatFriendlyRingError,
+  parsePageRangeSpec,
+  sanitizeOptionNamesForDiagnostics,
+  stripFileExtension,
+  stripPasswordsFromObject,
+  validateProtectPasswords,
+  validateUnlockPassword,
+} from '../utils/ringHelpers';
 import { RadialDropRing } from './RadialDropRing';
+import { RingPopover, type RingPopoverValues } from './RingPopover';
 import {
   clampRingToViewport,
   convertPhysicalToCssPoint,
@@ -39,6 +58,7 @@ const OUTPUT_SUFFIX: Partial<Record<RingToolKey, string>> = {
   split: '_split',
   rotate: '_rotated',
   compress: '_compressed',
+  deletePages: '_deleted',
   imagesToPdf: '_images',
   pdfToImages: '_pages',
   extractText: '_text',
@@ -52,23 +72,69 @@ const OUTPUT_SUFFIX: Partial<Record<RingToolKey, string>> = {
   flatten: '_flattened',
   officeToPdf: '_pdf',
   imageCompress: '_compressed',
-  imageResize: '_resized',
-  imageConvert: '_converted',
+  imageResize: '',
+  imageConvert: '',
+  imageToPng: '',
+  imageToJpg: '',
+  imageToWebp: '',
   removeBackground: '_nobg',
 };
 
-// Only tools that strictly require interactive input (password) or full page editors
-// defer away from direct execution on drop. Every other tool runs immediately on drop
-// with sensible defaults and saves next to the original with a suffix.
-const INTERACTIVE_MAIN_WINDOW_TOOLS = new Set<RingToolKey>([
+const FULL_EDITOR_ONLY_TOOLS = new Set<RingToolKey>([
   'annotate',
   'reorder',
-  'deletePages',
   'editMetadata',
   'imageUtilities',
 ]);
 
-const PASSWORD_POPOVER_TOOLS = new Set<RingToolKey>(['protect', 'unlock']);
+function defaultPopoverValues(settings: RingSettings, files: string[]): RingPopoverValues {
+  const firstStem = files.length > 0 ? stripFileExtension(files[0].split(/[\\/]/).pop() || 'merged') : 'merged';
+  const last = settings.rememberLastOptions ? settings.lastUsedToolOptions : {};
+  const resizeLast = (last.imageResize || {}) as Record<string, unknown>;
+  const splitLast = (last.split || {}) as Record<string, unknown>;
+  const wmLast = (last.watermark || {}) as Record<string, unknown>;
+  const compressLast = (last.compress || {}) as Record<string, unknown>;
+  const ocrLast = (last.ocr || {}) as Record<string, unknown>;
+
+  return {
+    password: '',
+    confirmPassword: '',
+    allowPrint: true,
+    allowCopy: true,
+    allowModify: false,
+    splitRanges: typeof splitLast.ranges === 'string' ? splitLast.ranges : '1-2',
+    splitMode:
+      splitLast.mode === 'per-range' || splitLast.mode === 'every-page'
+        ? splitLast.mode
+        : 'ranges',
+    rotateAngle: 90,
+    rotatePages: 'all',
+    compressLevel:
+      compressLast.level === 'low' || compressLast.level === 'high' ? compressLast.level : 'medium',
+    watermarkText: typeof wmLast.text === 'string' ? wmLast.text : 'CONFIDENTIAL',
+    watermarkOpacity: typeof wmLast.opacity === 'number' ? wmLast.opacity : 0.28,
+    ocrLang:
+      ocrLast.language === 'hin' || ocrLast.language === 'guj' || ocrLast.language === 'eng+hin' || ocrLast.language === 'eng+guj'
+        ? ocrLast.language
+        : 'eng',
+    imgFormat:
+      settings.imageConvertTarget === 'jpg' || settings.imageConvertTarget === 'webp'
+        ? settings.imageConvertTarget
+        : 'png',
+    imgQuality: Math.max(0.2, Math.min(0.95, settings.imageConvertQuality / 100)),
+    resizeMode:
+      resizeLast.mode === 'width' || resizeLast.mode === 'height' || resizeLast.mode === 'longest'
+        ? resizeLast.mode
+        : 'percent',
+    resizeValue: typeof resizeLast.value === 'string' ? resizeLast.value : '50',
+    resizeSecondaryValue: '',
+    keepAspectRatio:
+      typeof resizeLast.keepAspectRatio === 'boolean' ? resizeLast.keepAspectRatio : true,
+    allowEnlarge: typeof resizeLast.allowEnlarge === 'boolean' ? resizeLast.allowEnlarge : false,
+    mergePaths: [...files],
+    mergeOutputName: `${firstStem}_merged.pdf`,
+  };
+}
 
 function formatGroupCountLabel(files: string[], group: RingFileGroup): string {
   const count = files.length;
@@ -88,23 +154,23 @@ export function DesktopRingOverlay() {
   const [highlightedToolId, setHighlightedToolId] = useState<RingToolKey | null>(null);
   const [centerHighlighted, setCenterHighlighted] = useState(false);
   const [popoverToolId, setPopoverToolId] = useState<RingToolKey | null>(null);
+  const [popoverValues, setPopoverValues] = useState<RingPopoverValues>(() =>
+    defaultPopoverValues(DEFAULT_RING_SETTINGS, []),
+  );
+  const [pdfPageCount, setPdfPageCount] = useState<number | null>(null);
+  const [imageMeta, setImageMeta] = useState<{
+    width: number;
+    height: number;
+    bytes: number;
+    name: string;
+  } | null>(null);
   const [running, setRunning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [resultHovered, setResultHovered] = useState(false);
 
-  // Compact popover options
-  const [password, setPassword] = useState('');
-  const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
-  const [splitRanges, setSplitRanges] = useState('1-3');
-  const [compressLevel, setCompressLevel] = useState<CompressionLevel>('medium');
-  const [rotateAngle, setRotateAngle] = useState<90 | 180 | 270>(90);
-  const [ocrLang, setOcrLang] = useState<OcrLanguage>('eng');
-  const [imgWidth, setImgWidth] = useState('1280');
-  const [imgFormat, setImgFormat] = useState<'png' | 'jpg' | 'webp'>('png');
-  const [imgQuality, setImgQuality] = useState(0.8);
-
-  // Make body transparent inside the ring-overlay window
+  // Transparent background for overlay window
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
@@ -128,16 +194,13 @@ export function DesktopRingOverlay() {
   const toolIds = useMemo(() => resolved.tools.map((t) => t.id), [resolved.tools]);
   const baseRadius = RING_SIZE_RADII[session.settings.ringSize];
 
-  // Live overlay center matching RadialDropRing's clamped viewport geometry
   const [viewport, setViewport] = useState(() => ({
     vw: typeof window !== 'undefined' ? window.innerWidth : DEFAULT_OVERLAY_SIZE,
     vh: typeof window !== 'undefined' ? window.innerHeight : DEFAULT_OVERLAY_SIZE,
   }));
 
   useEffect(() => {
-    const onResize = () => {
-      setViewport({ vw: window.innerWidth, vh: window.innerHeight });
-    };
+    const onResize = () => setViewport({ vw: window.innerWidth, vh: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -155,21 +218,21 @@ export function DesktopRingOverlay() {
     [overlayCenter.x, overlayCenter.y, viewport.vw, viewport.vh, baseRadius],
   );
 
-  // Refs keep Tauri event listeners subscribed ONCE with zero stale closures
+  // Refs for stable event listener subscriptions
   const sessionRef = useRef(session);
   const toolIdsRef = useRef(toolIds);
   const ringLayoutRef = useRef(ringLayout);
   const droppingRef = useRef(false);
   const lastHighlightDiagRef = useRef<string | null>(null);
+  const lastActivityMsRef = useRef<number>(Date.now());
+  const resultShownAtMsRef = useRef<number | null>(null);
 
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
-
   useEffect(() => {
     toolIdsRef.current = toolIds;
   }, [toolIds]);
-
   useEffect(() => {
     ringLayoutRef.current = ringLayout;
   }, [ringLayout]);
@@ -186,6 +249,7 @@ export function DesktopRingOverlay() {
   const resetOverlayState = useCallback(() => {
     droppingRef.current = false;
     lastHighlightDiagRef.current = null;
+    resultShownAtMsRef.current = null;
     setPopoverToolId(null);
     setHighlightedToolId(null);
     setCenterHighlighted(false);
@@ -193,6 +257,9 @@ export function DesktopRingOverlay() {
     setStatusMessage(null);
     setToast(null);
     setRunning(false);
+    setResultHovered(false);
+    setPdfPageCount(null);
+    setImageMeta(null);
   }, []);
 
   const closeAndReset = useCallback(
@@ -204,220 +271,553 @@ export function DesktopRingOverlay() {
     [platform, resetOverlayState],
   );
 
+  const buildMainWindowOptions = useCallback(
+    (toolId: RingToolKey, vals: RingPopoverValues): Record<string, unknown> => {
+      switch (toolId) {
+        case 'imageResize':
+          return {
+            tab: 'resize',
+            mode: vals.resizeMode,
+            value: vals.resizeValue,
+            maintainAspectRatio: vals.keepAspectRatio,
+            allowEnlarge: vals.allowEnlarge,
+          };
+        case 'imageConvert':
+          return { tab: 'convert', targetFormat: vals.imgFormat };
+        case 'split':
+          return { ranges: vals.splitRanges, mode: vals.splitMode };
+        case 'rotate':
+          return { angle: vals.rotateAngle, pages: vals.rotatePages };
+        case 'compress':
+          return { level: vals.compressLevel };
+        case 'watermark':
+          return { text: vals.watermarkText, opacity: vals.watermarkOpacity };
+        case 'ocr':
+          return { language: vals.ocrLang };
+        default:
+          return {};
+      }
+    },
+    [],
+  );
+
+  const openInMainApp = useCallback(
+    async (toolId: RingToolKey, paths: string[], vals?: RingPopoverValues) => {
+      const safeOpts = stripPasswordsFromObject(
+        vals ? buildMainWindowOptions(toolId, vals) : {},
+      );
+      const optionNames = sanitizeOptionNamesForDiagnostics(safeOpts);
+      const targetEngineTool =
+        toolId === 'imageResize' ||
+        toolId === 'imageCompress' ||
+        toolId === 'imageConvert' ||
+        toolId === 'imageToPng' ||
+        toolId === 'imageToJpg' ||
+        toolId === 'imageToWebp'
+          ? 'imageUtilities'
+          : toolId;
+      await platform.recordOpenInApp?.(targetEngineTool, optionNames);
+      await platform.openMainWindow({
+        toolId: targetEngineTool as RingToolKey,
+        paths,
+        options: safeOpts,
+      });
+      await closeAndReset('frontend-close');
+    },
+    [platform, closeAndReset, buildMainWindowOptions],
+  );
+
+  const persistLastUsed = useCallback(
+    async (toolId: RingToolKey, opts: Record<string, unknown>) => {
+      const settings = sessionRef.current.settings;
+      if (!settings.rememberLastOptions) return;
+      if (toolId === 'protect' || toolId === 'unlock') return;
+      const clean = stripPasswordsFromObject(opts);
+      const next: RingSettings = {
+        ...settings,
+        lastUsedToolOptions: {
+          ...settings.lastUsedToolOptions,
+          [toolId]: clean,
+        },
+      };
+      setSession((prev) => ({ ...prev, settings: next }));
+      await platform.saveRingSettings(next).catch(() => {});
+    },
+    [platform],
+  );
+
+  // Lazy load PDF page count or image dimensions for popover metadata
+  useEffect(() => {
+    let cancelled = false;
+    if (!popoverToolId || session.files.length === 0) return;
+
+    const firstPath = session.files[0];
+    if (firstPath === 'Sample_Tax_Return.pdf') return;
+
+    if (popoverToolId === 'split' || popoverToolId === 'deletePages' || popoverToolId === 'rotate') {
+      platform.readFilesFromPaths?.([firstPath])
+        .then(async (files) => {
+          if (cancelled || !files[0]) return;
+          const bytes = new Uint8Array(await files[0].arrayBuffer());
+          const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+          if (!cancelled) setPdfPageCount(doc.getPageCount());
+        })
+        .catch(() => {
+          if (!cancelled) setPdfPageCount(null);
+        });
+    } else if (popoverToolId === 'imageResize') {
+      platform.readFilesFromPaths?.([firstPath])
+        .then(async (files) => {
+          if (cancelled || !files[0]) return;
+          const f = files[0];
+          try {
+            const bitmap = await createImageBitmap(f, { imageOrientation: 'from-image' });
+            if (!cancelled) {
+              setImageMeta({
+                width: bitmap.width,
+                height: bitmap.height,
+                bytes: f.size,
+                name: f.name,
+              });
+            }
+            bitmap.close();
+          } catch {
+            if (!cancelled) setImageMeta(null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setImageMeta(null);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [popoverToolId, session.files, platform]);
+
+  // 60s popover inactivity & 4s result auto-hide (paused while hovered)
+  useEffect(() => {
+    if (!popoverToolId && !toast) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      if (popoverToolId && !running && now - lastActivityMsRef.current >= POPOVER_INACTIVITY_TIMEOUT_MS) {
+        closeAndReset('popover-inactivity-timeout');
+      }
+      if (toast && !resultHovered && resultShownAtMsRef.current !== null) {
+        if (now - resultShownAtMsRef.current >= RESULT_AUTO_HIDE_MS) {
+          closeAndReset('result-timeout');
+        }
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [popoverToolId, toast, running, resultHovered, closeAndReset]);
+
   const executeToolOnPaths = useCallback(
-    async (toolId: RingToolKey, paths: string[]) => {
+    async (toolId: RingToolKey, paths: string[], vals: RingPopoverValues) => {
       if (
         paths.length === 0 ||
         (paths.length === 1 && paths[0] === 'Sample_Tax_Return.pdf')
       ) {
-        await platform.recordRingDropResult?.(toolId, 'opened-main-window-sample');
-        await platform.openMainWindow({ toolId, paths: [] });
-        await closeAndReset('drop-on-segment');
+        await openInMainApp(toolId, []);
         return;
       }
 
-      if (INTERACTIVE_MAIN_WINDOW_TOOLS.has(toolId)) {
-        await platform.recordRingDropResult?.(toolId, 'opened-main-window');
-        await platform.openMainWindow({ toolId, paths });
-        await closeAndReset('drop-on-segment');
-        return;
+      // Pre-flight validation
+      if (toolId === 'protect') {
+        const pv = validateProtectPasswords(vals.password, vals.confirmPassword);
+        if (!pv.valid) {
+          setErrorMsg(pv.error);
+          return;
+        }
+      } else if (toolId === 'unlock') {
+        const uv = validateUnlockPassword(vals.password);
+        if (!uv.valid) {
+          setErrorMsg(uv.error);
+          return;
+        }
       }
 
       const activeSettings = sessionRef.current.settings;
       setRunning(true);
       setErrorMsg(null);
       setStatusMessage('Running locally...');
-      await platform.setOverlayFocusable(true).catch(() => {});
+      await platform.setOverlayState?.('running', false).catch(() => {});
+
+      const optionNames = sanitizeOptionNamesForDiagnostics(
+        buildMainWindowOptions(toolId, vals),
+      );
 
       try {
+        const readPaths = toolId === 'merge' && vals.mergePaths.length > 0 ? vals.mergePaths : paths;
         const readFiles = platform.readFilesFromPaths
-          ? await platform.readFilesFromPaths(paths)
+          ? await platform.readFilesFromPaths(readPaths)
           : [];
         if (readFiles.length === 0) {
           throw new Error('Could not read dropped file(s) from disk.');
         }
         const inputs: EngineFileInput[] = await filesToEngineInputs(readFiles);
         const engine = getPdfEngine();
-        let res: EngineResult;
+        let savedPath = '';
+        let savedDisplayName = '';
+        let summary = '';
 
-        switch (toolId) {
-          case 'merge':
-            res = await engine.merge(inputs, { bookmarkFilenames: true });
-            break;
-          case 'split':
-            res = await engine.split(inputs[0], { mode: 'ranges', ranges: splitRanges, bundleAsZip: true });
-            break;
-          case 'rotate':
-            res = await engine.rotate(inputs[0], { angle: rotateAngle, scope: 'all' });
-            break;
-          case 'compress':
-            res = await engine.compress(inputs[0], { level: compressLevel });
-            break;
-          case 'imagesToPdf':
-            res = await engine.imagesToPdf(inputs, { pageSize: 'a4', marginPt: 20, orientation: 'auto' });
-            break;
-          case 'pdfToImages':
-            res = await engine.pdfToImages(inputs[0], { format: 'png', dpi: 150, bundleAsZip: true });
-            break;
-          case 'protect':
-            res = await engine.protect(inputs[0], { userPassword: password, allowPrint: true });
-            break;
-          case 'unlock':
-            res = await engine.unlock(inputs[0], { password });
-            break;
-          case 'watermark':
-            res = await engine.watermark(inputs[0], {
-              kind: 'text',
-              text: watermarkText || 'CONFIDENTIAL',
-              opacity: 0.28,
-              angle: 35,
-              position: 'center',
+        // Handle batch resize / convert / compress for several images
+        if (toolId === 'imageResize' && inputs.length >= 1) {
+          const quality = Math.max(0.1, Math.min(1, activeSettings.imageConvertQuality / 100));
+          let done = 0;
+          let skippedSame = 0;
+          for (let i = 0; i < inputs.length; i++) {
+            const inp = inputs[i];
+            if (inputs.length > 1) {
+              setStatusMessage(`Resizing ${i + 1} of ${inputs.length}...`);
+            }
+            const bitmap = await createImageBitmap(
+              new Blob([new Uint8Array(inp.bytes)], { type: inp.mimeType || 'image/png' }),
+              { imageOrientation: 'from-image' },
+            );
+            const calc = computeResizeDimensions({
+              origWidth: bitmap.width,
+              origHeight: bitmap.height,
+              mode: vals.resizeMode,
+              valueRaw: vals.resizeValue,
+              secondaryValueRaw: vals.resizeSecondaryValue,
+              keepAspectRatio: vals.keepAspectRatio,
+              allowEnlarge: vals.allowEnlarge,
+              origBytes: inp.bytes.byteLength,
+              fileName: inp.name,
             });
-            break;
-          case 'pageNumbers':
-            res = await engine.pageNumbers(inputs[0], {
-              position: 'bottom-center',
-              format: 'page-of-total',
-              startNumber: 1,
-              fontSize: 11,
-              marginPt: 24,
-            });
-            break;
-          case 'flatten':
-            res = await engine.flatten(inputs[0], { flattenForms: true });
-            break;
-          case 'ocr':
-            res = await engine.ocr(inputs[0], {
-              language: ocrLang,
-              outputSearchablePdf: true,
-              outputTextFile: false,
-            });
-            break;
-          case 'extractText':
-            res = await engine.extractText(inputs[0], { includePageHeaders: true });
-            break;
-          case 'pdfToWord':
-            res = await engine.pdfToWord(inputs[0], { preserveHeadings: true });
-            break;
-          case 'pdfToExcel':
-            res = await engine.pdfToExcel(inputs[0], { separateSheetsPerPage: true });
-            break;
-          case 'officeToPdf':
-            res = await engine.officeToPdf(inputs[0], { pageSize: 'a4' });
-            break;
-          case 'imageCompress':
-            res = await engine.imageCompress(inputs[0], {
-              maxSizeMB: 1,
-              quality: imgQuality,
+            bitmap.close();
+            if (!calc.valid) throw new Error(calc.error || 'Invalid resize dimensions.');
+            if (calc.isSameSize) {
+              skippedSame += 1;
+              continue;
+            }
+            const res = await engine.imageResize(inp, {
+              width: calc.width,
+              height: calc.height,
+              maintainAspectRatio: false,
               stripExif: true,
+              quality,
+              allowEnlarge: vals.allowEnlarge,
+              preserveFormat: true,
+              jpgBackgroundColor: activeSettings.imageConvertJpgBg,
             });
-            break;
-          case 'imageResize':
-            res = await engine.imageResize(inputs[0], {
-              width: Math.max(64, Number(imgWidth) || 1280),
-              maintainAspectRatio: true,
-              stripExif: true,
-            });
-            break;
-          case 'imageConvert':
-            res = await engine.imageConvert(inputs[0], {
-              targetFormat: imgFormat,
-              quality: 0.92,
-              stripExif: true,
-            });
-            break;
-          case 'removeBackground':
-            res = await engine.removeBackground(inputs[0], { model: 'isnet_quint8' });
-            break;
-          default:
-            throw new Error(`Unsupported quick ring tool: ${toolId}`);
+            const outFile = res.files[0];
+            if (!outFile) continue;
+            savedPath = await platform.saveOutputBesideOriginal(
+              readPaths[i],
+              `_${calc.width}x${calc.height}`,
+              outFile,
+              activeSettings.outputFolderMode,
+              activeSettings.customOutputFolder,
+            );
+            savedDisplayName = savedPath.split(/[\\/]/).pop() || outFile.name;
+            done += 1;
+          }
+          if (done === 0 && skippedSame > 0) {
+            throw new Error('Requested size matches the original image — no copy was written.');
+          }
+          summary =
+            inputs.length > 1
+              ? `Resized ${done} image(s)${skippedSame > 0 ? ` (${skippedSame} unchanged)` : ''}.`
+              : `Saved ${savedDisplayName}.`;
+          await persistLastUsed('imageResize', {
+            mode: vals.resizeMode,
+            value: vals.resizeValue,
+            keepAspectRatio: vals.keepAspectRatio,
+            allowEnlarge: vals.allowEnlarge,
+          });
+        } else {
+          let res: EngineResult;
+          const resolvedFormat: 'png' | 'jpg' | 'webp' =
+            toolId === 'imageToPng'
+              ? 'png'
+              : toolId === 'imageToJpg'
+                ? 'jpg'
+                : toolId === 'imageToWebp'
+                  ? 'webp'
+                  : vals.imgFormat;
+
+          switch (toolId) {
+            case 'merge': {
+              // Support mixed PDFs + images -> merge into one PDF
+              const pdfInputs: EngineFileInput[] = [];
+              for (const inp of inputs) {
+                if (detectFileKind(inp.name, inp.mimeType) === 'image') {
+                  const imgPdf = await engine.imagesToPdf([inp], {
+                    pageSize: 'a4',
+                    marginPt: 16,
+                    orientation: 'auto',
+                  });
+                  if (imgPdf.files[0]) {
+                    pdfInputs.push({
+                      name: imgPdf.files[0].name,
+                      mimeType: 'application/pdf',
+                      bytes: imgPdf.files[0].bytes,
+                    });
+                  }
+                } else {
+                  pdfInputs.push(inp);
+                }
+              }
+              res = await engine.merge(pdfInputs, { bookmarkFilenames: true });
+              break;
+            }
+            case 'split':
+              res = await engine.split(inputs[0], {
+                mode: vals.splitMode,
+                ranges: vals.splitRanges,
+                bundleAsZip: true,
+              });
+              await persistLastUsed('split', {
+                ranges: vals.splitRanges,
+                mode: vals.splitMode,
+              });
+              break;
+            case 'deletePages': {
+              const doc = await PDFDocument.load(inputs[0].bytes);
+              const parsed = parsePageRangeSpec(vals.splitRanges, doc.getPageCount());
+              if (!parsed.valid) throw new Error(parsed.error || 'Invalid pages.');
+              res = await engine.deletePages(inputs[0], { pagesToDelete: parsed.pages });
+              break;
+            }
+            case 'rotate': {
+              const rp = vals.rotatePages.trim().toLowerCase();
+              if (!rp || rp === 'all') {
+                res = await engine.rotate(inputs[0], { angle: vals.rotateAngle, scope: 'all' });
+              } else {
+                const doc = await PDFDocument.load(inputs[0].bytes);
+                const parsed = parsePageRangeSpec(vals.rotatePages, doc.getPageCount());
+                if (!parsed.valid) throw new Error(parsed.error || 'Invalid pages.');
+                res = await engine.rotate(inputs[0], {
+                  angle: vals.rotateAngle,
+                  scope: 'selected',
+                  pages: parsed.pages,
+                });
+              }
+              break;
+            }
+            case 'compress':
+              res = await engine.compress(inputs[0], { level: vals.compressLevel });
+              await persistLastUsed('compress', { level: vals.compressLevel });
+              break;
+            case 'imagesToPdf':
+              res = await engine.imagesToPdf(inputs, {
+                pageSize: 'a4',
+                marginPt: 20,
+                orientation: 'auto',
+              });
+              break;
+            case 'pdfToImages':
+              res = await engine.pdfToImages(inputs[0], {
+                format: 'png',
+                dpi: 150,
+                bundleAsZip: true,
+              });
+              break;
+            case 'protect':
+              res = await engine.protect(inputs[0], {
+                userPassword: vals.password,
+                allowPrint: vals.allowPrint,
+                allowCopy: vals.allowCopy,
+                allowModify: vals.allowModify,
+              });
+              break;
+            case 'unlock':
+              res = await engine.unlock(inputs[0], { password: vals.password });
+              break;
+            case 'watermark':
+              res = await engine.watermark(inputs[0], {
+                kind: 'text',
+                text: vals.watermarkText || 'CONFIDENTIAL',
+                opacity: vals.watermarkOpacity,
+                angle: 35,
+                position: 'center',
+              });
+              await persistLastUsed('watermark', {
+                text: vals.watermarkText,
+                opacity: vals.watermarkOpacity,
+              });
+              break;
+            case 'pageNumbers':
+              res = await engine.pageNumbers(inputs[0], {
+                position: 'bottom-center',
+                format: 'page-of-total',
+                startNumber: 1,
+                fontSize: 11,
+                marginPt: 24,
+              });
+              break;
+            case 'flatten':
+              res = await engine.flatten(inputs[0], { flattenForms: true });
+              break;
+            case 'ocr':
+              res = await engine.ocr(inputs[0], {
+                language: vals.ocrLang,
+                outputSearchablePdf: true,
+                outputTextFile: false,
+              });
+              await persistLastUsed('ocr', { language: vals.ocrLang });
+              break;
+            case 'extractText':
+              res = await engine.extractText(inputs[0], { includePageHeaders: true });
+              break;
+            case 'pdfToWord':
+              res = await engine.pdfToWord(inputs[0], { preserveHeadings: true });
+              break;
+            case 'pdfToExcel':
+              res = await engine.pdfToExcel(inputs[0], { separateSheetsPerPage: true });
+              break;
+            case 'officeToPdf':
+              res = await engine.officeToPdf(inputs[0], { pageSize: 'a4' });
+              break;
+            case 'imageCompress':
+              res = await engine.imageCompress(inputs[0], {
+                maxSizeMB: 1,
+                quality: vals.imgQuality,
+                stripExif: true,
+              });
+              break;
+            case 'imageConvert':
+            case 'imageToPng':
+            case 'imageToJpg':
+            case 'imageToWebp':
+              res = await engine.imageConvert(inputs[0], {
+                targetFormat: resolvedFormat,
+                quality: Math.max(0.1, Math.min(1, activeSettings.imageConvertQuality / 100)),
+                stripExif: true,
+                backgroundColor: activeSettings.imageConvertJpgBg,
+              });
+              break;
+            case 'removeBackground':
+              res = await engine.removeBackground(inputs[0], { model: 'isnet_quint8' });
+              break;
+            default:
+              throw new Error(`Unsupported quick ring tool: ${toolId}`);
+          }
+
+          const outFile = res.files[0];
+          if (!outFile) throw new Error('Operation produced no output file.');
+          const suffix = OUTPUT_SUFFIX[toolId] ?? '';
+          savedPath = await platform.saveOutputBesideOriginal(
+            readPaths[0],
+            suffix,
+            outFile,
+            activeSettings.outputFolderMode,
+            activeSettings.customOutputFolder,
+          );
+          savedDisplayName = savedPath.split(/[\\/]/).pop() || outFile.name;
+          summary = res.summary;
         }
 
-        const outFile = res.files[0];
-        if (!outFile) {
-          throw new Error('Operation produced no output file.');
-        }
+        // Clear password fields immediately after use
+        setPopoverValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
 
-        const suffix = OUTPUT_SUFFIX[toolId] || '_output';
-        const savedPath = await platform.saveOutputBesideOriginal(
-          paths[0],
-          suffix,
-          outFile,
-          activeSettings.outputFolderMode,
-          activeSettings.customOutputFolder,
-        );
-
-        await platform.recordRingDropResult?.(toolId, `ok: ${savedPath}`);
-
-        if (activeSettings.openFolderAfterDone) {
+        await platform.recordRingDropResult?.(toolId, `ok: ${savedDisplayName}`, optionNames);
+        if (activeSettings.openFolderAfterDone && savedPath) {
           await platform.showInFolder(savedPath);
         }
 
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
-        await platform.setOverlayFocusable(true).catch(() => {});
+        await platform.setOverlayState?.('result', false).catch(() => {});
         setPopoverToolId(null);
+        resultShownAtMsRef.current = Date.now();
         setToast({
           savedPath,
-          fileName: savedPath.split(/[\\/]/).pop() || outFile.name,
-          summary: res.summary,
+          fileName: savedDisplayName,
+          summary,
         });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Processing failed.';
-        await platform.recordRingDropResult?.(toolId, `error: ${msg}`);
+        const msg = formatFriendlyRingError(err);
+        await platform.recordRingDropResult?.(toolId, `error: ${msg}`, optionNames);
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
-        await platform.setOverlayFocusable(true).catch(() => {});
+        await platform.setOverlayState?.('popover-open', false).catch(() => {});
         setErrorMsg(msg);
       } finally {
         setRunning(false);
         setStatusMessage(null);
       }
     },
-    [
-      platform,
-      closeAndReset,
-      splitRanges,
-      rotateAngle,
-      compressLevel,
-      password,
-      watermarkText,
-      ocrLang,
-      imgQuality,
-      imgWidth,
-      imgFormat,
-    ],
+    [platform, openInMainApp, persistLastUsed, buildMainWindowOptions],
   );
 
   const handleSegmentActivated = useCallback(
     async (toolId: RingToolKey, pathsOverride?: string[]) => {
       const targetPaths = pathsOverride ?? sessionRef.current.files;
+      const settings = sessionRef.current.settings;
+      const nextVals = defaultPopoverValues(settings, targetPaths);
 
-      if (PASSWORD_POPOVER_TOOLS.has(toolId)) {
-        droppingRef.current = false;
-        await platform.setOverlayDropping?.(false).catch(() => {});
-        await platform.setOverlayFocusable(true).catch(() => {});
-        setErrorMsg(null);
-        setPopoverToolId(toolId);
-        await platform.recordRingDropResult?.(toolId, 'opened-password-popover');
+      if (FULL_EDITOR_ONLY_TOOLS.has(toolId)) {
+        await openInMainApp(toolId, targetPaths, nextVals);
         return;
       }
 
-      await executeToolOnPaths(toolId, targetPaths);
+      const mode = getEffectiveToolInputMode(settings, toolId);
+      if (mode === 'open-in-app') {
+        await openInMainApp(toolId, targetPaths, nextVals);
+        return;
+      }
+
+      // Direct image conversion targets (when not "ask") run immediately without a popover
+      const shouldAskImageFormat =
+        toolId === 'imageConvert' && settings.imageConvertTarget === 'ask';
+
+      if (
+        toolId === 'imageToPng' ||
+        toolId === 'imageToJpg' ||
+        toolId === 'imageToWebp' ||
+        (toolId === 'imageConvert' && !shouldAskImageFormat)
+      ) {
+        await executeToolOnPaths(toolId, targetPaths, nextVals);
+        return;
+      }
+
+      const schema = getRingPopoverSchema(toolId);
+      const shouldOpenPopover =
+        Boolean(schema?.needsPopover) &&
+        mode !== 'defaults' &&
+        // Single PDF merge doesn't need popover
+        !(toolId === 'merge' && targetPaths.length < 2);
+
+      if (shouldOpenPopover || shouldAskImageFormat) {
+        droppingRef.current = false;
+        await platform.setOverlayDropping?.(false).catch(() => {});
+        await platform.setOverlayState?.('popover-open', false).catch(() => {});
+        const focused = await platform.setOverlayFocusable(true).catch(() => false);
+        if (!focused) {
+          // Focus failed fallback: open in main app with file & options prefilled
+          await openInMainApp(toolId, targetPaths, nextVals);
+          return;
+        }
+        lastActivityMsRef.current = Date.now();
+        setPopoverValues(nextVals);
+        setErrorMsg(null);
+        setPopoverToolId(toolId);
+        await platform.recordRingDropResult?.(toolId, 'opened-popover');
+        return;
+      }
+
+      await executeToolOnPaths(toolId, targetPaths, nextVals);
     },
-    [platform, executeToolOnPaths],
+    [platform, openInMainApp, executeToolOnPaths],
   );
 
   const executeToolRef = useRef(executeToolOnPaths);
   const activateSegmentRef = useRef(handleSegmentActivated);
+  const popoverValuesRef = useRef(popoverValues);
   useEffect(() => {
     executeToolRef.current = executeToolOnPaths;
   }, [executeToolOnPaths]);
   useEffect(() => {
     activateSegmentRef.current = handleSegmentActivated;
   }, [handleSegmentActivated]);
+  useEffect(() => {
+    popoverValuesRef.current = popoverValues;
+  }, [popoverValues]);
 
-  // Subscribe once so no Tauri drag-drop enter/over/leave/drop event is lost on state updates
+  // Subscribe ONCE to Tauri overlay events
   useEffect(() => {
     const resolveCssPoint = (ev: {
       x?: number;
@@ -442,6 +842,7 @@ export function DesktopRingOverlay() {
     const unlistenShow = platform.listenOverlayShow?.((payload) => {
       droppingRef.current = false;
       lastHighlightDiagRef.current = null;
+      resultShownAtMsRef.current = null;
       setToast(null);
       setErrorMsg(null);
       setPopoverToolId(null);
@@ -499,7 +900,6 @@ export function DesktopRingOverlay() {
           }
         }
       } else if (ev.type === 'drop') {
-        // DROP MUST WIN: mark dropping synchronously before any leave/hide race
         droppingRef.current = true;
         platform.setOverlayDropping?.(true).catch(() => {});
 
@@ -547,7 +947,6 @@ export function DesktopRingOverlay() {
         platform.recordRingDropResult?.(null, 'dropped-outside');
         closeAndReset('drop-outside');
       } else if (ev.type === 'leave') {
-        // Ignore leave that arrives right before/after a drop
         if (droppingRef.current) return;
         setHighlightedToolId(null);
         setCenterHighlighted(false);
@@ -581,6 +980,9 @@ export function DesktopRingOverlay() {
         ? 'Release to run'
         : 'Drop on a tool';
 
+  const popoverTitle = popoverToolId
+    ? getRingPopoverSchema(popoverToolId)?.title || popoverToolId
+    : '';
   const showErrorCard = Boolean(errorMsg) && !popoverToolId && !toast && !running;
 
   return (
@@ -603,14 +1005,15 @@ export function DesktopRingOverlay() {
             onHoverTool: (id) => setHighlightedToolId(id),
             onSelectTool: (id) => handleSegmentActivated(id),
             onCenterClick: () => {
-              platform.openMainWindow({ paths: session.files }).then(() => closeAndReset('drop-on-center'));
+              platform
+                .openMainWindow({ paths: session.files })
+                .then(() => closeAndReset('drop-on-center'));
             },
             onClose: () => closeAndReset('frontend-close'),
           }}
         />
       )}
 
-      {/* Standalone error feedback if a dropped tool fails */}
       {showErrorCard && (
         <div className="fixed inset-0 flex items-center justify-center p-4">
           <div className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3">
@@ -648,186 +1051,48 @@ export function DesktopRingOverlay() {
         </div>
       )}
 
-      {/* Compact Option Popover near ring center */}
       {popoverToolId && !toast && (
         <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[320px] p-4 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-[var(--color-text)]">
-                Quick Options ({popoverToolId})
-              </h3>
-              <button
-                type="button"
-                onClick={() => closeAndReset('frontend-close')}
-                className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {popoverToolId === 'compress' && (
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['low', 'medium', 'high'] as CompressionLevel[]).map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setCompressLevel(lvl)}
-                    className={`rounded-lg border py-1.5 text-xs font-medium capitalize cursor-pointer ${
-                      compressLevel === lvl
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                        : 'border-[var(--color-border)] text-[var(--color-text)]'
-                    }`}
-                  >
-                    {lvl}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {(popoverToolId === 'protect' || popoverToolId === 'unlock') && (
-              <input
-                type="password"
-                autoFocus
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={popoverToolId === 'protect' ? 'Enter new password' : 'Enter PDF password'}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-              />
-            )}
-
-            {popoverToolId === 'split' && (
-              <input
-                type="text"
-                autoFocus
-                value={splitRanges}
-                onChange={(e) => setSplitRanges(e.target.value)}
-                placeholder="Page ranges, e.g. 1-3, 5"
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-              />
-            )}
-
-            {popoverToolId === 'watermark' && (
-              <input
-                type="text"
-                autoFocus
-                value={watermarkText}
-                onChange={(e) => setWatermarkText(e.target.value)}
-                placeholder="Watermark text"
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-              />
-            )}
-
-            {popoverToolId === 'rotate' && (
-              <div className="grid grid-cols-3 gap-1.5">
-                {([90, 180, 270] as const).map((deg) => (
-                  <button
-                    key={deg}
-                    type="button"
-                    onClick={() => setRotateAngle(deg)}
-                    className={`rounded-lg border py-1.5 text-xs font-medium cursor-pointer ${
-                      rotateAngle === deg
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                        : 'border-[var(--color-border)] text-[var(--color-text)]'
-                    }`}
-                  >
-                    {deg}°
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {popoverToolId === 'ocr' && (
-              <select
-                value={ocrLang}
-                onChange={(e) => setOcrLang(e.target.value as OcrLanguage)}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-              >
-                <option value="eng">English (eng)</option>
-                <option value="hin">Hindi (hin)</option>
-                <option value="guj">Gujarati (guj)</option>
-              </select>
-            )}
-
-            {popoverToolId === 'imageResize' && (
-              <input
-                type="number"
-                value={imgWidth}
-                onChange={(e) => setImgWidth(e.target.value)}
-                placeholder="Max width (px)"
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-              />
-            )}
-
-            {popoverToolId === 'imageConvert' && (
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['png', 'jpg', 'webp'] as const).map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    onClick={() => setImgFormat(fmt)}
-                    className={`rounded-lg border py-1.5 text-xs font-medium uppercase cursor-pointer ${
-                      imgFormat === fmt
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                        : 'border-[var(--color-border)] text-[var(--color-text)]'
-                    }`}
-                  >
-                    {fmt}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {popoverToolId === 'imageCompress' && (
-              <div className="space-y-1">
-                <label className="text-[11px] text-[var(--color-text-muted)]">
-                  Quality: {Math.round(imgQuality * 100)}%
-                </label>
-                <input
-                  type="range"
-                  min={0.2}
-                  max={0.95}
-                  step={0.05}
-                  value={imgQuality}
-                  onChange={(e) => setImgQuality(Number(e.target.value))}
-                  className="w-full accent-[var(--color-primary)]"
-                />
-              </div>
-            )}
-
-            {errorMsg && (
-              <p className="text-[11px] text-red-600 dark:text-red-400">{errorMsg}</p>
-            )}
-
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  platform
-                    .openMainWindow({ toolId: popoverToolId, paths: session.files })
-                    .then(() => closeAndReset('frontend-close'));
-                }}
-                className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline cursor-pointer"
-              >
-                Open full window
-              </button>
-              <button
-                type="button"
-                disabled={running}
-                onClick={() => executeToolRef.current(popoverToolId, session.files)}
-                className="rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-              >
-                {running ? 'Running...' : 'Run'}
-              </button>
-            </div>
-          </div>
+          <RingPopover
+            toolId={popoverToolId}
+            title={popoverTitle}
+            files={session.files}
+            pdfPageCount={pdfPageCount}
+            imageMeta={imageMeta}
+            values={popoverValues}
+            running={running}
+            progressText={statusMessage}
+            errorMsg={errorMsg}
+            onChange={(patch) => setPopoverValues((prev) => ({ ...prev, ...patch }))}
+            onRun={(override) => {
+              const merged = override ? { ...popoverValuesRef.current, ...override } : popoverValuesRef.current;
+              setPopoverValues(merged);
+              executeToolRef.current(popoverToolId, session.files, merged);
+            }}
+            onOpenInApp={() => openInMainApp(popoverToolId, session.files, popoverValuesRef.current)}
+            onClose={() => closeAndReset('cancel')}
+            onActivity={() => {
+              lastActivityMsRef.current = Date.now();
+              platform.recordPopoverActivity?.();
+            }}
+          />
         </div>
       )}
 
-      {/* Result Toast with Open / Show in folder / Undo */}
       {toast && (
         <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3">
+          <div
+            onMouseEnter={() => {
+              setResultHovered(true);
+              platform.setOverlayState?.('result', true);
+            }}
+            onMouseLeave={() => {
+              setResultHovered(false);
+              resultShownAtMsRef.current = Date.now();
+              platform.setOverlayState?.('result', false);
+            }}
+            className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
                 <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
@@ -842,7 +1107,7 @@ export function DesktopRingOverlay() {
               </div>
               <button
                 type="button"
-                onClick={() => closeAndReset('drop-on-segment')}
+                onClick={() => closeAndReset('frontend-close')}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 aria-label="Dismiss"
               >
@@ -853,7 +1118,9 @@ export function DesktopRingOverlay() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => platform.openFilePath(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
+                onClick={() =>
+                  platform.openFilePath(toast.savedPath).then(() => closeAndReset('frontend-close'))
+                }
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
                 <ExternalLink className="w-3 h-3" />
@@ -861,7 +1128,9 @@ export function DesktopRingOverlay() {
               </button>
               <button
                 type="button"
-                onClick={() => platform.showInFolder(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
+                onClick={() =>
+                  platform.showInFolder(toast.savedPath).then(() => closeAndReset('frontend-close'))
+                }
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] cursor-pointer"
               >
                 <FolderOpen className="w-3 h-3" />
@@ -869,7 +1138,9 @@ export function DesktopRingOverlay() {
               </button>
               <button
                 type="button"
-                onClick={() => platform.deleteFileUndo(toast.savedPath).then(() => closeAndReset('drop-on-segment'))}
+                onClick={() =>
+                  platform.deleteFileUndo(toast.savedPath).then(() => closeAndReset('frontend-close'))
+                }
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-red-600 dark:text-red-400 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />

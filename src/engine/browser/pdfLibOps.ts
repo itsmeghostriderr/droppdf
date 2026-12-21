@@ -177,6 +177,28 @@ export async function splitPdfOp(
         bytes: new Uint8Array(bytes),
       });
     }
+  } else if (options.mode === 'per-range') {
+    const { parsePageRangeSpec } = await import('../../utils/ringHelpers');
+    const parsed = parsePageRangeSpec(options.ranges || '1', totalPages);
+    if (!parsed.valid) {
+      throw new Error(parsed.error || 'Invalid page ranges.');
+    }
+    for (let r = 0; r < parsed.ranges.length; r++) {
+      checkAborted(ctx?.signal);
+      const [start, end] = parsed.ranges[r];
+      const doc = await PDFDocument.create();
+      const indices: number[] = [];
+      for (let p = start; p <= end; p++) indices.push(p - 1);
+      const copied = await doc.copyPages(src, indices);
+      for (const p of copied) doc.addPage(p);
+      const bytes = await doc.save();
+      const tag = start === end ? `p${start}` : `p${start}-${end}`;
+      outputs.push({
+        name: `${baseName}_split_${tag}.pdf`,
+        mimeType: 'application/pdf',
+        bytes: new Uint8Array(bytes),
+      });
+    }
   } else {
     const selected =
       options.mode === 'ranges'

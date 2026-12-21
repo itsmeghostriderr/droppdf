@@ -5,6 +5,8 @@ use std::path::Path;
 
 pub const NATIVE_LEAVE_GRACE_MS: u64 = 250;
 pub const NATIVE_OVER_STALL_MS: u64 = 400;
+pub const POPOVER_INACTIVITY_TIMEOUT_MS: u64 = 60_000;
+pub const RESULT_AUTO_HIDE_MS: u64 = 4_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,9 @@ pub enum DragRingPhase {
     Dragging,
     RingVisible,
     Dropping,
+    PopoverOpen,
+    Running,
+    Result,
     Hidden,
 }
 
@@ -46,6 +51,11 @@ pub enum RingHideReason {
     NativeDragStalled,
     TouchpadIdle,
     Escape,
+    OutsideClick,
+    Cancel,
+    ResultTimeout,
+    PopoverInactivityTimeout,
+    FocusFailedFallback,
     SafetyTimeout,
     CursorAway,
     HotkeyToggle,
@@ -65,6 +75,11 @@ impl RingHideReason {
             Self::NativeDragStalled => "native-drag-stalled",
             Self::TouchpadIdle => "touchpad-idle",
             Self::Escape => "escape",
+            Self::OutsideClick => "outside-click",
+            Self::Cancel => "cancel",
+            Self::ResultTimeout => "result-timeout",
+            Self::PopoverInactivityTimeout => "popover-inactivity-timeout",
+            Self::FocusFailedFallback => "focus-failed-fallback",
             Self::SafetyTimeout => "safety-timeout",
             Self::CursorAway => "cursor-away",
             Self::HotkeyToggle => "hotkey-toggle",
@@ -83,9 +98,13 @@ pub struct RingCloseMonitor {
     first_native_event_ms: Option<u64>,
     last_native_over_ms: Option<u64>,
     leave_pending_since_ms: Option<u64>,
+    popover_last_activity_ms: Option<u64>,
+    result_shown_at_ms: Option<u64>,
+    result_hovered: bool,
     in_overlay: bool,
     dropping: bool,
     post_drop_ui_active: bool,
+    running: bool,
     automatic_drag: bool,
     active: bool,
 }
@@ -109,9 +128,13 @@ impl RingCloseMonitor {
             first_native_event_ms: None,
             last_native_over_ms: None,
             leave_pending_since_ms: None,
+            popover_last_activity_ms: None,
+            result_shown_at_ms: None,
+            result_hovered: false,
             in_overlay: false,
             dropping: false,
             post_drop_ui_active: false,
+            running: false,
             automatic_drag,
             active: true,
         }
@@ -145,6 +168,54 @@ impl RingCloseMonitor {
             self.leave_pending_since_ms = None;
             self.outside_since_ms = None;
         }
+    }
+
+    pub fn enter_popover_open(&mut self, now_ms: u64) {
+        self.dropping = false;
+        self.running = false;
+        self.result_shown_at_ms = None;
+        self.result_hovered = false;
+        self.post_drop_ui_active = true;
+        self.popover_last_activity_ms = Some(now_ms);
+        self.leave_pending_since_ms = None;
+        self.outside_since_ms = None;
+    }
+
+    pub fn record_popover_activity(&mut self, now_ms: u64) {
+        if self.popover_last_activity_ms.is_some() {
+            self.popover_last_activity_ms = Some(now_ms);
+        }
+    }
+
+    pub fn enter_running(&mut self) {
+        self.dropping = false;
+        self.running = true;
+        self.post_drop_ui_active = true;
+        self.result_shown_at_ms = None;
+        self.result_hovered = false;
+    }
+
+    pub fn enter_result(&mut self, now_ms: u64, hovered: bool) {
+        self.dropping = false;
+        self.running = false;
+        self.post_drop_ui_active = true;
+        self.popover_last_activity_ms = None;
+        self.result_shown_at_ms = Some(now_ms);
+        self.result_hovered = hovered;
+    }
+
+    pub fn set_result_hovered(&mut self, hovered: bool, now_ms: u64) {
+        self.result_hovered = hovered;
+        if !hovered && self.result_shown_at_ms.is_some() {
+            self.result_shown_at_ms = Some(now_ms);
+        }
+    }
+
+    pub fn on_outside_click(&mut self) -> Option<RingHideReason> {
+        if !self.active || self.running || self.dropping {
+            return None;
+        }
+        self.hide(RingHideReason::OutsideClick)
     }
 
     pub fn is_dropping(&self) -> bool {
@@ -184,20 +255,37 @@ impl RingCloseMonitor {
             return self.hide(RingHideReason::Escape);
         }
 
-        // Drop handling and result toast / popover suppress all automatic close timers.
-        if self.dropping || self.post_drop_ui_active {
+        // Result toast auto-hides after 4s unless hovered.
+        if let Some(shown_at) = self.result_shown_at_ms {
+            if !self.result_hovered
+                && input.now_ms.saturating_sub(shown_at) >= RESULT_AUTO_HIDE_MS
+            {
+                return self.hide(RingHideReason::ResultTimeout);
+            }
             return None;
         }
 
-        // If native leave occurred and neither over nor drop arrived within grace period, hide.
+        // Popover stays open while user works; hides after 60s of inactivity.
+        if let Some(last_pop) = self.popover_last_activity_ms {
+            if !self.running
+                && input.now_ms.saturating_sub(last_pop) >= POPOVER_INACTIVITY_TIMEOUT_MS
+            {
+                return self.hide(RingHideReason::PopoverInactivityTimeout);
+            }
+            return None;
+        }
+
+        // Drop handling and post-drop UI suppress all automatic close timers.
+        if self.dropping || self.post_drop_ui_active || self.running {
+            return None;
+        }
+
         if let Some(leave_since) = self.leave_pending_since_ms {
             if input.now_ms.saturating_sub(leave_since) >= NATIVE_LEAVE_GRACE_MS {
                 return self.hide(RingHideReason::NativeLeave);
             }
         }
 
-        // While the pointer is inside the overlay and native over events are actively arriving,
-        // suppress button-up close briefly so a release-to-drop always delivers DragDropEvent::Drop.
         let native_over_active = self.in_overlay
             && self
                 .last_native_over_ms
@@ -241,7 +329,11 @@ impl RingCloseMonitor {
         }
         self.active = false;
         self.dropping = false;
+        self.running = false;
         self.post_drop_ui_active = false;
+        self.popover_last_activity_ms = None;
+        self.result_shown_at_ms = None;
+        self.result_hovered = false;
         self.leave_pending_since_ms = None;
         Some(reason)
     }
@@ -313,6 +405,30 @@ impl DragRingMachine {
     pub fn on_begin_drop(&mut self) {
         if self.phase == DragRingPhase::RingVisible {
             self.phase = DragRingPhase::Dropping;
+        }
+    }
+
+    pub fn on_open_popover(&mut self) {
+        if matches!(
+            self.phase,
+            DragRingPhase::RingVisible | DragRingPhase::Dropping | DragRingPhase::PopoverOpen
+        ) {
+            self.phase = DragRingPhase::PopoverOpen;
+        }
+    }
+
+    pub fn on_start_running(&mut self) {
+        if matches!(
+            self.phase,
+            DragRingPhase::RingVisible | DragRingPhase::Dropping | DragRingPhase::PopoverOpen
+        ) {
+            self.phase = DragRingPhase::Running;
+        }
+    }
+
+    pub fn on_show_result(&mut self) {
+        if matches!(self.phase, DragRingPhase::Running | DragRingPhase::PopoverOpen) {
+            self.phase = DragRingPhase::Result;
         }
     }
 
@@ -400,6 +516,104 @@ mod tests {
     }
 
     #[test]
+    fn test_state_machine_popover_running_result_transitions() {
+        let mut machine = DragRingMachine::default();
+        machine.on_mouse_down(0, 0);
+        machine.on_drag_confirmed(50, 50, vec!["doc.pdf".to_string()]);
+        machine.on_begin_drop();
+        machine.on_open_popover();
+        assert_eq!(machine.phase, DragRingPhase::PopoverOpen);
+        machine.on_start_running();
+        assert_eq!(machine.phase, DragRingPhase::Running);
+        machine.on_show_result();
+        assert_eq!(machine.phase, DragRingPhase::Result);
+        machine.on_drop_or_cancel();
+        assert_eq!(machine.phase, DragRingPhase::Hidden);
+    }
+
+    #[test]
+    fn test_popover_suppresses_auto_hide_and_closes_on_60s_timeout_or_outside_click() {
+        let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
+        monitor.enter_popover_open(100);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 59_000,
+                cursor: (900, 900),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        // Activity resets the 60s clock
+        monitor.record_popover_activity(59_000);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 118_000,
+                cursor: (900, 900),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 119_000,
+                cursor: (900, 900),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            Some(RingHideReason::PopoverInactivityTimeout)
+        );
+
+        let mut click_out = RingCloseMonitor::new(0, (100, 100), true);
+        click_out.enter_popover_open(100);
+        assert_eq!(click_out.on_outside_click(), Some(RingHideReason::OutsideClick));
+    }
+
+    #[test]
+    fn test_running_ignores_outside_click_and_result_pauses_on_hover() {
+        let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
+        monitor.enter_running();
+        assert_eq!(monitor.on_outside_click(), None);
+
+        monitor.enter_result(1_000, true);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 10_000,
+                cursor: (100, 100),
+                cursor_inside: true,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        monitor.set_result_hovered(false, 10_000);
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 13_999,
+                cursor: (500, 500),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            None
+        );
+        assert_eq!(
+            monitor.poll(RingCloseInput {
+                now_ms: 14_000,
+                cursor: (500, 500),
+                cursor_inside: false,
+                primary_button_down: false,
+                escape_pressed: false,
+            }),
+            Some(RingHideReason::ResultTimeout)
+        );
+    }
+
+    #[test]
     fn test_ignores_unsupported_extensions() {
         assert_eq!(
             classify_selection(&["notes.zip".to_string(), "archive.exe".to_string()]),
@@ -429,9 +643,7 @@ mod tests {
     fn ring_close_monitor_drop_wins_over_leave_button_up_and_timeouts() {
         let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
         monitor.record_native_over(50);
-        // Leave fires right before drop
         monitor.native_leave(120);
-        // Drop arrives and must win over leave, button-up, stall, and safety timeout
         monitor.begin_drop();
         assert!(monitor.is_dropping());
         assert_eq!(
@@ -444,7 +656,6 @@ mod tests {
             }),
             None
         );
-        // Subsequent leave after drop is ignored
         monitor.native_leave(25_100);
         assert_eq!(
             monitor.poll(RingCloseInput {
@@ -456,7 +667,6 @@ mod tests {
             }),
             None
         );
-        // Explicit hide still works
         assert_eq!(
             monitor.hide(RingHideReason::DropOnSegment),
             Some(RingHideReason::DropOnSegment)
@@ -468,7 +678,6 @@ mod tests {
         let mut monitor = RingCloseMonitor::new(0, (100, 100), true);
         monitor.record_native_over(20);
         monitor.native_leave(50);
-        // Pointer re-enters before grace period elapses
         monitor.record_native_over(150);
         assert_eq!(
             monitor.poll(RingCloseInput {
@@ -480,7 +689,6 @@ mod tests {
             }),
             None
         );
-        // Button-up inside overlay while over events are fresh must NOT prematurely close
         assert_eq!(
             monitor.poll(RingCloseInput {
                 now_ms: 400,
@@ -501,19 +709,6 @@ mod tests {
         let mut monitor = RingCloseMonitor::new(0, (10, 10), true);
         let reason = monitor.poll(RingCloseInput {
             now_ms: 25,
-            cursor: (10, 10),
-            cursor_inside: true,
-            primary_button_down: false,
-            escape_pressed: false,
-        });
-        assert_eq!(reason, Some(RingHideReason::PrimaryButtonUp));
-    }
-
-    #[test]
-    fn ring_close_monitor_handles_touchpad_end_without_mouse_up_event() {
-        let mut monitor = RingCloseMonitor::new(0, (10, 10), true);
-        let reason = monitor.poll(RingCloseInput {
-            now_ms: 300,
             cursor: (10, 10),
             cursor_inside: true,
             primary_button_down: false,

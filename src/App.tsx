@@ -7,11 +7,17 @@ import { RadialDropRing } from './components/RadialDropRing';
 import { ResultsDrawer } from './components/ResultsDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { toRingToolDefinition } from './config/ringSettings';
+import { EncodeExternalDialog } from './encode/EncodeExternalDialog';
 import { isTauriRuntime } from './engine/native';
 import type { ToolId } from './engine/types';
 import { TRANSLATIONS } from './i18n/translations';
 import { getPlatform } from './platform';
 import { useAppStore } from './store/useAppStore';
+import {
+  createWorkFileFromDesktopPath,
+  createWorkFileFromFile,
+  useWorkspaceStore,
+} from './store/useWorkspaceStore';
 import { filesToEngineInputs } from './utils/fileUtils';
 
 const LazyLandingPage = lazy(() =>
@@ -35,8 +41,11 @@ const LazySelfTestPage = lazy(() =>
 const LazyDocsPage = lazy(() =>
   import('./components/DocsPage').then((m) => ({ default: m.DocsPage })),
 );
+const LazyEncodeRoute = lazy(() =>
+  import('./encode/EncodeRoute').then((m) => ({ default: m.EncodeRoute })),
+);
 
-type AppRoute = '/' | '/app' | '/docs' | '/simulate-ring' | '/selftest';
+type AppRoute = '/' | '/app' | '/docs' | '/encode' | '/simulate-ring' | '/selftest';
 
 function isStandaloneOrDesktop(): boolean {
   if (typeof window === 'undefined') return false;
@@ -51,6 +60,7 @@ function isStandaloneOrDesktop(): boolean {
 function resolveRoute(pathname: string): AppRoute {
   if (import.meta.env.DEV && pathname === '/selftest') return '/selftest';
   if (pathname === '/docs') return '/docs';
+  if (pathname === '/encode' || pathname.startsWith('/encode/')) return '/encode';
   if (pathname === '/simulate-ring') return '/simulate-ring';
   if (pathname === '/app') return '/app';
   if (pathname === '/' && isStandaloneOrDesktop()) return '/app';
@@ -89,6 +99,7 @@ export default function App() {
   );
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
+  const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
   const dragCounter = useRef(0);
   const t = TRANSLATIONS[language];
 
@@ -99,6 +110,14 @@ export default function App() {
     }
     setRoute(nextPath);
   }, []);
+
+  const handleOpenEncode = useCallback(() => {
+    if (isStandaloneOrDesktop()) {
+      setEncodeDialogOpen(true);
+      return;
+    }
+    navigateTo('/encode');
+  }, [navigateTo]);
 
   // Redirect standalone PWA / Tauri root '/' directly to '/app' and restore static 404 SPA redirects
   useEffect(() => {
@@ -149,37 +168,78 @@ export default function App() {
       openRing(window.innerWidth / 2, window.innerHeight / 2, []);
     });
 
-    const handleLaunchPaths = async (paths: string[], toolKey?: string | null) => {
-      if (paths.length > 0 && platform.readFilesFromPaths) {
-        const files = await platform.readFilesFromPaths(paths);
-        if (files.length > 0) {
-          const inputs = await filesToEngineInputs(files);
-          navigateTo('/app', true);
-          if (toolKey) {
-            const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
-            openTool(def.id, inputs);
-          } else {
-            openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
-          }
-          return;
+    const handleLaunchPaths = async (
+      paths: string[],
+      toolKey?: string | null,
+      options?: Record<string, unknown>,
+    ) => {
+      const wsStore = useWorkspaceStore.getState();
+      let resolvedToolId: ToolId | null = null;
+      if (toolKey) {
+        resolvedToolId = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]).id;
+        if (options && Object.keys(options).length > 0) {
+          wsStore.setPendingToolOptions(resolvedToolId, options);
         }
       }
-      if (toolKey) {
-        const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
+
+      if (paths.length > 0) {
+        // Put desktop paths directly into the shared workspace store (read on demand by the tool)
+        const workFiles = paths.map((p) => createWorkFileFromDesktopPath(p));
+        const byKind = new Map<typeof workFiles[number]['kind'], typeof workFiles>();
+        for (const wf of workFiles) {
+          const arr = byKind.get(wf.kind) || [];
+          arr.push(wf);
+          byKind.set(wf.kind, arr);
+        }
+        for (const [kind, list] of byKind.entries()) {
+          wsStore.setCurrent(kind, list);
+        }
+
+        if (platform.readFilesFromPaths) {
+          try {
+            const files = await platform.readFilesFromPaths(paths);
+            if (files.length > 0) {
+              const inputs = await filesToEngineInputs(files);
+              navigateTo('/app', true);
+              if (resolvedToolId) {
+                openTool(resolvedToolId, inputs);
+              } else {
+                openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
+              }
+              return;
+            }
+          } catch {
+            // Fall through and still open the tool so workspace card can show "File not found"
+          }
+        }
+      }
+
+      if (resolvedToolId) {
         navigateTo('/app', true);
-        openTool(def.id);
+        openTool(resolvedToolId, []);
       }
     };
 
     if (platform.getInitialLaunchRequest) {
       platform.getInitialLaunchRequest().then((req) => {
         if (req.paths.length > 0 || req.toolId) {
-          handleLaunchPaths(req.paths, req.toolId);
+          handleLaunchPaths(req.paths, req.toolId, req.options);
         }
       });
     } else {
       platform.getInitialLaunchFiles().then(async (files) => {
         if (files.length > 0) {
+          const wsStore = useWorkspaceStore.getState();
+          const wfList = files.map((f) => createWorkFileFromFile(f));
+          const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
+          for (const wf of wfList) {
+            const arr = byKind.get(wf.kind) || [];
+            arr.push(wf);
+            byKind.set(wf.kind, arr);
+          }
+          for (const [kind, list] of byKind.entries()) {
+            wsStore.setCurrent(kind, list);
+          }
           const inputs = await filesToEngineInputs(files);
           navigateTo('/app', true);
           openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
@@ -194,7 +254,11 @@ export default function App() {
         setSettingsOpen(true);
         return;
       }
-      await handleLaunchPaths(payload.paths || [], payload.toolId);
+      await handleLaunchPaths(payload.paths || [], payload.toolId, payload.options);
+    });
+
+    const unlistenOpenTool = platform.listenOpenToolWithFiles?.(async (payload) => {
+      await handleLaunchPaths(payload.paths || [], payload.toolId, payload.options);
     });
 
     if (isTauriRuntime()) {
@@ -208,6 +272,7 @@ export default function App() {
     return () => {
       unregisterHotkey();
       unlistenOpen?.();
+      unlistenOpenTool?.();
     };
   }, [isOverlayWindow, openRing, openTool, navigateTo, setSettingsOpen, setSettingsTab]);
 
@@ -240,7 +305,24 @@ export default function App() {
       e.preventDefault();
       dragCounter.current = 0;
       setIsDraggingOver(false);
-      const inputs = await filesToEngineInputs(e.dataTransfer.files);
+      const rawFiles = Array.from(e.dataTransfer.files);
+      const wsStore = useWorkspaceStore.getState();
+      const wfList = rawFiles.map((f) => createWorkFileFromFile(f));
+      const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
+      for (const wf of wfList) {
+        const arr = byKind.get(wf.kind) || [];
+        arr.push(wf);
+        byKind.set(wf.kind, arr);
+      }
+      const isMultiRoute = route === '/app' && (activeToolId === 'merge' || activeToolId === 'imagesToPdf');
+      for (const [kind, list] of byKind.entries()) {
+        if (isMultiRoute && (kind === 'pdf' || kind === 'image')) {
+          wsStore.addToCurrent(kind, list);
+        } else {
+          wsStore.setCurrent(kind, list);
+        }
+      }
+      const inputs = await filesToEngineInputs(rawFiles);
       if (route === '/app' && activeToolId) {
         addStagedFiles(inputs);
       } else {
@@ -300,6 +382,14 @@ export default function App() {
     );
   }
 
+  if (route === '/encode') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyEncodeRoute onBackToApp={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')} />
+      </Suspense>
+    );
+  }
+
   return (
     <>
       {route === '/' && (
@@ -311,6 +401,7 @@ export default function App() {
             }}
             onOpenTool={handleOpenToolFromLanding}
             onOpenDocs={() => navigateTo('/docs')}
+            onOpenEncode={handleOpenEncode}
           />
         </Suspense>
       )}
@@ -420,6 +511,13 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleOpenEncode}
+                  className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.encode.navLabel}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOnboardingStep(0)}
                   className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -464,6 +562,9 @@ export default function App() {
                 <button type="button" onClick={() => navigateTo('/docs')} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navDocs}
                 </button>
+                <button type="button" onClick={handleOpenEncode} className="hover:text-[var(--color-text)] cursor-pointer">
+                  {t.encode.navLabel}
+                </button>
               </div>
             </div>
           </div>
@@ -505,6 +606,12 @@ export default function App() {
       />
       <ResultsDrawer />
       <OfflineStatusNotice />
+      {encodeDialogOpen && (
+        <EncodeExternalDialog
+          open={encodeDialogOpen}
+          onClose={() => setEncodeDialogOpen(false)}
+        />
+      )}
     </>
   );
 }

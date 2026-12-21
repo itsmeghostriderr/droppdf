@@ -2,14 +2,19 @@ import { saveAs } from 'file-saver';
 import {
   DEFAULT_RING_SETTINGS,
   normalizeRingSettings,
+  readExtraRingSettings,
+  writeExtraRingSettings,
   type RingDiagnostics,
   type RingSettings,
   type RingToolKey,
 } from '../config/ringSettings';
 import type { OutputFile } from '../engine/types';
+import { stripPasswordsFromObject } from '../utils/ringHelpers';
 import type {
   LaunchRequestPayload,
+  OpenToolWithFilesPayload,
   OverlayDragPayload,
+  OverlayStateKind,
   PlatformBridge,
   RingOverlayShowPayload,
 } from './types';
@@ -64,8 +69,15 @@ function listenTauriEvent<T>(eventName: string, handler: (payload: T) => void): 
   };
 }
 
+function mergeWithExtra(raw: unknown): RingSettings {
+  const extra = readExtraRingSettings();
+  const base = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return normalizeRingSettings({ ...base, ...extra });
+}
+
 export class TauriPlatformBridge implements PlatformBridge {
   readonly isDesktop = true;
+  private settingsListeners = new Set<(settings: RingSettings) => void>();
 
   async saveFile(file: OutputFile): Promise<void> {
     try {
@@ -132,18 +144,22 @@ export class TauriPlatformBridge implements PlatformBridge {
   async getRingSettings(): Promise<RingSettings> {
     try {
       const raw = await invokeTauri<RingSettings>('platform_get_ring_settings');
-      return normalizeRingSettings(raw);
+      return mergeWithExtra(raw);
     } catch {
-      return DEFAULT_RING_SETTINGS;
+      return mergeWithExtra(DEFAULT_RING_SETTINGS);
     }
   }
 
   async saveRingSettings(settings: RingSettings): Promise<RingSettings> {
     const normalized = normalizeRingSettings(settings);
+    // Persist extra Part 2 fields (never passwords) in shared origin localStorage so settings_store.rs stays untouched.
+    writeExtraRingSettings(normalized);
     const saved = await invokeTauri<RingSettings>('platform_save_ring_settings', {
       settings: normalized,
     });
-    return normalizeRingSettings(saved);
+    const merged = mergeWithExtra(saved);
+    this.settingsListeners.forEach((fn) => fn(merged));
+    return merged;
   }
 
   async getRingDiagnostics(): Promise<RingDiagnostics> {
@@ -174,32 +190,81 @@ export class TauriPlatformBridge implements PlatformBridge {
     toolId?: RingToolKey;
     paths?: string[];
     openSettingsRing?: boolean;
+    options?: Record<string, unknown>;
   }): Promise<void> {
+    const safeOptions = options?.options ? stripPasswordsFromObject(options.options) : null;
     await invokeTauri<void>('platform_open_main_window', {
       toolId: options?.toolId ?? null,
       paths: options?.paths ?? [],
       openSettingsRing: options?.openSettingsRing ?? false,
+      options: safeOptions,
     });
+  }
+
+  async fileExists(path: string): Promise<boolean> {
+    if (!path) return false;
+    try {
+      return await invokeTauri<boolean>('platform_file_exists', { path });
+    } catch {
+      try {
+        await invokeTauri('platform_read_file_path', { path });
+        return true;
+      } catch {
+        return false;
+      }
+    }
   }
 
   async hideOverlayWindow(reason = 'frontend-close'): Promise<void> {
     await invokeTauri<void>('platform_hide_overlay_window', { reason });
   }
 
-  async setOverlayFocusable(focusable: boolean): Promise<void> {
-    await invokeTauri<void>('platform_set_overlay_focusable', { focusable });
+  async setOverlayFocusable(focusable: boolean): Promise<boolean> {
+    try {
+      const ok = await invokeTauri<boolean>('platform_set_overlay_focusable', { focusable });
+      return typeof ok === 'boolean' ? ok : true;
+    } catch {
+      return false;
+    }
   }
 
   async setOverlayDropping(dropping: boolean): Promise<void> {
     await invokeTauri<void>('platform_set_overlay_dropping', { dropping });
   }
 
+  async setOverlayState(state: OverlayStateKind, resultHovered = false): Promise<void> {
+    await invokeTauri<void>('platform_set_overlay_state', { state, resultHovered }).catch(() => {});
+  }
+
+  async recordPopoverActivity(): Promise<void> {
+    await invokeTauri<void>('platform_record_popover_activity').catch(() => {});
+  }
+
   async recordRingHighlight(segment: string | null): Promise<void> {
     await invokeTauri<void>('platform_record_ring_highlight', { segment }).catch(() => {});
   }
 
-  async recordRingDropResult(tool: string | null, result: string): Promise<void> {
-    await invokeTauri<void>('platform_record_ring_drop_result', { tool, result }).catch(() => {});
+  async recordRingDropResult(
+    tool: string | null,
+    result: string,
+    optionNames?: string[],
+  ): Promise<void> {
+    const safeNames = optionNames
+      ? optionNames.filter((n) => !/pass|pwd|secret|token/i.test(n))
+      : null;
+    await invokeTauri<void>('platform_record_ring_drop_result', {
+      tool,
+      result,
+      optionNames: safeNames,
+    }).catch(() => {});
+  }
+
+  async recordOpenInApp(toolId: string, optionNames: string[]): Promise<void> {
+    const safeNames = optionNames.filter((n) => !/pass|pwd|secret|token/i.test(n));
+    await invokeTauri<void>('platform_record_open_in_app', {
+      toolId,
+      optionNames: safeNames,
+    }).catch(() => {});
   }
 
   async saveOutputBesideOriginal(
@@ -236,16 +301,32 @@ export class TauriPlatformBridge implements PlatformBridge {
   }
 
   listenRingSettingsChanged(handler: (settings: RingSettings) => void): () => void {
-    return listenTauriEvent<RingSettings>('droppdf://ring-settings-changed', (raw) => {
-      handler(normalizeRingSettings(raw));
+    this.settingsListeners.add(handler);
+    const unlistenTauri = listenTauriEvent<RingSettings>('droppdf://ring-settings-changed', (raw) => {
+      handler(mergeWithExtra(raw));
     });
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'droppdf.ringSettings.v2.extra') {
+        this.getRingSettings().then(handler).catch(() => {});
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorage);
+    }
+    return () => {
+      this.settingsListeners.delete(handler);
+      unlistenTauri();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorage);
+      }
+    };
   }
 
   listenOverlayShow(handler: (payload: RingOverlayShowPayload) => void): () => void {
     return listenTauriEvent<RingOverlayShowPayload>('droppdf://ring-overlay-show', (raw) => {
       handler({
         ...raw,
-        settings: normalizeRingSettings(raw.settings),
+        settings: mergeWithExtra(raw.settings),
       });
     });
   }
@@ -263,8 +344,13 @@ export class TauriPlatformBridge implements PlatformBridge {
       toolId?: RingToolKey;
       paths?: string[];
       openSettingsRing?: boolean;
+      options?: Record<string, unknown>;
     }) => void,
   ): () => void {
     return listenTauriEvent('droppdf://main-open-request', handler);
+  }
+
+  listenOpenToolWithFiles(handler: (payload: OpenToolWithFilesPayload) => void): () => void {
+    return listenTauriEvent<OpenToolWithFilesPayload>('open-tool-with-files', handler);
   }
 }

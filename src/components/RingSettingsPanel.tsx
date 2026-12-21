@@ -23,6 +23,7 @@ import {
   reorderRingTools,
   RING_MAX_SEGMENTS,
   RING_SIZE_RADII,
+  type ImageConvertTargetSetting,
   type RingDiagnostics,
   type RingFileGroup,
   type RingPresetId,
@@ -30,9 +31,18 @@ import {
   type RingSizePreset,
   type RingToolKey,
   type RingTriggerMode,
+  getEffectiveToolInputMode,
   toggleRingToolInGroup,
 } from '../config/ringSettings';
+import {
+  canRunToolWithDefaults,
+  MULTI_FILE_EXTRA_OPTIONS,
+  type MultiFileRuleKey,
+  type RingToolInputMode,
+} from '../config/ringTools';
 import { APP_VERSION } from '../config/releases';
+import { TRANSLATIONS } from '../i18n/translations';
+import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { ToolIcon } from './ToolIcon';
@@ -123,6 +133,8 @@ export function RingSettingsPanel({
   onSimulateRing?: (settings: RingSettings, group: RingFileGroup) => void;
 }) {
   const platform = getPlatform();
+  const language = useAppStore((s) => s.language);
+  const t = TRANSLATIONS[language];
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [activeGroup, setActiveGroup] = useState<RingFileGroup>('pdf');
@@ -562,6 +574,211 @@ export function RingSettingsPanel({
             ringSize={settings.ringSize}
           />
         </div>
+
+        {/* Image Convert Target settings (shown under Images tab) */}
+        {activeGroup === 'image' && (
+          <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-3.5 space-y-3">
+            <span className="block text-xs font-semibold text-[var(--color-text)]">
+              {t.ringExtra.convertImagesTo}
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: 'png', label: 'PNG' },
+                  { id: 'jpg', label: 'JPG' },
+                  { id: 'webp', label: 'WebP' },
+                  { id: 'ask', label: t.ringExtra.askEachTime },
+                ] as { id: ImageConvertTargetSetting; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => commitSettings({ ...settings, imageConvertTarget: opt.id })}
+                  className={`rounded-[8px] border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                    settings.imageConvertTarget === opt.id
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
+                  <span>{t.ringExtra.qualityLabel}</span>
+                  <span className="tabular-nums font-medium">{settings.imageConvertQuality}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={settings.imageConvertQuality}
+                  onChange={(e) =>
+                    commitSettings({ ...settings, imageConvertQuality: Number(e.target.value) })
+                  }
+                  className="w-full accent-[var(--color-primary)]"
+                />
+              </div>
+              <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text)]">
+                <span>{t.ringExtra.jpgBgLabel}</span>
+                <input
+                  type="color"
+                  value={settings.imageConvertJpgBg}
+                  onChange={(e) =>
+                    commitSettings({ ...settings, imageConvertJpgBg: e.target.value })
+                  }
+                  className="h-7 w-10 rounded border border-[var(--color-border)] bg-[var(--color-surface)] cursor-pointer"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Popover Behavior, Remember Last Options & Per-Tool Input Mode */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <span className="block text-xs font-semibold text-[var(--color-text)]">
+              {t.ringExtra.rememberLastOptions}
+            </span>
+            <span className="block text-[11px] text-[var(--color-text-muted)]">
+              {t.ringExtra.rememberNeverPasswords}
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.rememberLastOptions}
+            onChange={(e) =>
+              commitSettings({ ...settings, rememberLastOptions: e.target.checked })
+            }
+            className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+          />
+        </label>
+
+        <div className="pt-2 border-t border-[var(--color-border)] space-y-2">
+          <h3 className="text-xs font-semibold text-[var(--color-text)]">
+            {t.ringExtra.inputModeTitle}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(
+              [
+                'protect',
+                'unlock',
+                'split',
+                'deletePages',
+                'rotate',
+                'compress',
+                'watermark',
+                'imageResize',
+                'imageConvert',
+                'imageCompress',
+              ] as RingToolKey[]
+            ).map((tid) => {
+              const meta = getRingToolMeta(tid);
+              const mode = getEffectiveToolInputMode(settings, tid);
+              const allowDefaults = canRunToolWithDefaults(tid);
+              return (
+                <div
+                  key={tid}
+                  className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--color-border)] px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-medium text-[var(--color-text)] truncate">
+                    {meta?.name || tid}
+                  </span>
+                  <select
+                    value={mode}
+                    onChange={(e) =>
+                      commitSettings({
+                        ...settings,
+                        toolInputModes: {
+                          ...settings.toolInputModes,
+                          [tid]: e.target.value as RingToolInputMode,
+                        },
+                      })
+                    }
+                    className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[11px] text-[var(--color-text)]"
+                  >
+                    <option value="quick">{t.ringExtra.modeQuick}</option>
+                    <option value="open-in-app">{t.ringExtra.modeOpenInApp}</option>
+                    {allowDefaults && (
+                      <option value="defaults">{t.ringExtra.modeDefaults}</option>
+                    )}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Multi-file Selection Rules */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <h3 className="text-xs font-semibold text-[var(--color-text)]">
+          {t.ringExtra.multiFileTitle}
+        </h3>
+        <div className="space-y-2.5">
+          {(
+            [
+              { key: 'pdfs', label: t.ringExtra.multiPdfs },
+              { key: 'images', label: t.ringExtra.multiImages },
+              { key: 'mixed', label: t.ringExtra.multiMixed },
+              { key: 'office', label: t.ringExtra.multiOffice },
+            ] as { key: MultiFileRuleKey; label: string }[]
+          ).map(({ key, label }) => {
+            const currentRule = settings.multiFileRules[key];
+            const options = MULTI_FILE_EXTRA_OPTIONS[key];
+            return (
+              <div
+                key={key}
+                className="rounded-[9px] border border-[var(--color-border)] p-2.5 space-y-1.5"
+              >
+                <span className="block text-[11px] font-semibold text-[var(--color-text)]">
+                  {label}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {options.map((tid) => {
+                    const checked = currentRule.includes(tid);
+                    const meta = getRingToolMeta(tid);
+                    return (
+                      <label
+                        key={tid}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] cursor-pointer ${
+                          checked
+                            ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10 text-[var(--color-text)] font-medium'
+                            : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? Array.from(new Set([...currentRule, tid]))
+                              : currentRule.filter((x) => x !== tid);
+                            if (next.length === 0) return;
+                            commitSettings({
+                              ...settings,
+                              multiFileRules: {
+                                ...settings.multiFileRules,
+                                [key]: next,
+                              },
+                            });
+                          }}
+                          className="h-3 w-3 accent-[var(--color-primary)]"
+                        />
+                        <span>{meta?.shortName || tid}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Output, Tray & Hotkey Preferences */}
@@ -807,6 +1024,28 @@ export function RingSettingsPanel({
                   {diagnostics.lastDroppedTool || 'None'}
                   {diagnostics.lastDropResult ? ` · ${diagnostics.lastDropResult}` : ''}
                 </span>
+              </div>
+              <div className="pt-1.5 mt-1.5 border-t border-[var(--color-border)] space-y-1">
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.popoverStateLabel}: </span>
+                  <span>{diagnostics.popoverState || 'idle'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.focusResultLabel}: </span>
+                  <span>{diagnostics.focusResult || '—'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.lastOptionNamesLabel}: </span>
+                  <span>
+                    {diagnostics.lastToolOptionNames && diagnostics.lastToolOptionNames.length > 0
+                      ? diagnostics.lastToolOptionNames.join(', ')
+                      : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.lastOpenInAppLabel}: </span>
+                  <span>{diagnostics.lastOpenInApp || '—'}</span>
+                </div>
               </div>
             </>
           )}

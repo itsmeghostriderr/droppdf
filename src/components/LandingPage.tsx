@@ -9,7 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
-import { APP_VERSION, GITHUB_REPO, isRepoConfigured } from '../config/releases';
+import { APP_VERSION } from '../config/releases';
 import { isTauriRuntime } from '../engine/native';
 import { TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
@@ -114,10 +114,12 @@ export function LandingPage({
   onOpenApp,
   onOpenTool,
   onOpenDocs,
+  onOpenEncode,
 }: {
   onOpenApp: () => void;
   onOpenTool: (toolId: ToolId) => void;
   onOpenDocs?: () => void;
+  onOpenEncode?: () => void;
 }) {
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
@@ -129,7 +131,6 @@ export function LandingPage({
   const inTauri = isTauriRuntime();
   const { latestVersion, isUpdateAvailable } = useLatestVersion();
   const footerVersion = inTauri ? APP_VERSION : latestVersion;
-  const repoHref = isRepoConfigured() ? `https://github.com/${GITHUB_REPO}` : 'https://github.com';
 
   const toggleQuickTheme = () => {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
@@ -189,6 +190,18 @@ export function LandingPage({
               className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
             >
               {t.navDocs}
+            </a>
+            <a
+              href="/encode"
+              onClick={(e) => {
+                if (onOpenEncode) {
+                  e.preventDefault();
+                  onOpenEncode();
+                }
+              }}
+              className="hover:text-[var(--color-text)] whitespace-nowrap shrink-0"
+            >
+              {t.encode.navLabel}
             </a>
           </nav>
 
@@ -373,7 +386,7 @@ export function LandingPage({
           </section>
         )}
 
-        {/* 6. ALL 22 TOOLS GRID BY CATEGORY */}
+        {/* 6. ALL TOOLS GRID BY CATEGORY */}
         <section id="tools" className="mx-auto max-w-[1040px] px-4 sm:px-6 py-10">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -381,7 +394,7 @@ export function LandingPage({
                 {t.landing.toolsSectionTitle}
               </h2>
               <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                Click any tool to open it directly in the local workspace.
+                {t.encode.landingOfflineNote}
               </p>
             </div>
             <button
@@ -561,12 +574,16 @@ export function LandingPage({
               {t.navDocs}
             </a>
             <a
-              href={repoHref}
-              target="_blank"
-              rel="noreferrer"
+              href="/encode"
+              onClick={(e) => {
+                if (onOpenEncode) {
+                  e.preventDefault();
+                  onOpenEncode();
+                }
+              }}
               className="hover:text-[var(--color-text)] hover:underline underline-offset-4"
             >
-              GitHub
+              {t.encode.navLabel}
             </a>
             <button
               type="button"

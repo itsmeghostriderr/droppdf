@@ -23,7 +23,16 @@ export interface OverlayDragPayload {
 export interface LaunchRequestPayload {
   paths: string[];
   toolId?: RingToolKey | null;
+  options?: Record<string, unknown>;
 }
+
+export interface OpenToolWithFilesPayload {
+  toolId: RingToolKey;
+  paths: string[];
+  options?: Record<string, unknown>;
+}
+
+export type OverlayStateKind = 'ring-visible' | 'popover-open' | 'running' | 'result';
 
 export interface PlatformBridge {
   readonly isDesktop: boolean;
@@ -32,6 +41,7 @@ export interface PlatformBridge {
   getInitialLaunchFiles(): Promise<File[]>;
   getInitialLaunchRequest?(): Promise<LaunchRequestPayload>;
   readFilesFromPaths?(paths: string[]): Promise<File[]>;
+  fileExists?(path: string): Promise<boolean>;
   setContextMenuIntegration?(enabled: boolean): Promise<void>;
   getSidecarStatus?(): Promise<Record<string, boolean>>;
 
@@ -44,12 +54,20 @@ export interface PlatformBridge {
   setAutostartEnabled(enabled: boolean): Promise<boolean>;
   isAutostartEnabled(): Promise<boolean>;
   updateGlobalHotkey(hotkey: string): Promise<void>;
-  openMainWindow(options?: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }): Promise<void>;
+  openMainWindow(options?: {
+    toolId?: RingToolKey;
+    paths?: string[];
+    openSettingsRing?: boolean;
+    options?: Record<string, unknown>;
+  }): Promise<void>;
   hideOverlayWindow(reason?: string): Promise<void>;
-  setOverlayFocusable(focusable: boolean): Promise<void>;
+  setOverlayFocusable(focusable: boolean): Promise<boolean>;
   setOverlayDropping?(dropping: boolean): Promise<void>;
+  setOverlayState?(state: OverlayStateKind, resultHovered?: boolean): Promise<void>;
+  recordPopoverActivity?(): Promise<void>;
   recordRingHighlight?(segment: string | null): Promise<void>;
-  recordRingDropResult?(tool: string | null, result: string): Promise<void>;
+  recordRingDropResult?(tool: string | null, result: string, optionNames?: string[]): Promise<void>;
+  recordOpenInApp?(toolId: string, optionNames: string[]): Promise<void>;
   saveOutputBesideOriginal(
     sourcePath: string,
     suffix: string,
@@ -67,6 +85,12 @@ export interface PlatformBridge {
   listenOverlayDrag?(handler: (payload: OverlayDragPayload) => void): () => void;
   listenOverlayHide?(handler: (reason: string) => void): () => void;
   listenMainOpenRequest?(
-    handler: (payload: { toolId?: RingToolKey; paths?: string[]; openSettingsRing?: boolean }) => void,
+    handler: (payload: {
+      toolId?: RingToolKey;
+      paths?: string[];
+      openSettingsRing?: boolean;
+      options?: Record<string, unknown>;
+    }) => void,
   ): () => void;
+  listenOpenToolWithFiles?(handler: (payload: OpenToolWithFilesPayload) => void): () => void;
 }

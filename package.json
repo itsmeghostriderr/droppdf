@@ -1,7 +1,7 @@
 {
   "name": "droppdf",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -12,12 +12,13 @@
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of['dist','server.js'])fs.rmSync(p,{recursive:true,force:true})})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/annotate.test.ts tests/fileLimits.test.ts"
+    "test": "tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/ringPart2.test.ts tests/annotate.test.ts tests/fileLimits.test.ts tests/maskProcessing.test.ts tests/base64.test.ts tests/pdfToWord.test.ts tests/officeToPdf.test.ts tests/workspace.test.ts tests/encode.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@imgly/background-removal": "^1.7.0",
     "@neslinesli93/qpdf-wasm": "^0.3.1",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@tailwindcss/vite": "^4.3.3",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/guj": "^1.0.0",
@@ -26,9 +27,11 @@
     "@vitejs/plugin-react": "^6.1.1",
     "browser-image-compression": "^2.0.2",
     "docx": "^9.17.0",
+    "docx-preview": "^0.4.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "file-saver": "^2.0.5",
+    "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.546.0",

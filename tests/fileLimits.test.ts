@@ -8,13 +8,14 @@ import {
   TAURI_LIMIT_MULTIPLIER,
   TOOL_FILE_LIMITS,
 } from '../src/config/fileLimits';
-import { TOOLS_CATALOG } from '../src/engine/toolsCatalog';
+import { TOOL_COUNT, TOOLS_CATALOG } from '../src/engine/toolsCatalog';
 
 const MB = 1024 * 1024;
 const fileOfMB = (mb: number, name = 'test.pdf') => ({ name, sizeBytes: mb * MB });
 
 test('every tool in TOOLS_CATALOG has an entry in TOOL_FILE_LIMITS', () => {
-  assert.equal(TOOLS_CATALOG.length, 22);
+  assert.equal(TOOLS_CATALOG.length, TOOL_COUNT);
+  assert.equal(TOOL_COUNT, 22);
   for (const tool of TOOLS_CATALOG) {
     assert.ok(TOOL_FILE_LIMITS[tool.id], `Missing fileLimits config for tool "${tool.id}"`);
   }
@@ -134,6 +135,11 @@ test('protect/unlock, officeToPdf, imagesToPdf, imageUtilities, and removeBackgr
     checkFileLimits('removeBackground', [{ name: 'd.png', sizeBytes: 2 * MB, width: 6000, height: 5000 }], undefined, { multiplierOverride: 1 }).level,
     'strong',
   );
+
+  // Base64 (20 MB warn, 50 MB strong)
+  assert.equal(checkFileLimits('base64', [fileOfMB(10, 'a.bin')], undefined, { multiplierOverride: 1 }).level, 'ok');
+  assert.equal(checkFileLimits('base64', [fileOfMB(25, 'a.bin')], undefined, { multiplierOverride: 1 }).level, 'warn');
+  assert.equal(checkFileLimits('base64', [fileOfMB(55, 'a.bin')], undefined, { multiplierOverride: 1 }).level, 'strong');
 });
 
 test('low-memory multiplier (0.5) halves thresholds accurately', () => {

@@ -30,6 +30,7 @@ interface AppState {
   themeMode: ThemeMode;
   language: UiLanguage;
   autoDownload: boolean;
+  autoUseResultAsCurrent: boolean;
   onboardingStep: number | null;
   activeToolId: ToolId | null;
   stagedFiles: EngineFileInput[];
@@ -45,6 +46,7 @@ interface AppState {
   setThemeMode: (mode: ThemeMode) => void;
   setLanguage: (lang: UiLanguage) => void;
   setAutoDownload: (val: boolean) => void;
+  setAutoUseResultAsCurrent: (val: boolean) => void;
   setOnboardingStep: (step: number | null) => void;
   openTool: (toolId: ToolId, files?: EngineFileInput[]) => void;
   goHome: () => void;
@@ -67,6 +69,7 @@ const STORAGE_KEYS = {
   theme: 'droppdf.theme',
   lang: 'droppdf.lang',
   autoDl: 'droppdf.autoDownload',
+  autoUseResult: 'droppdf.autoUseResultAsCurrent',
   onboarded: 'droppdf.onboarded',
   ocrPacks: 'droppdf.ocrPacks',
 };
@@ -104,6 +107,8 @@ export const useAppStore = create<AppState>((set) => ({
   language: readInitialLanguage(),
   autoDownload:
     typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEYS.autoDl) === '1',
+  autoUseResultAsCurrent:
+    typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEYS.autoUseResult) === '1',
   onboardingStep: readInitialOnboarding(),
   activeToolId: null,
   stagedFiles: [],
@@ -129,6 +134,12 @@ export const useAppStore = create<AppState>((set) => ({
       window.localStorage.setItem(STORAGE_KEYS.autoDl, autoDownload ? '1' : '0');
     }
     set({ autoDownload });
+  },
+  setAutoUseResultAsCurrent: (autoUseResultAsCurrent) => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(STORAGE_KEYS.autoUseResult, autoUseResultAsCurrent ? '1' : '0');
+    }
+    set({ autoUseResultAsCurrent });
   },
   setOnboardingStep: (onboardingStep) => {
     if (onboardingStep === null && typeof window !== 'undefined') {
