@@ -1,0 +1,207 @@
+import { X } from 'lucide-react';
+import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+
+interface ModalPosition {
+  x: number;
+  y: number;
+}
+
+interface ActivePointer {
+  id: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+function clampPosition(x: number, y: number, width: number, height: number): ModalPosition {
+  const margin = 12;
+  return {
+    x: Math.max(margin, Math.min(x, window.innerWidth - width - margin)),
+    y: Math.max(margin, Math.min(y, window.innerHeight - height - margin)),
+  };
+}
+
+export function DraggableModal({
+  title,
+  subtitle,
+  closeLabel,
+  onClose,
+  children,
+  panelClassName = 'w-full max-w-lg p-5',
+  contentClassName = 'min-h-0 flex-1 overflow-y-auto',
+  backdropClassName = 'bg-black/35',
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+  panelClassName?: string;
+  contentClassName?: string;
+  backdropClassName?: string;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const activePointer = useRef<ActivePointer | null>(null);
+  const [position, setPosition] = useState<ModalPosition | null>(null);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) {
+      setPosition(null);
+      return;
+    }
+    setPosition(
+      clampPosition(
+        window.innerWidth / 2 - rect.width / 2,
+        window.innerHeight / 2 - rect.height / 2,
+        rect.width,
+        rect.height,
+      ),
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    const onResize = () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const rect = panel.getBoundingClientRect();
+      if (rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) {
+        setPosition(null);
+        return;
+      }
+      setPosition((current) =>
+        current
+          ? clampPosition(current.x, current.y, rect.width, rect.height)
+          : {
+              x: window.innerWidth / 2 - rect.width / 2,
+              y: window.innerHeight / 2 - rect.height / 2,
+            },
+      );
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => {
+      const rect = panel.getBoundingClientRect();
+      if (rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) {
+        setPosition(null);
+        return;
+      }
+      setPosition((current) => {
+        if (!current) return current;
+        const next = clampPosition(current.x, current.y, rect.width, rect.height);
+        return next.x === current.x && next.y === current.y ? current : next;
+      });
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.stopPropagation();
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, a, input, select, textarea, [contenteditable="true"], [data-no-modal-drag]')
+    ) {
+      return;
+    }
+
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect || rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) return;
+    activePointer.current = {
+      id: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const pointer = activePointer.current;
+    if (!pointer || pointer.id !== event.pointerId) return;
+    event.stopPropagation();
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    setPosition(
+      clampPosition(
+        event.clientX - pointer.offsetX,
+        event.clientY - pointer.offsetY,
+        rect.width,
+        rect.height,
+      ),
+    );
+  };
+
+  const stopDragging = (event: PointerEvent<HTMLDivElement>) => {
+    if (activePointer.current?.id !== event.pointerId) return;
+    activePointer.current = null;
+    event.stopPropagation();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  return (
+    <div
+      className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      role="presentation"
+    >
+      <div
+        ref={panelRef}
+        className={`win-card win-glass fixed flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden ${panelClassName}`}
+        style={
+          position
+            ? { left: position.x, top: position.y, width: 'calc(100vw - 24px)' }
+            : {
+                left: '50%',
+                top: '50%',
+                width: 'calc(100vw - 24px)',
+                transform: 'translate(-50%, -50%)',
+              }
+        }
+        onClick={(event) => event.stopPropagation()}
+        onDragStart={(event) => event.preventDefault()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3 cursor-move touch-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={stopDragging}
+          onPointerCancel={stopDragging}
+          onLostPointerCapture={() => {
+            activePointer.current = null;
+          }}
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
+            {subtitle && <div className="mt-0.5 text-xs text-[var(--color-text-muted)]">{subtitle}</div>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
+            aria-label={closeLabel}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className={`pt-3 ${contentClassName}`}>{children}</div>
+      </div>
+    </div>
+  );
+}

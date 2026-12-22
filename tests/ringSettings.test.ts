@@ -153,6 +153,21 @@ test('resolveRingToolsForFiles ensures Merge for 2+ PDFs and Images to PDF for 2
   assert.equal(multiPdf.tools[0].id, 'merge');
   assert.equal(multiPdf.tools.length, RING_MAX_SEGMENTS);
 
+  const singlePdf = resolveRingToolsForFiles(
+    [{ name: 'one.pdf', mimeType: 'application/pdf' }],
+    customNoMerge,
+  );
+  assert.equal(singlePdf.tools.some((tool) => tool.id === 'merge'), false);
+
+  const mixedSinglePdf = resolveRingToolsForFiles(
+    [
+      { name: 'one.pdf', mimeType: 'application/pdf' },
+      { name: 'photo.png', mimeType: 'image/png' },
+    ],
+    customNoMerge,
+  );
+  assert.equal(mixedSinglePdf.tools.some((tool) => tool.id === 'merge'), false);
+
   const multiImg = resolveRingToolsForFiles(
     [
       { name: 'one.png', mimeType: 'image/png' },

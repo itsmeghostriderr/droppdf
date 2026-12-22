@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   FilePlus2,
+  GripVertical,
   Info,
   Play,
   Trash2,
@@ -61,7 +62,12 @@ export function ToolWorkspace() {
   const [outputImagePreviewUrl, setOutputImagePreviewUrl] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const runLockRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const stagedListRef = useRef<HTMLDivElement | null>(null);
+  const fileDragRef = useRef<{ pointerId: number; sourceIndex: number } | null>(null);
+  const [draggedFileIndex, setDraggedFileIndex] = useState<number | null>(null);
+  const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null);
 
   // Tool-specific options states
   const [splitMode, setSplitMode] = useState<'ranges' | 'every-page' | 'selected'>('ranges');
@@ -215,6 +221,59 @@ export function ToolWorkspace() {
     setStagedFiles(copy);
   };
 
+  const getFileInsertionIndex = (clientY: number) => {
+    const rows = stagedListRef.current?.querySelectorAll<HTMLElement>('[data-staged-file-index]');
+    if (!rows?.length) return 0;
+    for (const row of rows) {
+      const rect = row.getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        return Number(row.dataset.stagedFileIndex);
+      }
+    }
+    return rows.length;
+  };
+
+  const handleFilePointerDown = (event: React.PointerEvent<HTMLButtonElement>, sourceIndex: number) => {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    fileDragRef.current = { pointerId: event.pointerId, sourceIndex };
+    setDraggedFileIndex(sourceIndex);
+    setDropInsertionIndex(sourceIndex);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleFilePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (fileDragRef.current?.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropInsertionIndex(getFileInsertionIndex(event.clientY));
+  };
+
+  const handleFilePointerUp = (event: React.PointerEvent<HTMLButtonElement>, shouldReorder: boolean) => {
+    const drag = fileDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const insertionIndex = getFileInsertionIndex(event.clientY);
+    fileDragRef.current = null;
+    setDraggedFileIndex(null);
+    setDropInsertionIndex(null);
+
+    if (shouldReorder) {
+      const targetIndex = insertionIndex > drag.sourceIndex ? insertionIndex - 1 : insertionIndex;
+      if (targetIndex !== drag.sourceIndex && targetIndex >= 0 && targetIndex < stagedFiles.length) {
+        const copy = stagedFiles.slice();
+        const [moved] = copy.splice(drag.sourceIndex, 1);
+        copy.splice(targetIndex, 0, moved);
+        setStagedFiles(copy);
+      }
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   const handleWatermarkImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -350,11 +409,13 @@ export function ToolWorkspace() {
   };
 
   const handleRun = async () => {
+    if (runLockRef.current) return;
     if (stagedFiles.length === 0) {
       setError('Drop or select at least one file first.');
       return;
     }
 
+    runLockRef.current = true;
     setError(null);
     setLatestResult(null);
     const controller = new AbortController();
@@ -436,6 +497,7 @@ export function ToolWorkspace() {
         setError(err instanceof Error ? err.message : 'Something went wrong processing your file.');
       }
     } finally {
+      runLockRef.current = false;
       abortRef.current = null;
       setJob({ running: false, percent: 0, message: '', toolId: null });
     }
@@ -518,19 +580,44 @@ export function ToolWorkspace() {
                 </p>
               </button>
             ) : (
-              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+              <div ref={stagedListRef} className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                 {stagedFiles.map((file, idx) => (
                   <div
                     key={`${file.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2"
+                    data-staged-file-index={idx}
+                    className={`relative flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 ${
+                      draggedFileIndex === idx ? 'opacity-45' : ''
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text)] truncate">
-                        {file.name}
-                      </p>
-                      <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                        {formatBytes(file.bytes.byteLength)}
-                      </p>
+                    {dropInsertionIndex === idx && (
+                      <span className="absolute -top-1 left-2 right-2 z-10 h-0.5 rounded bg-[var(--color-primary)]" />
+                    )}
+                    {idx === stagedFiles.length - 1 && dropInsertionIndex === stagedFiles.length && (
+                      <span className="absolute -bottom-1 left-2 right-2 z-10 h-0.5 rounded bg-[var(--color-primary)]" />
+                    )}
+                    <div className="flex min-w-0 items-center gap-2">
+                      {(tool.id === 'merge' || tool.id === 'imagesToPdf') && stagedFiles.length > 1 && (
+                        <button
+                          type="button"
+                          className="shrink-0 touch-none rounded p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-grab active:cursor-grabbing"
+                          aria-label={t.moveFile}
+                          onPointerDown={(event) => handleFilePointerDown(event, idx)}
+                          onPointerMove={handleFilePointerMove}
+                          onPointerUp={(event) => handleFilePointerUp(event, true)}
+                          onPointerCancel={(event) => handleFilePointerUp(event, false)}
+                          onLostPointerCapture={(event) => handleFilePointerUp(event, false)}
+                        >
+                          <GripVertical className="w-4 h-4" />
+                        </button>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[var(--color-text)] truncate">
+                          {file.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                          {formatBytes(file.bytes.byteLength)}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       {(tool.id === 'merge' || tool.id === 'imagesToPdf') && stagedFiles.length > 1 && (
@@ -574,7 +661,7 @@ export function ToolWorkspace() {
           <div className="space-y-4 pt-2 border-t border-[var(--color-border)]">
             {tool.id === 'merge' && (
               <p className="text-xs text-[var(--color-text-muted)]">
-                Use the up/down arrows above to arrange PDFs in the exact merge sequence.
+                {t.mergeReorderHint}
               </p>
             )}
 

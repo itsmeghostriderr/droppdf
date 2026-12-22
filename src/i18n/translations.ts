@@ -26,6 +26,8 @@ export interface TranslationPack {
   cancel: string;
   processing: string;
   addMoreFiles: string;
+  moveFile: string;
+  mergeReorderHint: string;
   originalsUntouched: string;
   settingsTitle: string;
   themeLabel: string;
@@ -93,6 +95,8 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     cancel: 'Cancel',
     processing: 'Processing locally...',
     addMoreFiles: 'Add Files',
+    moveFile: 'Drag to reorder file',
+    mergeReorderHint: 'Drag the handle or use the up/down arrows to arrange PDFs in the merge sequence.',
     originalsUntouched: 'Originals are never overwritten — output saves as a new file.',
     settingsTitle: 'Preferences & Offline Packs',
     themeLabel: 'Appearance',
@@ -168,6 +172,8 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     cancel: 'રદ કરો',
     processing: 'લોકલ પ્રોસેસિંગ ચાલુ છે...',
     addMoreFiles: 'ફાઇલો ઉમેરો',
+    moveFile: 'ફાઇલનો ક્રમ બદલવા ખેંચો',
+    mergeReorderHint: 'PDF નો ક્રમ ગોઠવવા હેન્ડલ ખેંચો અથવા ઉપર/નીચેના તીર વાપરો.',
     originalsUntouched: 'મૂળ ફાઇલો ક્યારેય બદલાતી નથી — આઉટપુટ નવી ફાઇલ તરીકે બને છે.',
     settingsTitle: 'પસંદગીઓ અને ઑફલાઇન પેક',
     themeLabel: 'થીમ',
@@ -249,6 +255,8 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
     cancel: 'रद्द करें',
     processing: 'लोकल प्रोसेसिंग जारी है...',
     addMoreFiles: 'फ़ाइलें जोड़ें',
+    moveFile: 'फ़ाइल का क्रम बदलने के लिए खींचें',
+    mergeReorderHint: 'PDF का क्रम बदलने के लिए हैंडल खींचें या ऊपर/नीचे के तीरों का उपयोग करें।',
     originalsUntouched: 'मूल फ़ाइलें कभी नहीं बदलतीं — आउटपुट नई फ़ाइल के रूप में सेव होता है।',
     settingsTitle: 'प्राथमिकताएं और ऑफ़लाइन पैक',
     themeLabel: 'थीम',

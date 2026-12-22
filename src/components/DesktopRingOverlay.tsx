@@ -1,5 +1,5 @@
-import { CheckCircle2, ExternalLink, FolderOpen, RotateCcw, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ExternalLink, FolderOpen, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_RING_SETTINGS,
   RING_SIZE_RADII,
@@ -12,6 +12,7 @@ import { getPdfEngine } from '../engine';
 import type { CompressionLevel, EngineFileInput, EngineResult, OcrLanguage } from '../engine/types';
 import { getPlatform } from '../platform';
 import { filesToEngineInputs } from '../utils/fileUtils';
+import { DraggableModal } from './DraggableModal';
 import { RadialDropRing } from './RadialDropRing';
 import { hitTestRingSegment, isPointInRingCenterHub } from './ringGeometry';
 
@@ -73,6 +74,7 @@ export function DesktopRingOverlay() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const runningRef = useRef(false);
 
   // Compact popover options
   const [password, setPassword] = useState('');
@@ -148,6 +150,8 @@ export function DesktopRingOverlay() {
         return;
       }
 
+      if (runningRef.current) return;
+      runningRef.current = true;
       setRunning(true);
       setErrorMsg(null);
       setStatusMessage('Running locally...');
@@ -284,6 +288,7 @@ export function DesktopRingOverlay() {
         await platform.setOverlayFocusable(true);
         setErrorMsg(err instanceof Error ? err.message : 'Processing failed.');
       } finally {
+        runningRef.current = false;
         setRunning(false);
         setStatusMessage(null);
       }
@@ -357,6 +362,7 @@ export function DesktopRingOverlay() {
     });
 
     const unlistenDrag = platform.listenOverlayDrag?.((ev) => {
+      if (popoverToolId || toast) return;
       if (ev.type === 'enter' || ev.type === 'over') {
         if (ev.paths?.length) {
           setSession((prev) => ({ ...prev, files: ev.paths! }));
@@ -414,6 +420,8 @@ export function DesktopRingOverlay() {
     toolIds,
     baseRadius,
     session.files,
+    popoverToolId,
+    toast,
     closeAndReset,
     resetOverlayState,
     handleSegmentActivated,
@@ -454,22 +462,14 @@ export function DesktopRingOverlay() {
 
       {/* Compact Option Popover near ring center */}
       {popoverToolId && !toast && (
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[320px] p-4 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-[var(--color-text)]">
-                Quick Options ({popoverToolId})
-              </h3>
-              <button
-                type="button"
-                onClick={() => closeAndReset()}
-                className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
+        <DraggableModal
+          title={`Quick Options (${popoverToolId})`}
+          closeLabel="Close"
+          onClose={() => closeAndReset()}
+          panelClassName="w-full max-w-[320px] p-4 shadow-2xl"
+          backdropClassName="bg-transparent"
+          contentClassName="min-h-0 flex-1 overflow-y-auto space-y-3"
+        >
             {popoverToolId === 'compress' && (
               <div className="grid grid-cols-3 gap-1.5">
                 {(['low', 'medium', 'high'] as CompressionLevel[]).map((lvl) => (
@@ -624,36 +624,22 @@ export function DesktopRingOverlay() {
                 {running ? 'Running...' : 'Run'}
               </button>
             </div>
-          </div>
-        </div>
+        </DraggableModal>
       )}
 
       {/* Result Toast with Open / Show in folder / Undo */}
       {toast && (
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[var(--color-text)] truncate">
-                    {toast.fileName}
-                  </p>
-                  <p className="text-[11px] text-[var(--color-text-muted)] line-clamp-2">
-                    {toast.summary}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => closeAndReset()}
-                className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label="Dismiss"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
+        <DraggableModal
+          title={toast.fileName}
+          subtitle={toast.summary}
+          closeLabel="Dismiss"
+          onClose={() => closeAndReset()}
+          panelClassName="w-full max-w-[340px] p-4 shadow-2xl"
+          backdropClassName="bg-transparent"
+          contentClassName="min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -681,7 +667,7 @@ export function DesktopRingOverlay() {
               </button>
             </div>
           </div>
-        </div>
+        </DraggableModal>
       )}
     </div>
   );

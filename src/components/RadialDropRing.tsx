@@ -1,4 +1,4 @@
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -12,6 +12,7 @@ import type { ToolId } from '../engine/types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
+import { DraggableModal } from './DraggableModal';
 import { clampRingToViewport } from './ringGeometry';
 import { ToolIcon } from './ToolIcon';
 
@@ -178,29 +179,21 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
       aria-label={t.ringHint}
     >
       {showAllTools && !demoMode ? (
-        <div
-          className="win-card win-glass fixed left-1/2 top-1/2 w-[min(92vw,720px)] max-h-[82vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-6"
-          onClick={(e) => e.stopPropagation()}
+        <DraggableModal
+          title={t.ringAllTools}
+          subtitle={
+            <span className="tabular-nums">
+              {ring.files.length > 0
+                ? `${ring.files.length} file(s) · ${formatBytes(totalBytes)}`
+                : t.ringHint}
+            </span>
+          }
+          closeLabel={t.ringCancel}
+          onClose={handleClose}
+          panelClassName="w-full max-w-[720px] p-6"
+          backdropClassName="bg-transparent"
         >
-          <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--color-border)]">
-            <div>
-              <h2 className="text-base font-semibold text-[var(--color-text)]">{t.ringAllTools}</h2>
-              <p className="text-xs text-[var(--color-text-muted)] tabular-nums mt-0.5">
-                {ring.files.length > 0
-                  ? `${ring.files.length} file(s) · ${formatBytes(totalBytes)}`
-                  : t.ringHint}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
-              aria-label={t.ringCancel}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {TOOLS_CATALOG.map((tool) => {
               const label = t.tools[tool.id]?.name || tool.name;
               return (
@@ -218,7 +211,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
               );
             })}
           </div>
-        </div>
+        </DraggableModal>
       ) : (
         <div
           className={`fixed ${animationsEnabled ? 'animate-ring-in' : ''} ${isDemoDragging ? 'pointer-events-none' : 'pointer-events-auto'}`}

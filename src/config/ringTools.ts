@@ -34,7 +34,9 @@ export function getRingToolsForDroppedFiles(
     return getCanonicalRingTools();
   }
   const kinds = new Set(files.map((f) => detectFileKind(f.name, f.mimeType)));
+  const pdfCount = files.filter((f) => detectFileKind(f.name, f.mimeType) === 'pdf').length;
   const matches = TOOLS_CATALOG.filter((tool) => {
+    if (tool.id === 'merge' && pdfCount < 2) return false;
     if (kinds.has('pdf') && tool.acceptKinds.includes('pdf')) return true;
     if (kinds.has('image') && tool.acceptKinds.includes('image')) return true;
     if (kinds.has('office') && tool.acceptKinds.includes('office')) return true;
@@ -45,7 +47,7 @@ export function getRingToolsForDroppedFiles(
     .slice()
     .sort((a, b) => a.ringOrder - b.ringOrder);
 
-  if (files.length > 1 && kinds.has('pdf')) {
+  if (pdfCount > 1) {
     return sorted
       .sort((a, b) =>
         a.id === 'merge' ? -1 : b.id === 'merge' ? 1 : a.ringOrder - b.ringOrder,

@@ -73,14 +73,38 @@ function makeTinyPng(width = 8, height = 8): Uint8Array {
 }
 
 test('mergePdfsOp combines pages from multiple PDFs in order', async () => {
-  const pdfA = await makeSamplePdf(2, 'a.pdf');
-  const pdfB = await makeSamplePdf(3, 'b.pdf');
+  const pdfA = await makeSamplePdf(2, 'a.pdf', 'First PDF page');
+  const pdfB = await makeSamplePdf(3, 'b.pdf', 'Second PDF page');
   const res = await mergePdfsOp([pdfA, pdfB], {});
 
   assert.equal(res.files.length, 1);
   assert.equal(res.files[0].name, 'a_merged.pdf');
   const mergedDoc = await PDFDocument.load(res.files[0].bytes);
   assert.equal(mergedDoc.getPageCount(), 5);
+
+  const mergedPdfJs = await pdfjsLib.getDocument({
+    data: new Uint8Array(res.files[0].bytes),
+    standardFontDataUrl: './node_modules/pdfjs-dist/standard_fonts/',
+  }).promise;
+  const pageLabels: string[] = [];
+  for (let pageNumber = 1; pageNumber <= mergedPdfJs.numPages; pageNumber++) {
+    const page = await mergedPdfJs.getPage(pageNumber);
+    const content = await page.getTextContent();
+    pageLabels.push(
+      content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .trim(),
+    );
+  }
+  assert.deepEqual(pageLabels, [
+    'First PDF page 1',
+    'First PDF page 2',
+    'Second PDF page 1',
+    'Second PDF page 2',
+    'Second PDF page 3',
+  ]);
+  await mergedPdfJs.cleanup();
 });
 
 test('splitPdfOp extracts selected range and every-page ZIP', async () => {

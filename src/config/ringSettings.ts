@@ -399,12 +399,18 @@ export function resolveRingToolsForFiles(
 ): { group: RingFileGroup; tools: RingToolMeta[] } {
   const group = detectRingFileGroup(files) ?? 'pdf';
   let ids = [...sanitizeGroupTools(group, settings.toolsByGroup[group])];
+  const pdfCount = files.filter((file) => detectFileKind(file.name, file.mimeType || '') === 'pdf').length;
+  const imageCount = files.filter((file) => detectFileKind(file.name, file.mimeType || '') === 'image').length;
 
   // Requirement 3: Merge appears for 2+ PDFs, Images to PDF for 2+ images.
-  if (files.length >= 2 && group === 'pdf' && !ids.includes('merge')) {
+  if (group === 'pdf' && pdfCount < 2) {
+    ids = ids.filter((id) => id !== 'merge');
+  } else if (group === 'pdf' && !ids.includes('merge')) {
     ids = (['merge', ...ids] as RingToolKey[]).slice(0, RING_MAX_SEGMENTS);
   }
-  if (files.length >= 2 && group === 'image' && !ids.includes('imagesToPdf')) {
+  if (group === 'image' && imageCount < 2) {
+    ids = ids.filter((id) => id !== 'imagesToPdf');
+  } else if (group === 'image' && !ids.includes('imagesToPdf')) {
     ids = (['imagesToPdf', ...ids] as RingToolKey[]).slice(0, RING_MAX_SEGMENTS);
   }
 

@@ -11,6 +11,7 @@ import {
 import {
   DEMO_RING_TOOL_IDS,
   getCanonicalRingTools,
+  getRingToolsForDroppedFiles,
 } from '../src/config/ringTools.js';
 
 test('ringDemo state machine anchors ringCenter on START_DRAG and preserves it until RESET', () => {
@@ -196,4 +197,23 @@ test('canonical ring config contains the 8 expected demo tools', () => {
     tools.map((t) => t.id),
     [...DEMO_RING_TOOL_IDS],
   );
+});
+
+test('Merge is only offered when at least two PDFs are selected', () => {
+  const singlePdfTools = getRingToolsForDroppedFiles([
+    { name: 'one.pdf', mimeType: 'application/pdf' },
+  ]);
+  assert.equal(singlePdfTools.some((tool) => tool.id === 'merge'), false);
+
+  const twoPdfTools = getRingToolsForDroppedFiles([
+    { name: 'one.pdf', mimeType: 'application/pdf' },
+    { name: 'two.pdf', mimeType: 'application/pdf' },
+  ]);
+  assert.equal(twoPdfTools[0].id, 'merge');
+
+  const mixedTools = getRingToolsForDroppedFiles([
+    { name: 'one.pdf', mimeType: 'application/pdf' },
+    { name: 'photo.png', mimeType: 'image/png' },
+  ]);
+  assert.equal(mixedTools.some((tool) => tool.id === 'merge'), false);
 });
