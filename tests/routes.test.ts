@@ -100,10 +100,15 @@ test('vercel.json and public/_redirects have no global catch-all rewrite', () =>
   }
 
   const redirects = fs.readFileSync(path.resolve('public/_redirects'), 'utf8');
+  const ruleLines = redirects
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+
   assert.equal(/^\s*\/\*\s+/m.test(redirects), false, 'Found global /* catch-all in public/_redirects');
-  assert.ok(redirects.includes('/app'));
-  assert.ok(redirects.includes('/selftest'));
-  assert.ok(redirects.includes('/simulate-ring'));
+  assert.equal(ruleLines.length, 1, `Expected exactly 1 rule in public/_redirects, got ${ruleLines.length}`);
+  assert.deepEqual(ruleLines[0].split(/\s+/), ['/app/*', '/app-shell', '200']);
+  assert.equal(/index\.html/i.test(redirects), false, 'public/_redirects must not point to index.html');
 });
 
 test('vite.config.ts defines Workbox allowlist and denylist for app shell routes', () => {

@@ -70,14 +70,18 @@ test('wrangler.jsonc configures static assets with 404-page and no Worker script
   );
 });
 
-test('public/_redirects rewrites only client shells and public/_headers sets cache, wasm, and sw rules', () => {
+test('public/_redirects has only the /app/* -> /app-shell rule and public/_headers sets cache, wasm, and sw rules', () => {
   const redirectsPath = path.resolve('public/_redirects');
   assert.ok(fs.existsSync(redirectsPath), 'Missing public/_redirects');
   const redirects = fs.readFileSync(redirectsPath, 'utf8');
-  assert.ok(redirects.includes('/app'));
-  assert.ok(redirects.includes('/app/*'));
-  assert.ok(redirects.includes('/selftest'));
-  assert.ok(redirects.includes('/simulate-ring'));
+  const ruleLines = redirects
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+
+  assert.equal(ruleLines.length, 1, `Expected exactly 1 rule in public/_redirects, got ${ruleLines.length}`);
+  assert.deepEqual(ruleLines[0].split(/\s+/), ['/app/*', '/app-shell', '200']);
+  assert.equal(/index\.html/i.test(redirects), false, 'public/_redirects must not point to index.html');
   assert.equal(/^\s*\/\*\s+/m.test(redirects), false, 'No global catch-all rewrite allowed');
 
   const headersPath = path.resolve('public/_headers');
@@ -88,4 +92,24 @@ test('public/_redirects rewrites only client shells and public/_headers sets cac
   assert.ok(headers.includes('Content-Type: application/wasm'));
   assert.ok(headers.includes('/sw.js'));
   assert.ok(headers.includes('/wasm/*.wasm'));
+});
+
+test('build postbuild creates dist/app-shell.html and prerenders dist/selftest/index.html', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
+    scripts?: Record<string, string>;
+  };
+  assert.equal(
+    pkg.scripts?.postbuild,
+    "node scripts/check-dist.mjs && node -e \"require('fs').copyFileSync('dist/app/index.html','dist/app-shell.html')\"",
+  );
+
+  // Verify build outputs when dist/ has been built
+  const distDir = path.resolve('dist');
+  if (fs.existsSync(distDir)) {
+    assert.ok(fs.existsSync(path.join(distDir, 'app-shell.html')), 'Missing dist/app-shell.html');
+    assert.ok(
+      fs.existsSync(path.join(distDir, 'selftest', 'index.html')),
+      'Missing dist/selftest/index.html',
+    );
+  }
 });
