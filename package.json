@@ -10,7 +10,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "prebuild": "node scripts/check-dist.mjs --dir public",
     "build": "tsx scripts/build-seo.ts --pre && vite build && tsx scripts/build-seo.ts --post",
-    "postbuild": "node scripts/check-dist.mjs",
+    "postbuild": "node scripts/check-dist.mjs && node -e \"require('fs').copyFileSync('dist/app/index.html','dist/app-shell.html')\"",
     "check:dist": "node scripts/check-dist.mjs",
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of['dist','server.js'])fs.rmSync(p,{recursive:true,force:true})})\"",
