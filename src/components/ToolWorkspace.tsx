@@ -33,7 +33,7 @@ import type {
   TargetImageFormat,
   WatermarkPosition,
 } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import type { OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpers';
@@ -72,7 +72,7 @@ export function ToolWorkspace() {
   const markOcrPackCached = useAppStore((s) => s.markOcrPackCached);
   const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
 
   const wsCurrentPdf = useWorkspaceStore((s) => s.currentPdf);
   const wsCurrentPdfs = useWorkspaceStore((s) => s.currentPdfs);

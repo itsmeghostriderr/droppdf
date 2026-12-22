@@ -11,7 +11,8 @@ import { PWAUpdateNotice } from '../src/components/PWAInstallButton';
 import { getToolPageLocalizedHeader } from '../src/content/toolPages';
 import { resolveActiveEncodeSidebarId } from '../src/encode/encodeSidebarState';
 import { TOOLS_CATALOG } from '../src/engine/toolsCatalog';
-import { TRANSLATIONS } from '../src/i18n/translations';
+import { TRANSLATIONS } from '../src/i18n/allTranslations';
+import { loadLanguagePack } from '../src/i18n/translations';
 
 test('FriendlyError classifies all 6 required error kinds plus generic', () => {
   const wrongType = classifyToolError(new Error('Wrong file type: expected a PDF document.'));
@@ -84,22 +85,22 @@ test('Theme contrast meets WCAG AA >= 4.5:1 across all 18 light & dark token pai
   );
 });
 
-test('All 22 tool pages have non-empty Gujarati and Hindi h1 and subtitle headers', () => {
+test('All 22 tool pages have non-empty headers across all 6 UI languages and Gujarati UI is removed', async () => {
   assert.equal(TOOLS_CATALOG.length, 22);
-  for (const tool of TOOLS_CATALOG) {
-    const gu = getToolPageLocalizedHeader(tool.id, 'gu', tool.name);
-    const hi = getToolPageLocalizedHeader(tool.id, 'hi', tool.name);
-    assert.ok(gu.h1.trim().length > 0, `Missing gu h1 for ${tool.id}`);
-    assert.ok(gu.subtitle.trim().length > 0, `Missing gu subtitle for ${tool.id}`);
-    assert.ok(hi.h1.trim().length > 0, `Missing hi h1 for ${tool.id}`);
-    assert.ok(hi.subtitle.trim().length > 0, `Missing hi subtitle for ${tool.id}`);
+  assert.equal('gu' in TRANSLATIONS, false, 'Gujarati (gu) must not exist in UI TRANSLATIONS');
+  const langs = ['en', 'hi', 'zh', 'es', 'fr', 'ar'] as const;
+  await Promise.all(langs.map((lang) => loadLanguagePack(lang)));
+  for (const lang of langs) {
+    assert.ok(TRANSLATIONS[lang].pwa.updateReady.length > 0, `Missing pwa.updateReady for ${lang}`);
+    assert.ok(TRANSLATIONS[lang].a11y.skipToContent.length > 0, `Missing a11y.skipToContent for ${lang}`);
   }
-  assert.ok(TRANSLATIONS.en.pwa.updateReady.length > 0);
-  assert.ok(TRANSLATIONS.gu.pwa.updateReady.length > 0);
-  assert.ok(TRANSLATIONS.hi.pwa.updateReady.length > 0);
-  assert.ok(TRANSLATIONS.en.a11y.skipToContent.length > 0);
-  assert.ok(TRANSLATIONS.gu.a11y.skipToContent.length > 0);
-  assert.ok(TRANSLATIONS.hi.a11y.skipToContent.length > 0);
+  for (const tool of TOOLS_CATALOG) {
+    for (const lang of langs) {
+      const header = getToolPageLocalizedHeader(tool.id, lang, tool.name);
+      assert.ok(header.h1.trim().length > 0, `Missing ${lang} h1 for ${tool.id}`);
+      assert.ok(header.subtitle.trim().length > 0, `Missing ${lang} subtitle for ${tool.id}`);
+    }
+  }
 });
 
 test('PWAUpdateNotice renders waiting-worker banner with refresh button', () => {

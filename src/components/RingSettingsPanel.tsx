@@ -41,7 +41,7 @@ import {
   type RingToolInputMode,
 } from '../config/ringTools';
 import { APP_VERSION } from '../config/releases';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
@@ -135,7 +135,7 @@ export function RingSettingsPanel({
 }) {
   const platform = getPlatform();
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [activeGroup, setActiveGroup] = useState<RingFileGroup>('pdf');

@@ -16,7 +16,7 @@ import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/
 import type { EncodeGroupId, EncodeSubToolMeta } from '../encode/encodeCatalog';
 import { TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
-import { type UiLanguage } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton } from './SupportModal';
@@ -283,56 +283,6 @@ const TOOL_DOCS: Record<ToolId, ToolDocDetails> = {
   },
 };
 
-const SECTION_HEADINGS: Record<UiLanguage, {
-  title: string;
-  subtitle: string;
-  s1: string;
-  s2: string;
-  s3: string;
-  s4: string;
-  s5: string;
-  s6: string;
-  sEncode: string;
-  s7: string;
-}> = {
-  en: {
-    title: 'DropPDF Documentation',
-    subtitle: 'Practical guides, tool limits, installation steps, and troubleshooting—everything runs 100% locally.',
-    s1: '1. Quick start',
-    s2: `2. All ${TOOL_COUNT} tools`,
-    s3: '3. Important things to know',
-    s4: '4. Web vs Windows app',
-    s5: '5. Install guide',
-    s6: '6. Troubleshooting',
-    sEncode: '7. Encode (website only)',
-    s7: '8. Privacy & feedback',
-  },
-  gu: {
-    title: 'DropPDF માર્ગદર્શિકા (Docs)',
-    subtitle: 'ટૂલ્સ, ફાઇલ મર્યાદાઓ, ઇન્સ્ટોલેશન અને સમસ્યા નિવારણ—બધું 100% લોકલ ચાલે છે.',
-    s1: '1. ઝડપી શરૂઆત (Quick start)',
-    s2: `2. બધા ${TOOL_COUNT} ટૂલ્સ`,
-    s3: '3. મહત્વની બાબતો',
-    s4: '4. Web vs Windows એપ',
-    s5: '5. ઇન્સ્ટોલ માર્ગદર્શિકા',
-    s6: '6. સમસ્યા નિવારણ',
-    sEncode: '7. Encode (ફક્ત વેબસાઇટ)',
-    s7: '8. ગોપનીયતા અને લાઇસન્સ',
-  },
-  hi: {
-    title: 'DropPDF डॉक्यूमेंटेशन (Docs)',
-    subtitle: 'उपयोग गाइड, फ़ाइल सीमाएं, इंस्टॉलेशन और समस्या निवारण—सब कुछ 100% लोकल चलता है।',
-    s1: '1. त्वरित शुरुआत (Quick start)',
-    s2: `2. सभी ${TOOL_COUNT} टूल्स`,
-    s3: '3. महत्वपूर्ण बातें',
-    s4: '4. Web बनाम Windows ऐप',
-    s5: '5. इंस्टॉल गाइड',
-    s6: '6. समस्या निवारण',
-    sEncode: '7. Encode (केवल वेबसाइट)',
-    s7: '8. गोपनीयता और लाइसेंस',
-  },
-};
-
 export function DocsPage({
   onBackHome,
   onOpenApp,
@@ -366,7 +316,8 @@ export function DocsPage({
     };
   }, []);
 
-  const headings = SECTION_HEADINGS[language] || SECTION_HEADINGS.en;
+  const t = getTranslations(language);
+  const headings = t.docsPage;
 
   const filteredTools = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -400,7 +351,7 @@ export function DocsPage({
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
         <a href="#main-content" className="skip-to-content">
-          Skip to content
+          {t.a11y.skipToContent}
         </a>
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -410,9 +361,9 @@ export function DocsPage({
               className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Home</span>
+              <span>{t.common.home}</span>
             </button>
-            <span className="text-base font-bold tracking-tight">DropPDF Docs</span>
+            <span className="text-base font-bold tracking-tight">{headings.headerTitle}</span>
           </div>
           <div className="flex items-center gap-2">
             <SupportButton variant="ghost" className="hidden sm:inline-flex" />
@@ -421,7 +372,7 @@ export function DocsPage({
               onClick={onOpenApp}
               className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Open App
+              {t.common.openApp}
             </button>
           </div>
         </div>
@@ -435,7 +386,7 @@ export function DocsPage({
             onClick={() => setMobileTocOpen((o) => !o)}
             className="w-full flex items-center justify-between text-xs font-semibold text-[var(--color-text)] cursor-pointer"
           >
-            <span>Contents</span>
+            <span>{t.common.contents}</span>
             {mobileTocOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
           {mobileTocOpen && (
@@ -457,7 +408,7 @@ export function DocsPage({
         {/* Sticky Desktop Left TOC */}
         <aside className="hidden lg:block lg:col-span-3 sticky top-20 win-card p-4 space-y-4">
           <div className="text-xs font-semibold text-[var(--color-text)] uppercase tracking-wide">
-            Contents
+            {t.common.contents}
           </div>
           <nav className="flex flex-col gap-1.5 text-sm">
             {tocItems.map((item) => (
@@ -473,9 +424,9 @@ export function DocsPage({
           <div className="pt-3 border-t border-[var(--color-border)] text-[11px] text-[var(--color-text-muted)] space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-medium">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>100% Local Processing</span>
+              <span>{headings.localBadge}</span>
             </div>
-            <p>Version v{APP_VERSION}</p>
+            <p>v{APP_VERSION}</p>
           </div>
         </aside>
 
@@ -524,21 +475,21 @@ export function DocsPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s2}</h2>
               <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+                <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={`Filter ${TOOL_COUNT} tools (e.g. OCR, Word, sign)...`}
-                  aria-label="Search tools documentation"
-                  className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-xs text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]"
+                  placeholder={headings.searchPlaceholder}
+                  aria-label={headings.searchPlaceholder}
+                  className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] ps-9 pe-3 py-2 text-xs text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]"
                 />
               </div>
             </div>
 
             {filteredTools.length === 0 ? (
               <div className="win-card p-6 text-center text-xs text-[var(--color-text-muted)]">
-                No tools match &ldquo;{search}&rdquo;. Try searching for merge, compress, OCR, Word, or sign.
+                {headings.noMatches}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4">
@@ -555,10 +506,10 @@ export function DocsPage({
                           </span>
                           <div>
                             <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                              {tool.name}
+                              {t.tools[tool.id]?.name || tool.name}
                             </h3>
                             <p className="text-[11px] text-[var(--color-text-muted)]">
-                              Accepts: {tool.acceptKinds.join(', ').toUpperCase()}
+                              {headings.acceptsLabel}: {tool.acceptKinds.join(', ').toUpperCase()}
                             </p>
                           </div>
                         </div>
@@ -567,39 +518,39 @@ export function DocsPage({
                           onClick={() => onOpenTool(tool.id)}
                           className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:border-[var(--color-primary)] cursor-pointer"
                         >
-                          Open tool
+                          {t.common.openTool}
                         </button>
                       </div>
 
                       <div className="space-y-2 text-xs leading-relaxed text-[var(--color-text)]">
                         <p>
-                          <strong>What it does:</strong> {details.whatItDoes}
+                          <strong>{headings.whatItDoes}</strong> {details.whatItDoes}
                         </p>
                         <div>
-                          <strong>When to use it:</strong>
-                          <ul className="list-disc pl-5 mt-1 space-y-0.5 text-[var(--color-text-muted)]">
+                          <strong>{headings.whenToUse}</strong>
+                          <ul className="list-disc ps-5 mt-1 space-y-0.5 text-[var(--color-text-muted)]">
                             {details.whenToUse.map((ex, i) => (
                               <li key={i}>{ex}</li>
                             ))}
                           </ul>
                         </div>
                         <p>
-                          <strong>Options:</strong>{' '}
+                          <strong>{headings.options}</strong>{' '}
                           <span className="text-[var(--color-text-muted)]">{details.options}</span>
                         </p>
                         <p>
-                          <strong>Tips:</strong>{' '}
+                          <strong>{headings.tips}</strong>{' '}
                           <span className="text-[var(--color-text-muted)]">{details.tips}</span>
                         </p>
                         <p>
-                          <strong>Limits (browser baseline):</strong>{' '}
+                          <strong>{headings.limits}</strong>{' '}
                           <span className="text-[var(--color-text-muted)] tabular-nums">
                             {limitSummary}
                             {note ? ` — ${note}` : ''}
                           </span>
                         </p>
                         <p>
-                          <strong>Web vs Windows app:</strong>{' '}
+                          <strong>{headings.webVsDesktop}</strong>{' '}
                           <span className="text-[var(--color-text-muted)]">{details.webVsDesktop}</span>
                         </p>
                       </div>

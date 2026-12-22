@@ -18,7 +18,7 @@ import {
 } from '../config/support';
 import { isTauriRuntime } from '../engine/native';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export function SupportButton({
@@ -32,7 +32,7 @@ export function SupportButton({
 }) {
   const language = useAppStore((s) => s.language);
   const setSupportOpen = useAppStore((s) => s.setSupportOpen);
-  const text = label || TRANSLATIONS[language].support.buttonLabel;
+  const text = label || getTranslations(language).support.buttonLabel;
 
   const base =
     'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors';
@@ -77,7 +77,7 @@ export function SupportMethodsPanel({
   timeZone?: string;
 }) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].support;
+  const t = getTranslations(language).support;
   const inTauri = isTauriRuntime();
   const isOnline = useOnlineStatus();
 
@@ -351,7 +351,7 @@ export function SupportModal() {
   const open = useAppStore((s) => s.supportOpen);
   const setOpen = useAppStore((s) => s.setSupportOpen);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].support;
+  const t = getTranslations(language).support;
 
   useEffect(() => {
     if (!open) return;

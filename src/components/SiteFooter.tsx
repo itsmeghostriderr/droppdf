@@ -2,7 +2,7 @@ import { Heart } from 'lucide-react';
 import { APP_VERSION } from '../config/releases';
 import { isTauriRuntime } from '../engine/native';
 import { useLatestVersion } from '../hooks/useLatestVersion';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export interface SiteFooterProps {
@@ -20,7 +20,7 @@ export function SiteFooter({
 }: SiteFooterProps) {
   const language = useAppStore((s) => s.language);
   const setSupportOpen = useAppStore((s) => s.setSupportOpen);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
   const inTauri = isTauriRuntime();
   const { latestVersion, isUpdateAvailable } = useLatestVersion();
   const footerVersion = inTauri ? APP_VERSION : latestVersion;
@@ -42,7 +42,7 @@ export function SiteFooter({
             <span className="font-semibold text-[var(--color-text)]">DropPDF</span>
             <span className="tabular-nums">v{footerVersion}</span>
             {inTauri && isUpdateAvailable && (
-              <span className="tabular-nums">· v{latestVersion} available</span>
+              <span className="tabular-nums">· v{latestVersion} {t.common.versionAvailable}</span>
             )}
             <span aria-hidden="true">·</span>
             <span>{t.footer.localLine}</span>
@@ -61,7 +61,7 @@ export function SiteFooter({
         </div>
 
         <nav
-          aria-label="Footer navigation"
+          aria-label={t.common.footerNavAria}
           className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[var(--color-border)]/70 pt-3"
         >
           <a
@@ -126,9 +126,9 @@ export function SiteFooter({
             <button
               type="button"
               onClick={onOpenApp}
-              className="inline-flex items-center min-h-[44px] sm:min-h-0 sm:ml-auto font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 sm:ms-auto font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
             >
-              Launch Workspace
+              {t.common.launchWorkspace}
             </button>
           )}
         </nav>

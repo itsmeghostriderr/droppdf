@@ -1,4 +1,4 @@
-import { Check, Download, Loader2, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, X } from 'lucide-react';
+import { Check, Download, Globe, Loader2, Monitor, Moon, RefreshCw, ShieldCheck, Sun, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   BG_MODELS,
@@ -7,9 +7,10 @@ import {
   type BgModelId,
 } from '../config/bgModels';
 import { isTauriRuntime } from '../engine/native';
-import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
-import { type ThemeMode, useAppStore } from '../store/useAppStore';
+import { getLanguageMeta, getTranslations } from '../i18n/translations';
+import { type ThemeMode, useAppStore, type UserSettings } from '../store/useAppStore';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
+import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { AboutSafetyPanel, RingSettingsPanel } from './RingSettingsPanel';
 import { SupportButton } from './SupportModal';
 
@@ -53,21 +54,41 @@ const OFFLINE_BUNDLES: Omit<OfflineCheckItem, 'ready'>[] = [
   },
 ];
 
+function settingsEqual(a: UserSettings, b: UserSettings): boolean {
+  return (
+    a.themeMode === b.themeMode &&
+    a.language === b.language &&
+    a.autoDownload === b.autoDownload &&
+    a.autoUseResultAsCurrent === b.autoUseResultAsCurrent
+  );
+}
+
 export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) {
   const open = useAppStore((s) => s.settingsOpen);
   const setOpen = useAppStore((s) => s.setSettingsOpen);
   const settingsTab = useAppStore((s) => s.settingsTab);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const themeMode = useAppStore((s) => s.themeMode);
-  const setThemeMode = useAppStore((s) => s.setThemeMode);
   const language = useAppStore((s) => s.language);
-  const setLanguage = useAppStore((s) => s.setLanguage);
   const autoDownload = useAppStore((s) => s.autoDownload);
-  const setAutoDownload = useAppStore((s) => s.setAutoDownload);
   const autoUseResultAsCurrent = useAppStore((s) => s.autoUseResultAsCurrent);
-  const setAutoUseResultAsCurrent = useAppStore((s) => s.setAutoUseResultAsCurrent);
+  const saveSettings = useAppStore((s) => s.saveSettings);
   const recentsCount = useWorkspaceStore((s) => s.recents.length);
   const clearRecents = useWorkspaceStore((s) => s.clearRecents);
+
+  const savedSettings: UserSettings = {
+    themeMode,
+    language,
+    autoDownload,
+    autoUseResultAsCurrent,
+  };
+
+  // Draft state: edits inside Settings never apply to the live app until Save is clicked.
+  const [draft, setDraft] = useState<UserSettings>(savedSettings);
+  const [langModalOpen, setLangModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const [offlineItems, setOfflineItems] = useState<OfflineCheckItem[]>([]);
   const [swActive, setSwActive] = useState(false);
@@ -80,8 +101,49 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
   });
   const [downloadingBg, setDownloadingBg] = useState<BgModelId | null>(null);
   const [bgDownloadPct, setBgDownloadPct] = useState(0);
-  const t = TRANSLATIONS[language];
+
+  // Active UI strings stay tied to the saved language until Save is clicked.
+  const t = getTranslations(language);
   const isTauri = isTauriRuntime();
+  const isDirty = !settingsEqual(draft, savedSettings);
+
+  useEffect(() => {
+    if (open) {
+      setDraft({
+        themeMode,
+        language,
+        autoDownload,
+        autoUseResultAsCurrent,
+      });
+      setSaveError(null);
+      setSaveNotice(null);
+      setLangModalOpen(false);
+    }
+  }, [open, themeMode, language, autoDownload, autoUseResultAsCurrent]);
+
+  const handleCancel = useCallback(() => {
+    setDraft({
+      themeMode,
+      language,
+      autoDownload,
+      autoUseResultAsCurrent,
+    });
+    setSaveError(null);
+    setSaveNotice(null);
+    setLangModalOpen(false);
+    setOpen(false);
+  }, [themeMode, language, autoDownload, autoUseResultAsCurrent, setOpen]);
+
+  useEffect(() => {
+    if (!open || langModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, langModalOpen, handleCancel]);
 
   const checkOfflineStatus = useCallback(async () => {
     try {
@@ -124,6 +186,25 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
     }
   }, [open, checkOfflineStatus]);
 
+  const handleSave = async () => {
+    if (!isDirty || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    setSaveNotice(null);
+    const res = await saveSettings(draft);
+    setSaving(false);
+    if (res.ok) {
+      const nextT = getTranslations(res.settings?.language ?? draft.language);
+      setSaveNotice(nextT.common.saved);
+      return;
+    }
+    if (res.error === 'not_configured') {
+      setSaveError(t.common.settingsNotConfigured);
+    } else {
+      setSaveError(t.common.settingsSaveError);
+    }
+  };
+
   const handlePrecacheAll = async () => {
     setCachingAll(true);
     setCacheError(null);
@@ -132,7 +213,6 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
       for (const bundle of OFFLINE_BUNDLES) {
         bundle.urls.forEach((u) => urlsToWarm.add(u));
       }
-      // Also warm all bg-removal chunks listed in resources.json
       try {
         const res = await fetch('/bg-removal/resources.json');
         if (res.ok) {
@@ -144,7 +224,6 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
       } catch {
         // ignore
       }
-      // Warm tesseract wasm core files
       [
         '/tesseract/core/tesseract-core-lstm.wasm',
         '/tesseract/core/tesseract-core-lstm.wasm.js',
@@ -175,321 +254,393 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
     { id: 'dark', label: t.themeDark, icon: Moon },
   ];
 
-  const langs: { id: UiLanguage; label: string }[] = [
-    { id: 'en', label: 'English' },
-    { id: 'gu', label: 'ગુજરાતી (Gujarati)' },
-    { id: 'hi', label: 'हिन्दी (Hindi)' },
-  ];
-
+  const draftLangMeta = getLanguageMeta(draft.language);
   const effectiveTab = isTauri ? settingsTab : 'general';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onClick={() => setOpen(false)}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.settingsTitle}
-    >
+    <>
       <div
-        className={`win-card w-full ${
-          effectiveTab === 'ring' ? 'max-w-3xl' : 'max-w-lg'
-        } max-h-[88vh] overflow-y-auto p-6`}
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        onClick={handleCancel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.settingsTitle}
       >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.settingsTitle}</h2>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-            aria-label="Close settings"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <div
+          className={`win-card w-full ${
+            effectiveTab === 'ring' ? 'max-w-3xl' : 'max-w-lg'
+          } max-h-[88vh] flex flex-col overflow-hidden`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Sticky Header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)] shrink-0">
+            <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.settingsTitle}</h2>
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+              aria-label={t.common.closeSettings}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-        {isTauri && (
-          <div className="mt-4 grid grid-cols-3 gap-1.5 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
-            {(
-              [
-                { id: 'general', label: 'General' },
-                { id: 'ring', label: 'Ring' },
-                { id: 'about', label: 'About & Safety' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSettingsTab(tab.id)}
-                className={`rounded-[9px] py-2 text-xs font-semibold transition cursor-pointer ${
-                  effectiveTab === tab.id
-                    ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {effectiveTab === 'ring' && isTauri ? (
-          <div className="mt-5">
-            <RingSettingsPanel />
-          </div>
-        ) : effectiveTab === 'about' && isTauri ? (
-          <div className="mt-5">
-            <AboutSafetyPanel />
-          </div>
-        ) : (
-        <div className="mt-5 space-y-6">
-          {/* Theme selector */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] mb-2">
-              {t.themeLabel}
-            </label>
-            <div className="grid grid-cols-3 gap-2 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
-              {themes.map((item) => {
-                const Icon = item.icon;
-                const active = themeMode === item.id;
-                return (
+          {/* Scrollable Content */}
+          <div className="overflow-y-auto px-6 py-5 flex-1">
+            {isTauri && (
+              <div className="mb-4 grid grid-cols-3 gap-1.5 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
+                {(
+                  [
+                    { id: 'general', label: t.common.generalTab },
+                    { id: 'ring', label: t.common.ringTab },
+                    { id: 'about', label: t.common.aboutTab },
+                  ] as const
+                ).map((tab) => (
                   <button
-                    key={item.id}
+                    key={tab.id}
                     type="button"
-                    onClick={() => setThemeMode(item.id)}
-                    className={`flex items-center justify-center gap-2 rounded-[9px] py-2 text-xs font-medium transition cursor-pointer ${
-                      active
+                    onClick={() => setSettingsTab(tab.id)}
+                    className={`rounded-[9px] py-2 text-xs font-semibold transition cursor-pointer ${
+                      effectiveTab === tab.id
                         ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
                         : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
+                    {tab.label}
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Language selector */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] mb-2">
-              {t.languageLabel}
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {langs.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setLanguage(item.id)}
-                  className={`rounded-[10px] border px-3 py-2 text-xs font-medium transition cursor-pointer ${
-                    language === item.id
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                      : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Output behavior */}
-          <div className="space-y-2.5">
-            <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] p-3.5 cursor-pointer">
-              <span className="text-xs font-medium text-[var(--color-text)]">
-                {t.autoDownloadLabel}
-              </span>
-              <input
-                type="checkbox"
-                checked={autoDownload}
-                onChange={(e) => setAutoDownload(e.target.checked)}
-                className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] p-3.5 cursor-pointer">
-              <span className="text-xs font-medium text-[var(--color-text)]">
-                {t.workspace.autoUseResultLabel}
-              </span>
-              <input
-                type="checkbox"
-                checked={autoUseResultAsCurrent}
-                onChange={(e) => setAutoUseResultAsCurrent(e.target.checked)}
-                className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
-              />
-            </label>
-          </div>
-
-          {/* Shared Recent Files */}
-          <div className="rounded-[12px] border border-[var(--color-border)] p-3.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-semibold text-[var(--color-text)]">
-                  {t.workspace.recentFilesTitle} ({recentsCount})
-                </h3>
-                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                  {isTauri ? t.workspace.recentsDesktopHint : t.workspace.recentsWebHint}
-                </p>
+                ))}
               </div>
-              <button
-                type="button"
-                disabled={recentsCount === 0}
-                onClick={clearRecents}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] hover:border-red-500/60 hover:text-red-600 disabled:opacity-40 shrink-0 cursor-pointer"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>{t.workspace.clearRecentFiles}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Offline Status Panel */}
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-[var(--color-text)]">Offline Status</h3>
-              <span className="text-[11px] font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                Service Worker: {swActive ? 'Active' : 'Registering / Dev'}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              All WASM engines, OCR traineddata packs (eng/hin/guj), and the background-removal model are bundled locally with zero CDN dependencies.
-            </p>
-            <div className="mt-3 space-y-1.5">
-              {offlineItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between rounded-[10px] border border-[var(--color-border)] px-3 py-2"
-                >
-                  <span className="text-xs font-medium text-[var(--color-text)]">{item.label}</span>
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                      item.ready
-                        ? 'text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                        : 'text-[var(--color-text-muted)]'
-                    }`}
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>{item.ready ? 'Ready Offline' : 'Not Verified'}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                disabled={cachingAll}
-                onClick={handlePrecacheAll}
-                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] hover:bg-[var(--color-primary)] hover:text-white transition cursor-pointer"
-              >
-                {cachingAll ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>{cachingAll ? 'Caching local bundles...' : 'Pre-cache All Offline Assets'}</span>
-              </button>
-            </div>
-            {cacheError && (
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{cacheError}</p>
             )}
 
-            {/* Optional Background Removal Model Packs */}
-            <div className="mt-4 pt-4 border-t border-[var(--color-border)] space-y-2">
-              <h4 className="text-xs font-semibold text-[var(--color-text)]">
-                {t.bgRemoval.offlinePacksTitle}
-              </h4>
-              {BG_MODELS.map((m) => {
-                const ready = bgCached[m.id];
-                return (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2"
+            {effectiveTab === 'ring' && isTauri ? (
+              <RingSettingsPanel />
+            ) : effectiveTab === 'about' && isTauri ? (
+              <AboutSafetyPanel />
+            ) : (
+              <div className="space-y-6">
+                {/* Theme selector (draft) */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--color-text)] mb-2">
+                    {t.themeLabel}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
+                    {themes.map((item) => {
+                      const Icon = item.icon;
+                      const active = draft.themeMode === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setDraft((d) => ({ ...d, themeMode: item.id }));
+                            setSaveNotice(null);
+                            setSaveError(null);
+                          }}
+                          className={`flex items-center justify-center gap-2 rounded-[9px] py-2 text-xs font-medium transition cursor-pointer ${
+                            active
+                              ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
+                              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Language selector trigger (draft) */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--color-text)] mb-2">
+                    {t.languageLabel}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLangModalOpen(true)}
+                    className="w-full win-card flex items-center justify-between gap-3 px-4 py-3 text-start hover:border-[var(--color-primary)] transition cursor-pointer"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text)] truncate">
-                        {m.name}
-                      </p>
-                      <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                        {m.sizeLabel}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                        <Globe className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--color-text)]" lang={draftLangMeta.htmlLang} dir={draftLangMeta.dir}>
+                          {draftLangMeta.nativeName}
+                        </div>
+                        <div className="text-[11px] text-[var(--color-text-muted)]">
+                          {draftLangMeta.englishName}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] shrink-0">
+                      {t.common.languageSelectorTitle}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Output behavior (draft) */}
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] p-3.5 cursor-pointer">
+                    <span className="text-xs font-medium text-[var(--color-text)]">
+                      {t.autoDownloadLabel}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={draft.autoDownload}
+                      onChange={(e) => {
+                        setDraft((d) => ({ ...d, autoDownload: e.target.checked }));
+                        setSaveNotice(null);
+                        setSaveError(null);
+                      }}
+                      className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] p-3.5 cursor-pointer">
+                    <span className="text-xs font-medium text-[var(--color-text)]">
+                      {t.workspace.autoUseResultLabel}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={draft.autoUseResultAsCurrent}
+                      onChange={(e) => {
+                        setDraft((d) => ({ ...d, autoUseResultAsCurrent: e.target.checked }));
+                        setSaveNotice(null);
+                        setSaveError(null);
+                      }}
+                      className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+                    />
+                  </label>
+                  <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+                    {t.common.settingsLocalNote}
+                  </p>
+                </div>
+
+                {/* Shared Recent Files */}
+                <div className="rounded-[12px] border border-[var(--color-border)] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-[var(--color-text)]">
+                        {t.workspace.recentFilesTitle} ({recentsCount})
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                        {isTauri ? t.workspace.recentsDesktopHint : t.workspace.recentsWebHint}
                       </p>
                     </div>
-                    {ready ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] shrink-0">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{t.bgRemoval.bundledReady}</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={downloadingBg !== null}
-                        onClick={async () => {
-                          setDownloadingBg(m.id);
-                          setBgDownloadPct(0);
-                          setCacheError(null);
-                          try {
-                            await downloadOptionalBgModel(m.id, (pct) => setBgDownloadPct(pct));
-                            setBgCached((prev) => ({ ...prev, [m.id]: true }));
-                          } catch (err) {
-                            setCacheError(
-                              err instanceof Error ? err.message : 'Failed downloading model pack.',
-                            );
-                          } finally {
-                            setDownloadingBg(null);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-surface-muted)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-50 shrink-0 cursor-pointer"
-                      >
-                        {downloadingBg === m.id ? (
-                          <>
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>{bgDownloadPct}%</span>
-                          </>
-                        ) : (
-                          <>
-                            <Download className="w-3 h-3" />
-                            <span>{t.bgRemoval.downloadPackBtn}</span>
-                          </>
-                        )}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={recentsCount === 0}
+                      onClick={clearRecents}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] hover:border-red-500/60 hover:text-red-600 disabled:opacity-40 shrink-0 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{t.workspace.clearRecentFiles}</span>
+                    </button>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+
+                {/* Offline Status Panel */}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-[var(--color-text)]">
+                      {t.common.offlineStatusTitle}
+                    </h3>
+                    <span className="text-[11px] font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                      {t.common.serviceWorkerLabel}: {swActive ? t.common.swActive : t.common.swDev}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                    {t.common.offlineStatusDesc}
+                  </p>
+                  <div className="mt-3 space-y-1.5">
+                    {offlineItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between rounded-[10px] border border-[var(--color-border)] px-3 py-2"
+                      >
+                        <span className="text-xs font-medium text-[var(--color-text)]">{item.label}</span>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                            item.ready
+                              ? 'text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                              : 'text-[var(--color-text-muted)]'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{item.ready ? t.common.readyOffline : t.common.notVerified}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={cachingAll}
+                      onClick={handlePrecacheAll}
+                      className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] hover:bg-[var(--color-primary)] hover:text-white transition cursor-pointer"
+                    >
+                      {cachingAll ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      <span>{cachingAll ? t.common.cachingBundles : t.common.precacheAll}</span>
+                    </button>
+                  </div>
+                  {cacheError && (
+                    <p className="mt-2 text-xs text-red-600 dark:text-red-400">{cacheError}</p>
+                  )}
+
+                  {/* Optional Background Removal Model Packs */}
+                  <div className="mt-4 pt-4 border-t border-[var(--color-border)] space-y-2">
+                    <h4 className="text-xs font-semibold text-[var(--color-text)]">
+                      {t.bgRemoval.offlinePacksTitle}
+                    </h4>
+                    {BG_MODELS.map((m) => {
+                      const ready = bgCached[m.id];
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--color-text)] truncate">
+                              {m.name}
+                            </p>
+                            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                              {m.sizeLabel}
+                            </p>
+                          </div>
+                          {ready ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] shrink-0">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{t.bgRemoval.bundledReady}</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={downloadingBg !== null}
+                              onClick={async () => {
+                                setDownloadingBg(m.id);
+                                setBgDownloadPct(0);
+                                setCacheError(null);
+                                try {
+                                  await downloadOptionalBgModel(m.id, (pct) => setBgDownloadPct(pct));
+                                  setBgCached((prev) => ({ ...prev, [m.id]: true }));
+                                } catch (err) {
+                                  setCacheError(
+                                    err instanceof Error ? err.message : 'Failed downloading model pack.',
+                                  );
+                                } finally {
+                                  setDownloadingBg(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-surface-muted)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] hover:bg-[var(--color-primary)] hover:text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                            >
+                              {downloadingBg === m.id ? (
+                                <>
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <span>{bgDownloadPct}%</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Download className="w-3 h-3" />
+                                  <span>{t.bgRemoval.downloadPackBtn}</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Privacy & Runtime info */}
+                <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text)]">
+                    <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
+                    <span>{t.privacyBadge}</span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
+                    {t.common.activeEngine}:{' '}
+                    <strong>{isTauri ? t.common.tauriEngine : t.common.browserEngine}</strong>.{' '}
+                    {t.common.privacyEngineSummary}
+                  </p>
+                  <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-2">
+                    <SupportButton variant="outline" />
+                    <a
+                      href="/docs"
+                      onClick={(e) => {
+                        if (onOpenDocs) {
+                          e.preventDefault();
+                          handleCancel();
+                          onOpenDocs();
+                        }
+                      }}
+                      className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+                    >
+                      {t.common.openDocsPrefix} {t.navDocs}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Privacy & Runtime info */}
-          <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text)]">
-              <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
-              <span>{t.privacyBadge}</span>
+          {/* Sticky Footer with Save / Cancel for General tab */}
+          {effectiveTab === 'general' && (
+            <div className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3.5 shrink-0 space-y-2">
+              {saveError && (
+                <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {saveError}
+                </p>
+              )}
+              {saveNotice && !saveError && (
+                <p role="status" className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                  {saveNotice}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
+                  {isDirty ? t.common.unsavedChanges : ''}
+                </span>
+                <div className="flex items-center gap-2 ms-auto">
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] transition cursor-pointer"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isDirty || saving}
+                    onClick={handleSave}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                  >
+                    {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                    <span>{saving ? t.common.saving : t.common.save}</span>
+                  </button>
+                </div>
+              </div>
             </div>
-            <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              Active Engine: <strong>{isTauri ? 'Native Desktop (Tauri)' : 'Browser Web Worker & WASM'}</strong>.
-              Zero analytics, zero cookies, zero file uploads.
-            </p>
-            <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-2">
-              <SupportButton variant="outline" />
-              <a
-                href="/docs"
-                onClick={(e) => {
-                  if (onOpenDocs) {
-                    e.preventDefault();
-                    setOpen(false);
-                    onOpenDocs();
-                  }
-                }}
-                className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
-              >
-                Open {t.navDocs}
-              </a>
-            </div>
-          </div>
+          )}
         </div>
-        )}
       </div>
-    </div>
+
+      <LanguageSelectorModal
+        open={langModalOpen}
+        value={draft.language}
+        uiLanguage={language}
+        onSelect={(nextLang) => {
+          setDraft((d) => ({ ...d, language: nextLang }));
+          setSaveNotice(null);
+          setSaveError(null);
+        }}
+        onClose={() => setLangModalOpen(false)}
+      />
+    </>
   );
 }

@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Globe,
   Moon,
   Search,
   ShieldCheck,
@@ -19,10 +20,11 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LanguageSelectorModal } from '../components/LanguageSelectorModal';
 import { checkFileLimits, formatFriendlyWorkerError } from '../config/fileLimits';
 import { getEncodeRouteBySlug, PAGE_ROUTES, resolveLegacyEncodeHashRedirect } from '../config/routes';
 import { encodeUrl } from '../config/site';
-import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
+import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import { applyPageMeta } from '../utils/seo';
@@ -155,13 +157,16 @@ export function EncodePage({
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
-  const t = TRANSLATIONS[language].encode;
+  const fullT = getTranslations(language);
+  const langMeta = getLanguageMeta(language);
+  const t = fullT.encode;
 
   const [activeId, setActiveId] = useState<string>(() => parseEncodeToolId(initialSlug));
   const [search, setSearch] = useState('');
   const [mobileGroup, setMobileGroup] = useState<EncodeGroupId>(() => getEncodeSubTool(parseEncodeToolId(initialSlug)).group);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [langModalOpen, setLangModalOpen] = useState(false);
 
   // Common input / output state (memory only — nothing saved to disk/localStorage)
   const [textInput, setTextInput] = useState('');
@@ -854,7 +859,7 @@ export function EncodePage({
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
         <a href="#main-content" className="skip-to-content">
-          Skip to content
+          {fullT.a11y.skipToContent}
         </a>
         <div className="mx-auto max-w-[1380px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -899,25 +904,32 @@ export function EncodePage({
               <span className="hidden sm:inline">{t.historyLabel}</span>
               <span className="tabular-nums text-[var(--color-text-muted)]">({history.length})</span>
             </button>
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as UiLanguage)}
-              aria-label="Language"
-              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs font-medium text-[var(--color-text)] cursor-pointer"
+            <button
+              type="button"
+              onClick={() => setLangModalOpen(true)}
+              aria-label={fullT.common.selectLanguage}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer whitespace-nowrap shrink-0"
             >
-              <option value="en">EN</option>
-              <option value="gu">ગુજ</option>
-              <option value="hi">हिन्दी</option>
-            </select>
+              <Globe className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{langMeta.nativeName}</span>
+              <span className="sm:hidden">{langMeta.shortLabel}</span>
+            </button>
             <button
               type="button"
               onClick={toggleQuickTheme}
-              aria-label="Toggle theme"
+              aria-label={fullT.common.toggleTheme}
               className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
             >
               <Sun className="w-4 h-4 hidden dark:block" />
               <Moon className="w-4 h-4 block dark:hidden" />
             </button>
+            <LanguageSelectorModal
+              open={langModalOpen}
+              value={language}
+              uiLanguage={language}
+              onSelect={(nextLang) => setLanguage(nextLang)}
+              onClose={() => setLangModalOpen(false)}
+            />
           </div>
         </div>
       </header>

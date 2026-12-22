@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, FileText, Image as ImageIcon, Layers, Table2 } from 'lucide-react';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import type { FidelityReport } from '../utils/docConversionHelpers';
 
@@ -9,7 +9,7 @@ interface FidelityReportCardProps {
 
 export function FidelityReportCard({ report }: FidelityReportCardProps) {
   const language = useAppStore((s) => s.language);
-  const dc = TRANSLATIONS[language].docConvert;
+  const dc = getTranslations(language).docConvert;
   const hasSimWarning = report.avgSimilarityPct !== undefined && report.avgSimilarityPct < 90;
 
   return (

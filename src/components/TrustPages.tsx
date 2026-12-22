@@ -9,7 +9,7 @@ import {
   SUPPORT_EMAIL,
 } from '../config/support';
 import { TOOL_COUNT } from '../engine/toolsCatalog';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton, SupportMethodsPanel } from './SupportModal';
@@ -32,7 +32,9 @@ function TrustPageLayout({
   onOpenEncode?: () => void;
   children: ReactNode;
 }) {
+  const language = useAppStore((s) => s.language);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
+  const t = getTranslations(language);
 
   const toggleQuickTheme = () => {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
@@ -43,7 +45,7 @@ function TrustPageLayout({
     <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
         <a href="#main-content" className="skip-to-content">
-          Skip to content
+          {t.a11y.skipToContent}
         </a>
         <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -66,7 +68,7 @@ function TrustPageLayout({
               className="hidden sm:inline-flex items-center gap-1 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:border-[var(--color-primary)] whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Home</span>
+              <span>{t.common.home}</span>
             </a>
           </div>
 
@@ -75,7 +77,7 @@ function TrustPageLayout({
             <button
               type="button"
               onClick={toggleQuickTheme}
-              aria-label="Toggle light or dark theme"
+              aria-label={t.common.toggleTheme}
               className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
             >
               <Sun className="w-4 h-4 hidden dark:block" />
@@ -89,7 +91,7 @@ function TrustPageLayout({
               }}
               className="rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0"
             >
-              Open App
+              {t.common.openApp}
             </a>
           </div>
         </div>
@@ -99,7 +101,7 @@ function TrustPageLayout({
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>100% local processing</span>
+            <span>{t.privacyBadge}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--color-text)]">
             {title}
@@ -125,7 +127,7 @@ function TrustPageLayout({
 
 export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].privacyPage;
+  const t = getTranslations(language).privacyPage;
   const emailReady = isEmailConfigured();
 
   return (
@@ -227,7 +229,7 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].termsPage;
+  const t = getTranslations(language).termsPage;
 
   return (
     <TrustPageLayout
@@ -285,7 +287,7 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].aboutPage;
+  const t = getTranslations(language).aboutPage;
 
   return (
     <TrustPageLayout
@@ -362,7 +364,7 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].contactPage;
+  const t = getTranslations(language).contactPage;
   const emailReady = isEmailConfigured();
   const hasDonations = hasAnyDonationMethod();
   const [copiedEmail, setCopiedEmail] = useState(false);

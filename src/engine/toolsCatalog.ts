@@ -13,7 +13,14 @@ export interface ToolDefinition {
   ringOrder: number;
 }
 
-export const TOOL_CATEGORIES: { id: ToolCategory; labelKey: string }[] = [
+export type ToolCategoryLabelKey =
+  | 'cat.organize'
+  | 'cat.convertToPdf'
+  | 'cat.convertFromPdf'
+  | 'cat.editSecure'
+  | 'cat.images';
+
+export const TOOL_CATEGORIES: { id: ToolCategory; labelKey: ToolCategoryLabelKey }[] = [
   { id: 'organize', labelKey: 'cat.organize' },
   { id: 'convert-to-pdf', labelKey: 'cat.convertToPdf' },
   { id: 'convert-from-pdf', labelKey: 'cat.convertFromPdf' },

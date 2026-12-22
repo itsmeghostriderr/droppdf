@@ -17,7 +17,7 @@ import type {
 } from '../engine/browser/workers/base64Worker';
 import { isTauriRuntime } from '../engine/native';
 import type { EngineFileInput, OutputFile } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes, stripExtension } from '../utils/fileUtils';
@@ -35,8 +35,8 @@ export function Base64Tool({
   onPickFile?: () => void;
 }) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].base64;
-  const tc = TRANSLATIONS[language];
+  const t = getTranslations(language).base64;
+  const tc = getTranslations(language);
 
   const [mode, setMode] = useState<'encode' | 'decode'>('encode');
 

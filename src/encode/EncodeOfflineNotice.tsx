@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, Copy, ExternalLink, RefreshCw, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { encodeUrl } from '../config/site';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export function EncodeOfflineNotice({
@@ -14,7 +14,7 @@ export function EncodeOfflineNotice({
   slug?: string;
 }) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].encode;
+  const t = getTranslations(language).encode;
   const [copied, setCopied] = useState(false);
   const absoluteEncodeUrl = encodeUrl(slug);
 

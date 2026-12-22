@@ -1,7 +1,7 @@
 import { Check, Copy, ExternalLink, WifiOff, X } from 'lucide-react';
 import { useState } from 'react';
 import { encodeUrl } from '../config/site';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export function EncodeExternalDialog({
@@ -14,7 +14,7 @@ export function EncodeExternalDialog({
   slug?: string;
 }) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].encode;
+  const t = getTranslations(language).encode;
   const [copied, setCopied] = useState(false);
 
   if (!open) return null;

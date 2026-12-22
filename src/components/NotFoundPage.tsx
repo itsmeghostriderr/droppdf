@@ -6,7 +6,7 @@ import {
   POPULAR_TOOL_ROUTES,
 } from '../config/routes';
 import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/support';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton } from './SupportModal';
@@ -19,7 +19,7 @@ export interface NotFoundPageProps {
 
 export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].notFound;
+  const t = getTranslations(language).notFound;
   const [query, setQuery] = useState('');
 
   const allRoutes = useMemo(() => getSearchableRoutes(), []);

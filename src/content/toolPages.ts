@@ -3,6 +3,7 @@ import type { ToolRouteEntry } from '../config/routes';
 import { absoluteUrl, SITE_NAME } from '../config/site';
 import { getToolById } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
+import { getTranslations, type UiLanguage } from '../i18n/translations';
 
 export interface ToolFaqItem {
   q: string;
@@ -663,99 +664,9 @@ export function getToolPageContent(toolId: ToolId): ToolPageContent {
 }
 
 export const TOOL_PAGE_LOCALIZED_HEADERS: Record<
-  'gu' | 'hi',
+  'hi',
   Record<ToolId, { h1: string; subtitle: string }>
 > = {
-  gu: {
-    merge: {
-      h1: 'PDF ફાઇલો મર્જ કરો (Merge PDF)',
-      subtitle: 'એકથી વધુ PDF દસ્તાવેજોને તમારા પસંદ કરેલા ક્રમમાં એક સ્વચ્છ ફાઇલમાં જોડો—સંપૂર્ણપણે તમારા ઉપકરણ પર.',
-    },
-    split: {
-      h1: 'PDF વિભાજિત કરો (Split PDF)',
-      subtitle: 'ચોક્કસ પેજ રેન્જ અલગ કરો, થંબનેલ્સ પસંદ કરો અથવા દરેક પેજને અલગ PDF તરીકે સાચવો.',
-    },
-    rotate: {
-      h1: 'PDF પેજ ફેરવો (Rotate PDF)',
-      subtitle: 'આડા કે ઊંધા PDF પેજને 90°, 180° અથવા 270° ફેરવીને યોગ્ય દિશામાં કરો.',
-    },
-    reorder: {
-      h1: 'PDF પેજ ક્રમ બદલો (Reorder PDF)',
-      subtitle: 'પેજ થંબનેલ્સને ડ્રેગ અને ડ્રોપ કરીને આડાઅવળા PDF પેજને યોગ્ય ક્રમમાં ગોઠવો.',
-    },
-    deletePages: {
-      h1: 'PDF માંથી પેજ કાઢો (Delete Pages)',
-      subtitle: 'ખાલી અથવા વધારાના પેજને તેમના થંબનેલ પર ક્લિક કરીને સરળતાથી દૂર કરો.',
-    },
-    compress: {
-      h1: 'PDF ફાઇલ નાની કરો (Compress PDF)',
-      subtitle: 'ઓછી, મધ્યમ અથવા ઉચ્ચ ગુણવત્તા વિકલ્પો સાથે મોટી PDF ફાઇલોનું કદ સ્થાનિક રીતે ઘટાડો.',
-    },
-    imagesToPdf: {
-      h1: 'ઇમેજથી PDF બનાવો (Images to PDF)',
-      subtitle: 'JPG, PNG અથવા WebP ફોટાને એક વ્યવસ્થિત અને પ્રિન્ટ કરી શકાય તેવી PDF માં જોડો.',
-    },
-    officeToPdf: {
-      h1: 'Word / Excel થી PDF બનાવો',
-      subtitle: 'Word (.docx), Excel (.xlsx/.xls/.csv) અને ટેક્સ્ટ ફાઇલોને અપલોડ કર્યા વિના PDF માં ફેરવો.',
-    },
-    pdfToImages: {
-      h1: 'PDF થી ઇમેજ બનાવો (PDF to Images)',
-      subtitle: 'દરેક PDF પેજને સ્પષ્ટ PNG અથવા JPG ઇમેજમાં ફેરવો અને વૈકલ્પિક ZIP તરીકે ડાઉનલોડ કરો.',
-    },
-    extractText: {
-      h1: 'PDF માંથી ટેક્સ્ટ કાઢો (Extract Text)',
-      subtitle: 'ડિજિટલ PDF પેજમાંથી પસંદ કરી શકાય તેવું ટેક્સ્ટ સ્વચ્છ .txt ફાઇલમાં બહાર કાઢો.',
-    },
-    ocr: {
-      h1: 'PDF અને ઇમેજ OCR (શોધી શકાય તેવી PDF)',
-      subtitle: 'અંગ્રેજી, હિન્દી અને ગુજરાતી સ્કેન કરેલી ફાઇલોમાંથી ઑફલાઇન ટેક્સ્ટ ઓળખીને શોધી શકાય તેવી PDF બનાવો.',
-    },
-    pdfToWord: {
-      h1: 'PDF થી Word બનાવો (.docx)',
-      subtitle: 'લેઆઉટ સાચવતા મોડ્સ અને ફિડેલિટી રિપોર્ટ સાથે PDF ને સંપાદનયોગ્ય Word ફાઇલમાં ફેરવો.',
-    },
-    pdfToExcel: {
-      h1: 'PDF થી Excel બનાવો (.xlsx)',
-      subtitle: 'PDF ટેબલની હરોળ અને કૉલમ ઓળખીને સ્થાનિક રીતે Excel (.xlsx) ફાઇલમાં નિકાસ કરો.',
-    },
-    protect: {
-      h1: 'PDF માં પાસવર્ડ ઉમેરો (Protect PDF)',
-      subtitle: 'qpdf WebAssembly વડે AES-256 એન્ક્રિપ્શન અને પરવાનગીઓ સાથે PDF સુરક્ષિત કરો.',
-    },
-    unlock: {
-      h1: 'PDF નો પાસવર્ડ દૂર કરો (Unlock PDF)',
-      subtitle: 'તમે જાણતા હો તે પાસવર્ડ દાખલ કરી સુરક્ષિત PDF ની અનલૉક કરેલી નકલ સ્થાનિક રીતે સાચવો.',
-    },
-    watermark: {
-      h1: 'PDF પર વોટરમાર્ક ઉમેરો (Watermark)',
-      subtitle: 'પારદર્શિતા અને ખૂણાના નિયંત્રણ સાથે દરેક પેજ પર ટેક્સ્ટ અથવા લોગો વોટરમાર્ક ઉમેરો.',
-    },
-    pageNumbers: {
-      h1: 'PDF પેજ નંબર ઉમેરો (Page Numbers)',
-      subtitle: 'હેડર અથવા ફૂટરમાં સ્વચ્છ અને કસ્ટમાઇઝ કરી શકાય તેવા પેજ નંબર ઉમેરો.',
-    },
-    editMetadata: {
-      h1: 'PDF મેટાડેટા સંપાદિત કરો',
-      subtitle: 'PDF નું શીર્ષક, લેખક, વિષય અને કીવર્ડ ગુણધર્મો જુઓ, બદલો અથવા સાફ કરો.',
-    },
-    flatten: {
-      h1: 'PDF ફોર્મ ફ્લેટન કરો (Flatten PDF)',
-      subtitle: 'ભરેલા ફોર્મ ફીલ્ડ્સ અને એનોટેશનને કાયમી રૂપે સ્થિર PDF પેજમાં સાચવો.',
-    },
-    annotate: {
-      h1: 'PDF પર સહી અને એનોટેશન કરો',
-      subtitle: 'કોઈપણ PDF પેજ પર સહી દોરો અથવા અપલોડ કરો, ટેક્સ્ટ ઉમેરો અને હાઇલાઇટ કરો.',
-    },
-    imageUtilities: {
-      h1: 'ઇમેજ ટૂલ્સ (Resize, Compress, Convert)',
-      subtitle: 'PNG, JPG અને WebP ઇમેજનું કદ બદલો, કમ્પ્રેસ કરો, ફોર્મેટ બદલો અને EXIF/GPS ડેટા દૂર કરો.',
-    },
-    removeBackground: {
-      h1: 'ઇમેજ બેકગ્રાઉન્ડ દૂર કરો',
-      subtitle: 'ગુણવત્તા પ્રીસેટ્સ, માસ્ક સ્લાઇડર્સ અને ટચ-અપ બ્રશ વડે સ્થાનિક રીતે ફોટાનું બેકગ્રાઉન્ડ હટાવો.',
-    },
-  },
   hi: {
     merge: {
       h1: 'PDF फ़ाइलें मर्ज करें (Merge PDF)',
@@ -850,11 +761,20 @@ export const TOOL_PAGE_LOCALIZED_HEADERS: Record<
 
 export function getToolPageLocalizedHeader(
   toolId: ToolId,
-  language: 'en' | 'gu' | 'hi',
+  language: UiLanguage,
   fallbackH1: string,
 ): { h1: string; subtitle: string } {
-  if (language === 'gu' || language === 'hi') {
-    return TOOL_PAGE_LOCALIZED_HEADERS[language][toolId];
+  if (language === 'hi') {
+    return TOOL_PAGE_LOCALIZED_HEADERS.hi[toolId];
+  }
+  if (language !== 'en') {
+    const toolCopy = getTranslations(language).tools[toolId];
+    if (toolCopy) {
+      return {
+        h1: toolCopy.name,
+        subtitle: toolCopy.description,
+      };
+    }
   }
   return {
     h1: fallbackH1,

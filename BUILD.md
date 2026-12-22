@@ -191,7 +191,14 @@ DropPDF includes `wrangler.jsonc`, `public/_redirects`, and `public/_headers` fo
 - **Worker name**: The Worker name in Cloudflare must equal `"name"` in `wrangler.jsonc` (currently `"droppdf"`).
 - **Output folder**: Configured in `wrangler.jsonc` under `assets.directory` (`"./dist"`), with `not_found_handling: "404-page"`.
 - **Changing the site address**: Edit only `siteUrl` in `src/config/site.json`, then rebuild and redeploy.
-- **Static serving rule**: Never add a Worker script or `run_worker_first`, so static files stay free and unlimited.
+- **Worker & static serving rule**: `wrangler.jsonc` sets `"main": "worker/index.ts"`, `"assets.binding": "ASSETS"`, and `"run_worker_first": ["/api/*"]`. Only `/api/*` requests hit the Worker; all static pages, JS, CSS, WASM, OCR packs, and fonts continue bypassing the Worker and stay free and unlimited.
+- **Tamper-protected settings cookie (`SETTINGS_SECRET`)**:
+  - The Worker exposes `GET /api/settings` and `POST /api/settings`, storing theme, language, `autoDownload`, and `autoUseResultAsCurrent` in an HMAC-SHA256-signed `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=31536000` cookie (`droppdf_settings`).
+  - Set the secret once in Cloudflare before testing Save in Settings (minimum 16 chars; 32+ random bytes recommended):
+    ```bash
+    openssl rand -base64 32 | npx wrangler secret put SETTINGS_SECRET
+    ```
+  - Never commit or hardcode `SETTINGS_SECRET`. Without it, `GET /api/settings` returns default settings and `POST /api/settings` returns HTTP `503`.
 - **Hosting limits & project size guard**:
   - Cloudflare's free plan limits are **25 MiB per file** and **20,000 files**.
   - This project enforces a **24 MiB per file** safety limit (with warnings starting at **23 MiB** and **15,000 files**). Thresholds live in `scripts/dist-limits.json`.

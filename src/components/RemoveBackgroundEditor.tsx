@@ -27,7 +27,7 @@ import { formatFriendlyWorkerError } from '../config/fileLimits';
 import type { BgWorkerInbound, BgWorkerOutbound } from '../engine/browser/workers/bgRemovalWorker';
 import { canvasToBytes, decodeImageToCanvas } from '../engine/browser/pdfjsHelper';
 import type { EngineFileInput, OutputFile } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes, stripExtension } from '../utils/fileUtils';
@@ -55,8 +55,8 @@ export function RemoveBackgroundEditor({
   onOutputReady?: (output: OutputFile) => void;
 }) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].bgRemoval;
-  const tc = TRANSLATIONS[language];
+  const t = getTranslations(language).bgRemoval;
+  const tc = getTranslations(language);
 
   const [selectedModel, setSelectedModel] = useState<BgModelId>(DEFAULT_BG_MODEL);
   const [cachedModels, setCachedModels] = useState<Record<BgModelId, boolean>>({

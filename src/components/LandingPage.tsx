@@ -10,9 +10,9 @@ import { useState } from 'react';
 import { ENCODE_SUBTOOL_ROUTES, getToolRouteById } from '../config/routes';
 import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/support';
 import { isTauriRuntime } from '../engine/native';
-import { TOOLS_CATALOG } from '../engine/toolsCatalog';
+import { TOOLS_CATALOG, type ToolCategoryLabelKey } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
 import { RingDemo } from './RingDemo';
@@ -20,7 +20,7 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { ToolIcon } from './ToolIcon';
 
-const LANDING_CATEGORIES: { id: ToolCategory; labelKey: string; fallback: string }[] = [
+const LANDING_CATEGORIES: { id: ToolCategory; labelKey: ToolCategoryLabelKey; fallback: string }[] = [
   { id: 'organize', labelKey: 'cat.organize', fallback: 'Organize' },
   { id: 'convert-to-pdf', labelKey: 'cat.convertToPdf', fallback: 'Convert to PDF' },
   { id: 'convert-from-pdf', labelKey: 'cat.convertFromPdf', fallback: 'Convert from PDF' },
@@ -105,7 +105,7 @@ export function LandingPage({
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
   const inTauri = isTauriRuntime();
   const encodeCount = ENCODE_SUBTOOL_ROUTES.length;
 

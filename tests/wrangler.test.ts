@@ -42,7 +42,7 @@ function stripJsoncComments(source: string): string {
   return out;
 }
 
-test('wrangler.jsonc configures static assets with 404-page and no Worker script or run_worker_first', () => {
+test('wrangler.jsonc routes only /api/* to worker/index.ts while static assets stay free with 404-page', () => {
   const filePath = path.resolve('wrangler.jsonc');
   assert.ok(fs.existsSync(filePath), 'Missing wrangler.jsonc');
   const raw = fs.readFileSync(filePath, 'utf8');
@@ -51,22 +51,22 @@ test('wrangler.jsonc configures static assets with 404-page and no Worker script
   assert.equal(typeof parsed.name, 'string');
   assert.ok((parsed.name as string).trim().length > 0);
   assert.equal(parsed.compatibility_date, '2026-12-22');
+  assert.equal(parsed.main, 'worker/index.ts');
 
   const assets = parsed.assets as Record<string, unknown> | undefined;
   assert.ok(assets, 'Missing assets block in wrangler.jsonc');
   assert.equal(assets.directory, './dist');
+  assert.equal(assets.binding, 'ASSETS');
   assert.equal(assets.not_found_handling, '404-page');
-
-  assert.equal('main' in parsed, false, 'wrangler.jsonc must not define "main"');
+  assert.deepEqual(
+    assets.run_worker_first,
+    ['/api/*'],
+    'run_worker_first must be scoped strictly to ["/api/*"] so static assets bypass the Worker',
+  );
   assert.equal(
     'run_worker_first' in parsed,
     false,
-    'wrangler.jsonc must not define "run_worker_first"',
-  );
-  assert.equal(
-    'run_worker_first' in assets,
-    false,
-    'wrangler.jsonc assets must not define "run_worker_first"',
+    'run_worker_first belongs inside assets, not top-level wrangler.jsonc',
   );
 });
 

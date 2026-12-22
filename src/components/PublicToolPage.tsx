@@ -8,7 +8,7 @@ import {
   getToolPageLocalizedHeader,
 } from '../content/toolPages';
 import { isTauriRuntime } from '../engine/native';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
 import { SiteFooter } from './SiteFooter';
@@ -32,7 +32,7 @@ export function PublicToolPage({
   const language = useAppStore((s) => s.language);
   const openTool = useAppStore((s) => s.openTool);
   const activeToolId = useAppStore((s) => s.activeToolId);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
   const inTauri = isTauriRuntime();
 
   useEffect(() => {

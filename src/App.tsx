@@ -16,7 +16,7 @@ import {
 import { absoluteUrl, encodeUrl, SITE_NAME } from './config/site';
 import { isTauriRuntime } from './engine/native';
 import type { ToolId } from './engine/types';
-import { TRANSLATIONS } from './i18n/translations';
+import { getLanguageMeta, getTranslations } from './i18n/translations';
 import { getPlatform } from './platform';
 import { useAppStore } from './store/useAppStore';
 import {
@@ -151,10 +151,10 @@ function resolveRoute(pathname: string): ResolvedRoute {
   return { kind: 'not-found' };
 }
 
-function RouteFallback() {
+function RouteFallback({ label }: { label?: string }) {
   return (
     <div className="min-h-[60vh] flex items-center justify-center text-sm text-[var(--color-text-muted)]">
-      Loading local workspace...
+      {label || 'Loading local workspace...'}
     </div>
   );
 }
@@ -187,8 +187,10 @@ export default function App() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
   const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
+  const hydrateSettingsFromServer = useAppStore((s) => s.hydrateSettingsFromServer);
   const dragCounter = useRef(0);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
+  const langMeta = getLanguageMeta(language);
 
   const navigateTo = useCallback((nextPath: string, replace = false) => {
     const clean = normalizePath(nextPath);
@@ -270,14 +272,26 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Hydrate verified settings from Worker signed HttpOnly cookie on initial load
+  useEffect(() => {
+    void hydrateSettingsFromServer();
+  }, [hydrateSettingsFromServer]);
+
+  // Sync <html lang="..." dir="..."> whenever language changes (Arabic uses dir="rtl")
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = langMeta.htmlLang;
+    document.documentElement.dir = langMeta.dir;
+  }, [langMeta.htmlLang, langMeta.dir]);
+
   // Update per-page SEO head tags
   useEffect(() => {
     if (isOverlayWindow) return;
     switch (route.kind) {
       case 'home':
         applyPageMeta({
-          title: PAGE_ROUTES.home.title,
-          description: PAGE_ROUTES.home.description,
+          title: t.meta.homeTitle,
+          description: t.meta.homeDesc,
           path: '/',
           jsonLd: {
             '@context': 'https://schema.org',
@@ -286,23 +300,28 @@ export default function App() {
             url: absoluteUrl('/'),
             applicationCategory: 'UtilitiesApplication',
             operatingSystem: 'All',
-            description: PAGE_ROUTES.home.description,
+            description: t.meta.homeDesc,
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           },
         });
         break;
       case 'tool': {
         const toolEntry = route.tool;
+        const localizedTool = t.tools[toolEntry.id];
+        const localizedTitle =
+          language === 'en' ? toolEntry.title : `${localizedTool?.name || toolEntry.name} | ${SITE_NAME}`;
+        const localizedDesc =
+          language === 'en' ? toolEntry.description : (localizedTool?.description || toolEntry.description);
         applyPageMeta({
-          title: toolEntry.title,
-          description: toolEntry.description,
+          title: localizedTitle,
+          description: localizedDesc,
           path: toolEntry.path,
         });
         import('./content/toolPages')
           .then(({ buildToolJsonLd }) => {
             applyPageMeta({
-              title: toolEntry.title,
-              description: toolEntry.description,
+              title: localizedTitle,
+              description: localizedDesc,
               path: toolEntry.path,
               jsonLd: buildToolJsonLd(toolEntry),
             });
@@ -314,89 +333,91 @@ export default function App() {
       }
       case 'docs':
         applyPageMeta({
-          title: PAGE_ROUTES.docs.title,
-          description: PAGE_ROUTES.docs.description,
+          title: t.meta.docsTitle,
+          description: t.meta.docsDesc,
           path: PAGE_ROUTES.docs.path,
         });
         break;
       case 'download':
         applyPageMeta({
-          title: PAGE_ROUTES.download.title,
-          description: PAGE_ROUTES.download.description,
+          title: t.meta.downloadTitle,
+          description: t.meta.downloadDesc,
           path: PAGE_ROUTES.download.path,
         });
         break;
       case 'privacy':
         applyPageMeta({
-          title: PAGE_ROUTES.privacy.title,
-          description: PAGE_ROUTES.privacy.description,
+          title: t.meta.privacyTitle,
+          description: t.meta.privacyDesc,
           path: PAGE_ROUTES.privacy.path,
         });
         break;
       case 'terms':
         applyPageMeta({
-          title: PAGE_ROUTES.terms.title,
-          description: PAGE_ROUTES.terms.description,
+          title: t.meta.termsTitle,
+          description: t.meta.termsDesc,
           path: PAGE_ROUTES.terms.path,
         });
         break;
       case 'about':
         applyPageMeta({
-          title: PAGE_ROUTES.about.title,
-          description: PAGE_ROUTES.about.description,
+          title: t.meta.aboutTitle,
+          description: t.meta.aboutDesc,
           path: PAGE_ROUTES.about.path,
         });
         break;
       case 'contact':
         applyPageMeta({
-          title: PAGE_ROUTES.contact.title,
-          description: PAGE_ROUTES.contact.description,
+          title: t.meta.contactTitle,
+          description: t.meta.contactDesc,
           path: PAGE_ROUTES.contact.path,
         });
         break;
       case 'encode': {
         const sub = route.slug ? getEncodeRouteBySlug(route.slug) : undefined;
         applyPageMeta({
-          title: sub ? sub.title : PAGE_ROUTES.encode.title,
-          description: sub ? sub.description : PAGE_ROUTES.encode.description,
+          title: sub ? sub.title : t.meta.encodeTitle,
+          description: sub ? sub.description : t.meta.encodeDesc,
           path: sub ? sub.path : PAGE_ROUTES.encode.path,
           canonicalUrl: encodeUrl(sub?.slug),
         });
         break;
       }
-      case 'app':
+      case 'app': {
+        const localizedToolName = route.tool ? (t.tools[route.tool.id]?.name || route.tool.name) : null;
         applyPageMeta({
-          title: route.tool ? `${route.tool.name} — Workspace | ${SITE_NAME}` : `Workspace | ${SITE_NAME}`,
-          description: PAGE_ROUTES.home.description,
+          title: localizedToolName ? `${localizedToolName} — ${t.meta.workspaceTitle}` : t.meta.workspaceTitle,
+          description: t.meta.homeDesc,
           path: route.tool ? route.tool.appPath : '/app',
           noindex: true,
         });
         break;
+      }
       case 'simulate-ring':
         applyPageMeta({
-          title: `Ring Simulator | ${SITE_NAME}`,
-          description: 'Interactive radial ring simulator for testing DropPDF workflows.',
+          title: t.meta.simulateRingTitle,
+          description: t.meta.simulateRingDesc,
           path: '/simulate-ring',
           noindex: true,
         });
         break;
       case 'selftest':
         applyPageMeta({
-          title: `Self-Test | ${SITE_NAME}`,
-          description: 'Internal tool verification suite.',
+          title: t.meta.selftestTitle,
+          description: t.meta.selftestDesc,
           path: '/selftest',
           noindex: true,
         });
         break;
       case 'not-found':
         applyPageMeta({
-          title: `Page Not Found | ${SITE_NAME}`,
-          description: 'The requested page could not be found.',
+          title: t.meta.notFoundTitle,
+          description: t.meta.notFoundDesc,
           noindex: true,
         });
         break;
     }
-  }, [route, isOverlayWindow]);
+  }, [route, isOverlayWindow, t, language]);
 
   // Sync light/dark theme class on <html>
   useEffect(() => {
@@ -734,7 +755,7 @@ export default function App() {
         <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
           <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
             <a href="#main-content" className="skip-to-content">
-              Skip to content
+              {t.a11y.skipToContent}
             </a>
             <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -744,15 +765,15 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Overview</span>
+                  <span>{t.common.overview}</span>
                 </button>
-                <span className="text-base font-bold tracking-tight">DropPDF Ring Simulator</span>
+                <span className="text-base font-bold tracking-tight">{t.common.ringSimulator}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
-                  aria-label="Toggle light or dark theme"
+                  aria-label={t.common.toggleTheme}
                   className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
                 >
                   <Sun className="w-4 h-4 hidden dark:block" />
@@ -766,13 +787,13 @@ export default function App() {
                   }}
                   className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
-                  Open Workspace
+                  {t.common.openWorkspace}
                 </button>
               </div>
             </div>
           </header>
           <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1040px] px-4 sm:px-6 py-8">
-            <Suspense fallback={<RouteFallback />}>
+            <Suspense fallback={<RouteFallback label={t.common.loadingWorkspace} />}>
               <LazySimulateRingPage />
             </Suspense>
           </main>
@@ -784,7 +805,7 @@ export default function App() {
           {/* Three-Zone Top Bar */}
           <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
             <a href="#main-content" className="skip-to-content">
-              Skip to content
+              {t.a11y.skipToContent}
             </a>
             <div className="mx-auto max-w-[1320px] px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
               <button
@@ -845,7 +866,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
-                  aria-label="Toggle light or dark theme"
+                  aria-label={t.common.toggleTheme}
                   className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer"
                 >
                   <Sun className="w-4 h-4 hidden dark:block" />
@@ -906,8 +927,8 @@ export default function App() {
             <UploadCloud className="w-10 h-10 mx-auto text-[var(--color-accent)]" />
             <p className="mt-2 text-base font-semibold text-[var(--color-text)]">
               {(route.kind === 'app' || route.kind === 'tool') && activeToolId
-                ? 'Drop to add files to current tool'
-                : 'Drop anywhere to open the Tool Ring'}
+                ? t.common.dropAddFiles
+                : t.common.dropOpenRing}
             </p>
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
               {t.privacyBadge}

@@ -1,7 +1,7 @@
 import { Download, Eye, FileText, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { OutputFile } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
@@ -124,7 +124,7 @@ export function ResultsDrawer() {
   const results = useAppStore((s) => s.results);
   const clearResults = useAppStore((s) => s.clearResults);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
 
   const [previewTarget, setPreviewTarget] = useState<{
     file: OutputFile;

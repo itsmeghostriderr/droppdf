@@ -5,7 +5,7 @@ import {
   dismissSupportNudgeForever,
   markSupportNudgeShown,
 } from '../config/support';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 /**
@@ -15,7 +15,7 @@ import { useAppStore } from '../store/useAppStore';
 export function SupportResultNudge({ resultKey }: { resultKey: string }) {
   const language = useAppStore((s) => s.language);
   const setSupportOpen = useAppStore((s) => s.setSupportOpen);
-  const t = TRANSLATIONS[language].support;
+  const t = getTranslations(language).support;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

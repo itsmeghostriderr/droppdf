@@ -9,7 +9,7 @@ import {
 import { getRingToolsForDroppedFiles } from '../config/ringTools';
 import { TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import { clampRingToViewport } from './ringGeometry';
@@ -54,7 +54,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
   const closeRing = useAppStore((s) => s.closeRing);
   const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
 
   const [showAllTools, setShowAllTools] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);

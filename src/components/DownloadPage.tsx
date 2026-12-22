@@ -21,7 +21,7 @@ import {
 } from '../config/releases';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -103,7 +103,7 @@ export function DownloadPage({
   latestVersionOverride,
 }: DownloadPageProps) {
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language].downloadPage;
+  const t = getTranslations(language).downloadPage;
   const latestHook = useLatestVersion();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 

@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Clock, FilePlus2, FileText, Image as ImageIcon, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ToolDefinition } from '../engine/toolsCatalog';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import {
   filterCompatibleRecents,
@@ -48,7 +48,7 @@ export function WorkspaceFileBar({
   onMoveFile,
 }: WorkspaceFileBarProps) {
   const language = useAppStore((s) => s.language);
-  const ws = TRANSLATIONS[language].workspace;
+  const ws = getTranslations(language).workspace;
   const recents = useWorkspaceStore((s) => s.recents);
   const compatibleRecents = filterCompatibleRecents(recents, tool.acceptKinds);
 

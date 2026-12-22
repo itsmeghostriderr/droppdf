@@ -15,15 +15,30 @@ export const LEARN_INTROS: Record<
       firstParagraph:
         'Base64 turns raw binary bytes into 64 printable ASCII characters so files and text travel cleanly through text-only channels like JSON, emails, HTML, and URLs. Because every 3 bytes become 4 characters, the encoded string is about 33% larger (plus up to two "=" padding signs). Most importantly, Base64 is encoding, NOT encryption: anyone can reverse it instantly without a key.',
     },
-    gu: {
-      heading: 'Base64 શું છે?',
-      firstParagraph:
-        'Base64 બાઇનરી બાઇટ્સને 64 સામાન્ય ASCII અક્ષરોમાં ફેરવે છે, જેથી ડેટા JSON, ઇમેઇલ, HTML અને URL જેવા ટેક્સ્ટ-ઓન્લી માધ્યમોમાં સુરક્ષિત રીતે જઈ શકે. દરેક 3 બાઇટ 4 અક્ષરો બને છે એટલે કદ આશરે 33% વધે છે. ધ્યાન રાખો કે Base64 એ ફક્ત એન્કોડિંગ છે, એન્ક્રિપ્શન નથી — કોઈ પણ તેને ચાવી વગર તરત ડીકોડ કરી શકે છે.',
-    },
     hi: {
       heading: 'Base64 क्या है?',
       firstParagraph:
         'Base64 कच्चे बाइनरी बाइट्स को 64 प्रिंटेबल ASCII अक्षरों में बदल देता है ताकि डेटा JSON, ईमेल, HTML और URL जैसे टेक्स्ट माध्यमों में बिना टूटे चल सके। हर 3 बाइट 4 अक्षरों में बदलते हैं, इसलिए आकार लगभग 33% बढ़ जाता है। याद रखें कि Base64 केवल एन्कोडिंग है, एन्क्रिप्शन नहीं — कोई भी इसे बिना चाबी के तुरंत डीकोड कर सकता है।',
+    },
+    zh: {
+      heading: '什么是 Base64？',
+      firstParagraph:
+        'Base64 将原始二进制字节转换为 64 个可打印的 ASCII 字符，使文件和文本能够安全地通过 JSON、电子邮件、HTML 和 URL 等纯文本通道传输。每 3 个字节变为 4 个字符，体积大约增加 33%。最重要的是，Base64 只是编码，不是加密。',
+    },
+    es: {
+      heading: '¿Qué es Base64?',
+      firstParagraph:
+        'Base64 convierte bytes binarios en 64 caracteres ASCII imprimibles para que los datos viajen sin problemas por canales de solo texto como JSON, correo, HTML y URLs. Cada 3 bytes se convierten en 4 caracteres (+33% de tamaño aprox.). Base64 es codificación, NO cifrado.',
+    },
+    fr: {
+      heading: 'Qu’est-ce que Base64 ?',
+      firstParagraph:
+        'Base64 transforme des octets binaires bruts en 64 caractères ASCII imprimables pour les transporter dans des canaux texte comme JSON, e-mail, HTML et URL. Chaque groupe de 3 octets devient 4 caractères (+33 % environ). Base64 est un encodage, PAS un chiffrement.',
+    },
+    ar: {
+      heading: 'ما هو Base64؟',
+      firstParagraph:
+        'يحوّل Base64 البايتات الثنائية الخام إلى 64 حرف ASCII قابلاً للطباعة لتنتقل البيانات بأمان عبر قنوات النص مثل JSON والبريد الإلكتروني وHTML والروابط. يصبح كل 3 بايتات 4 أحرف بزيادة نحو 33%. تذكّر أن Base64 ترميز وليس تشفيراً.',
     },
   },
   algorithm: {
@@ -32,15 +47,30 @@ export const LEARN_INTROS: Record<
       firstParagraph:
         'To encode, split the input into 8-bit bytes, join those bits in a row, and slice them into 6-bit groups. Each 6-bit number (0 to 63) picks one symbol from the Base64 alphabet. When the final chunk has only 1 or 2 bytes, zero bits fill the last group and "=" signs pad the output to a multiple of 4. Decoding runs the exact steps in reverse.',
     },
-    gu: {
-      heading: 'Base64 એન્કોડિંગ અને ડીકોડિંગ અલ્ગોરિધમ',
-      firstParagraph:
-        'એન્કોડ કરવા માટે ઇનપુટને 8-બિટ બાઇટ્સમાં વહેંચીને 6-બિટના જૂથો બનાવાય છે. દરેક 6-બિટ કિંમત (0 થી 63) Base64 આલ્ફાબેટમાંથી એક અક્ષર પસંદ કરે છે. છેલ્લે 1 કે 2 બાઇટ બચે તો શૂન્ય બિટ્સ અને "=" પેડિંગ ઉમેરાય છે. ડીકોડિંગ આ પ્રક્રિયાને ઊલટા ક્રમમાં ચલાવે છે.',
-    },
     hi: {
       heading: 'Base64 एन्कोडिंग और डीकोडिंग एल्गोरिथ्म',
       firstParagraph:
         'एन्कोड करने के लिए इनपुट को 8-बिट बाइट्स में बांटकर 6-बिट के समूह बनाए जाते हैं। प्रत्येक 6-बिट मान (0 से 63) Base64 वर्णमाला से एक अक्षर चुनता है। अंत में 1 या 2 बाइट बचने पर शून्य बिट्स और "=" पैडिंग जोड़ी जाती है। डीकोडिंग इसी प्रक्रिया को उलटे क्रम में दोहराती है।',
+    },
+    zh: {
+      heading: 'Base64 编码与解码算法',
+      firstParagraph:
+        '编码时，先将输入拆分为 8 位字节，再重新按每 6 位分组。每个 6 位数值（0 到 63）对应 Base64 字母表中的一个字符。最后若只剩 1 或 2 个字节，则补零并用“=”填充至 4 的倍数。解码则逆向执行。',
+    },
+    es: {
+      heading: 'Algoritmo de codificación y decodificación Base64',
+      firstParagraph:
+        'Para codificar, divide la entrada en bytes de 8 bits y agrúpalos en bloques de 6 bits. Cada valor (0–63) elige un símbolo del alfabeto Base64. Si sobran 1 o 2 bytes, se rellena con ceros y signos "=". Decodificar invierte exactamente estos pasos.',
+    },
+    fr: {
+      heading: 'Algorithme d’encodage et de décodage Base64',
+      firstParagraph:
+        'Pour encoder, découpez l’entrée en octets de 8 bits puis regroupez-les par 6 bits. Chaque valeur (0 à 63) sélectionne un caractère Base64. Si le dernier bloc contient 1 ou 2 octets, des zéros et le symbole « = » complètent la sortie.',
+    },
+    ar: {
+      heading: 'خوارزمية ترميز وفك ترميز Base64',
+      firstParagraph:
+        'للترميز، قسّم المدخلات إلى بايتات من 8 بت ثم أعد تجميعها في مجموعات من 6 بت. تختار كل قيمة (0 إلى 63) رمزاً من أبجدية Base64 مع إضافة الحشو "=" عند الحاجة. فك الترميز يعكس الخطوات نفسها تماماً.',
     },
   },
   characters: {
@@ -49,15 +79,30 @@ export const LEARN_INTROS: Record<
       firstParagraph:
         'Both RFC 4648 dialects share A–Z, a–z, and 0–9 for values 0 through 61. Only positions 62 and 63 change: Standard Base64 uses "+" and "/", whereas Base64url swaps them for "-" and "_" so the string stays safe inside filenames and query parameters.',
     },
-    gu: {
-      heading: 'Base64 અક્ષરો (Standard vs URL-Safe)',
-      firstParagraph:
-        'RFC 4648 ના બંને પ્રકારોમાં 0 થી 61 માટે A–Z, a–z અને 0–9 સમાન હોય છે. માત્ર 62 અને 63 બદલાય છે: સાદા Base64 માં "+" અને "/" વપરાય છે, જ્યારે URL-safe માં "-" અને "_" વપરાય છે.',
-    },
     hi: {
       heading: 'Base64 अक्षर तालिका (Standard बनाम URL-Safe)',
       firstParagraph:
         'RFC 4648 के दोनों रूपों में 0 से 61 तक A–Z, a–z और 0–9 समान होते हैं। केवल स्थान 62 और 63 बदलते हैं: Standard में "+" और "/" तथा URL-safe में "-" और "_" उपयोग होता है।',
+    },
+    zh: {
+      heading: 'Base64 字符集（标准 vs URL 安全）',
+      firstParagraph:
+        'RFC 4648 的两种方言在 0 到 61 上都使用 A–Z、a–z 和 0–9。只有 62 和 63 不同：标准 Base64 使用“+”和“/”，而 Base64url 改为“-”和“_”，便于在文件名和网址参数中使用。',
+    },
+    es: {
+      heading: 'Conjunto de caracteres Base64 (Estándar vs URL-Safe)',
+      firstParagraph:
+        'Ambos dialectos RFC 4648 comparten A–Z, a–z y 0–9 para los valores 0–61. Solo cambian 62 y 63: el estándar usa "+" y "/", mientras que Base64url emplea "-" y "_".',
+    },
+    fr: {
+      heading: 'Jeu de caractères Base64 (Standard vs URL-Safe)',
+      firstParagraph:
+        'Les deux variantes RFC 4648 partagent A–Z, a–z et 0–9 (0 à 61). Seules les positions 62 et 63 changent : « + » et « / » en standard, « - » et « _ » en version URL-safe.',
+    },
+    ar: {
+      heading: 'مجموعة أحرف Base64 (القياسية مقابل الآمنة للروابط)',
+      firstParagraph:
+        'يشترك النوعان في A–Z وa–z و0–9 للقيم من 0 إلى 61. يتغير الموضعان 62 و63 فقط: يستخدم القياسي "+" و"/" بينما يستخدم URL-safe الرمزين "-" و"_".',
     },
   },
   ascii: {
@@ -66,15 +111,30 @@ export const LEARN_INTROS: Record<
       firstParagraph:
         'Base64 always emits characters from the 7-bit ASCII table so legacy mail gateways and modern APIs agree on every byte. Values 0–31 and 127 are non-printable control characters such as TAB, LF (line feed), and CR (carriage return).',
     },
-    gu: {
-      heading: 'ઇન્ટરેક્ટિવ ASCII કોષ્ટક (0–127)',
-      firstParagraph:
-        'Base64 હંમેશા 7-બિટ ASCII કોષ્ટકના અક્ષરો આપે છે જેથી બધી સિસ્ટમો તેને સમાન રીતે વાંચે. 0–31 અને 127 એ કંટ્રોલ અક્ષરો છે જેમ કે TAB, LF અને CR.',
-    },
     hi: {
       heading: 'इंटरैक्टिव ASCII तालिका (0–127)',
       firstParagraph:
         'Base64 हमेशा 7-बिट ASCII तालिका के अक्षर उत्पन्न करता है ताकि हर सिस्टम डेटा को सही पढ़ सके। 0–31 और 127 नॉन-प्रिंटेबल कंट्रोल कैरेक्टर हैं जैसे TAB, LF और CR।',
+    },
+    zh: {
+      heading: '交互式 ASCII 字符表（0–127）',
+      firstParagraph:
+        'Base64 始终输出 7 位 ASCII 表中的字符，确保旧式邮件网关与现代 API 对每个字节的理解完全一致。0–31 和 127 为控制字符。',
+    },
+    es: {
+      heading: 'Tabla ASCII interactiva (0–127)',
+      firstParagraph:
+        'Base64 siempre genera caracteres de la tabla ASCII de 7 bits para máxima compatibilidad entre sistemas antiguos y APIs modernas. Los valores 0–31 y 127 son caracteres de control.',
+    },
+    fr: {
+      heading: 'Table ASCII interactive (0–127)',
+      firstParagraph:
+        'Base64 produit uniquement des caractères ASCII 7 bits pour garantir la compatibilité entre anciens serveurs mail et API modernes. Les valeurs 0–31 et 127 sont des caractères de contrôle.',
+    },
+    ar: {
+      heading: 'جدول ASCII التفاعلي (0–127)',
+      firstParagraph:
+        'يُخرج Base64 دائماً أحرفاً من جدول ASCII ذي 7 بت لضمان توافق الأنظمة القديمة وواجهات API الحديثة. القيم 0–31 و127 هي محارف تحكم غير قابلة للطباعة.',
     },
   },
 };
