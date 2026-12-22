@@ -45,6 +45,7 @@ import { TRANSLATIONS } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
+import { SupportButton } from './SupportModal';
 import { ToolIcon } from './ToolIcon';
 
 const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [
@@ -1090,22 +1091,25 @@ export function AboutSafetyPanel() {
           <span>About Windows SmartScreen &amp; Antivirus Notices</span>
         </div>
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-          DropPDF is open-source software and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
+          DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
         </p>
       </div>
 
-      <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex items-center justify-between text-xs">
+      <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
           <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)]" />
           <span>100% Offline • Local Processing</span>
         </span>
-        <div className="text-right">
-          <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
-          {isUpdateAvailable && (
-            <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-              New version v{latestVersion} available
-            </p>
-          )}
+        <div className="flex items-center gap-3">
+          <SupportButton variant="outline" />
+          <div className="text-right">
+            <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
+            {isUpdateAvailable && (
+              <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                New version v{latestVersion} available
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>

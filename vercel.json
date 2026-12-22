@@ -7,8 +7,20 @@
   "ignoreCommand": "git rev-parse --verify HEAD^ >/dev/null 2>&1 || exit 1; [ -z \"$(git diff --name-only HEAD^ HEAD | grep -Ev '^(src-tauri/|\\.github/|BUILD\\.md$|README\\.md$|LICENSE$)')\" ]",
   "rewrites": [
     {
-      "source": "/((?!assets/|wasm/|tesseract/|bg-removal/|pdfjs/|.*\\..*).*)",
-      "destination": "/index.html"
+      "source": "/app",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/selftest",
+      "destination": "/selftest/index.html"
+    },
+    {
+      "source": "/simulate-ring",
+      "destination": "/simulate-ring/index.html"
     }
   ],
   "headers": [

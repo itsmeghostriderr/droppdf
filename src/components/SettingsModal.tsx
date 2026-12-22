@@ -11,6 +11,7 @@ import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
 import { type ThemeMode, useAppStore } from '../store/useAppStore';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import { AboutSafetyPanel, RingSettingsPanel } from './RingSettingsPanel';
+import { SupportButton } from './SupportModal';
 
 interface OfflineCheckItem {
   id: string;
@@ -469,8 +470,8 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
               Active Engine: <strong>{isTauri ? 'Native Desktop (Tauri)' : 'Browser Web Worker & WASM'}</strong>.
               Zero analytics, zero cookies, zero file uploads.
             </p>
-            <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
-              <span className="text-xs text-[var(--color-text-muted)]">Guides, limits &amp; troubleshooting</span>
+            <div className="mt-3 pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-2">
+              <SupportButton variant="outline" />
               <a
                 href="/docs"
                 onClick={(e) => {

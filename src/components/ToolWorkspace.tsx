@@ -10,7 +10,7 @@ import {
   Scissors,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   checkFileLimits,
   formatFriendlyWorkerError,
@@ -19,7 +19,6 @@ import {
 import { getPdfEngine } from '../engine';
 import { getPdfPageCount, renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
 import { readPdfMetadataOp } from '../engine/browser/pdfLibOps';
-import { inspectXlsxSheets } from '../engine/browser/officeToPdfEngine';
 import { isTauriRuntime } from '../engine/native';
 import { getToolById } from '../engine/toolsCatalog';
 import type {
@@ -41,13 +40,22 @@ import type { OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpe
 import { filesToEngineInputs, formatBytes } from '../utils/fileUtils';
 import { parsePrefillOptions } from '../utils/toolOptionsPrefill';
 import { useWorkspaceStore, createWorkFileFromEngineInput, createWorkFileFromFile, resolvePreloadForTool, workFileToEngineInput, type WorkFile } from '../store/useWorkspaceStore';
-import { AnnotateEditor } from './AnnotateEditor';
 import { FidelityReportCard } from './FidelityReportCard';
-import { PageThumbnailEditor } from './PageThumbnailEditor';
-import { RemoveBackgroundEditor } from './RemoveBackgroundEditor';
+import { FriendlyError } from './FriendlyError';
 import { ResultPreviewModal } from './ResultsDrawer';
+import { SupportResultNudge } from './SupportResultNudge';
 import { ToolIcon } from './ToolIcon';
 import { WorkspaceFileBar } from './WorkspaceFileBar';
+
+const LazyAnnotateEditor = lazy(() =>
+  import('./AnnotateEditor').then((m) => ({ default: m.AnnotateEditor })),
+);
+const LazyPageThumbnailEditor = lazy(() =>
+  import('./PageThumbnailEditor').then((m) => ({ default: m.PageThumbnailEditor })),
+);
+const LazyRemoveBackgroundEditor = lazy(() =>
+  import('./RemoveBackgroundEditor').then((m) => ({ default: m.RemoveBackgroundEditor })),
+);
 
 export function ToolWorkspace() {
   const activeToolId = useAppStore((s) => s.activeToolId);
@@ -306,9 +314,19 @@ export function ToolWorkspace() {
     }
 
     if (activeToolId === 'officeToPdf' && /\.(xlsx|xls|csv)$/i.test(primary.name)) {
-      const sheets = inspectXlsxSheets(primary.bytes);
-      setOfficeSheetNames(sheets);
-      setOfficeSelectedSheets([]);
+      import('../engine/browser/officeToPdfEngine')
+        .then(({ inspectXlsxSheets }) => {
+          if (cancelled) return;
+          const sheets = inspectXlsxSheets(primary.bytes);
+          setOfficeSheetNames(sheets);
+          setOfficeSelectedSheets([]);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setOfficeSheetNames([]);
+            setOfficeSelectedSheets([]);
+          }
+        });
     } else {
       setOfficeSheetNames([]);
       setOfficeSelectedSheets([]);
@@ -748,6 +766,10 @@ export function ToolWorkspace() {
   const handleRun = async () => {
     if (stagedFiles.length === 0) {
       setError('Drop or select at least one file first.');
+      return;
+    }
+    if (stagedFiles.some((f) => f.bytes.byteLength === 0)) {
+      setError('This file is empty (0 bytes).');
       return;
     }
     if (limitCheck?.level === 'hard') {
@@ -1937,10 +1959,11 @@ export function ToolWorkspace() {
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-[10px] border border-red-300 dark:border-red-800 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
+            <FriendlyError
+              error={error}
+              onOpenTool={(toolId) => openTool(toolId)}
+              onDismiss={() => setError(null)}
+            />
           )}
 
           <div className="flex items-center gap-2 pt-1">
@@ -1969,61 +1992,67 @@ export function ToolWorkspace() {
         {/* Right Live Preview / Editor / Output Panel */}
         <section className="lg:col-span-7 win-card p-5 space-y-5">
           {tool.id === 'removeBackground' ? (
-            <RemoveBackgroundEditor
-              file={primaryFile}
-              onOutputReady={(outFile) => {
-                const res: EngineResult = {
-                  files: [outFile],
-                  summary: `Exported ${outFile.name} (${formatBytes(outFile.bytes.byteLength)}).`,
-                  stats: {
-                    originalBytes: primaryFile?.bytes.byteLength,
-                    outputBytes: outFile.bytes.byteLength,
-                  },
-                };
-                setLatestResult(res);
-                addResult({
-                  id: `res_${Date.now()}`,
-                  toolId: tool.id,
-                  toolName: toolTitle,
-                  createdAt: Date.now(),
-                  result: res,
-                });
-                if (autoUseResultAsCurrent) {
-                  wsUseResultAsCurrent(outFile);
-                  setContinuedFileName(outFile.name);
-                }
-              }}
-            />
+            <Suspense fallback={<div className="py-12 text-center text-xs text-[var(--color-text-muted)]">Loading background editor...</div>}>
+              <LazyRemoveBackgroundEditor
+                file={primaryFile}
+                onOutputReady={(outFile) => {
+                  const res: EngineResult = {
+                    files: [outFile],
+                    summary: `Exported ${outFile.name} (${formatBytes(outFile.bytes.byteLength)}).`,
+                    stats: {
+                      originalBytes: primaryFile?.bytes.byteLength,
+                      outputBytes: outFile.bytes.byteLength,
+                    },
+                  };
+                  setLatestResult(res);
+                  addResult({
+                    id: `res_${Date.now()}`,
+                    toolId: tool.id,
+                    toolName: toolTitle,
+                    createdAt: Date.now(),
+                    result: res,
+                  });
+                  if (autoUseResultAsCurrent) {
+                    wsUseResultAsCurrent(outFile);
+                    setContinuedFileName(outFile.name);
+                  }
+                }}
+              />
+            </Suspense>
           ) : tool.id === 'annotate' && primaryFile ? (
-            <AnnotateEditor
-              pdfBytes={primaryFile.bytes}
-              placements={placements}
-              onChange={setPlacements}
-            />
+            <Suspense fallback={<div className="py-12 text-center text-xs text-[var(--color-text-muted)]">Loading sign &amp; annotate editor...</div>}>
+              <LazyAnnotateEditor
+                pdfBytes={primaryFile.bytes}
+                placements={placements}
+                onChange={setPlacements}
+              />
+            </Suspense>
           ) : usesThumbnailEditor && primaryFile ? (
-            <PageThumbnailEditor
-              pdfBytes={primaryFile.bytes}
-              mode={
-                tool.id === 'reorder'
-                  ? 'reorder'
-                  : tool.id === 'deletePages'
-                    ? 'delete'
-                    : tool.id === 'rotate'
-                      ? 'rotate'
-                      : 'select'
-              }
-              pageOrder={pageOrder}
-              onPageOrderChange={setPageOrder}
-              selectedPages={selectedPages}
-              onSelectedPagesChange={setSelectedPages}
-              perPageRotations={perPageRotations}
-              onRotatePage={(pageNum) =>
-                setPerPageRotations((prev) => ({
-                  ...prev,
-                  [pageNum]: (((prev[pageNum] || 0) + 90) % 360) as 0 | 90 | 180 | 270,
-                }))
-              }
-            />
+            <Suspense fallback={<div className="py-12 text-center text-xs text-[var(--color-text-muted)]">Loading page thumbnails...</div>}>
+              <LazyPageThumbnailEditor
+                pdfBytes={primaryFile.bytes}
+                mode={
+                  tool.id === 'reorder'
+                    ? 'reorder'
+                    : tool.id === 'deletePages'
+                      ? 'delete'
+                      : tool.id === 'rotate'
+                        ? 'rotate'
+                        : 'select'
+                }
+                pageOrder={pageOrder}
+                onPageOrderChange={setPageOrder}
+                selectedPages={selectedPages}
+                onSelectedPagesChange={setSelectedPages}
+                perPageRotations={perPageRotations}
+                onRotatePage={(pageNum) =>
+                  setPerPageRotations((prev) => ({
+                    ...prev,
+                    [pageNum]: (((prev[pageNum] || 0) + 90) % 360) as 0 | 90 | 180 | 270,
+                  }))
+                }
+              />
+            </Suspense>
           ) : (
             <div className="space-y-4">
               <h2 className="text-xs font-semibold text-[var(--color-text-muted)]">Live Preview</h2>
@@ -2177,6 +2206,10 @@ export function ToolWorkspace() {
                   </div>
                 ))}
               </div>
+
+              <SupportResultNudge
+                resultKey={`${activeToolId || 'tool'}:${latestResult.summary}:${latestResult.files.map((f) => f.name).join(',')}`}
+              />
             </div>
           )}
         </section>

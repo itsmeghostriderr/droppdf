@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   Search,
   ShieldCheck,
 } from 'lucide-react';
@@ -12,18 +11,23 @@ import {
   formatToolLimitSummary,
   TOOL_FILE_LIMITS,
 } from '../config/fileLimits';
-import { APP_VERSION, GITHUB_REPO, isRepoConfigured } from '../config/releases';
+import { APP_VERSION } from '../config/releases';
+import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/support';
 import type { EncodeGroupId, EncodeSubToolMeta } from '../encode/encodeCatalog';
 import { TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
 import { type UiLanguage } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { SiteFooter } from './SiteFooter';
+import { SupportButton } from './SupportModal';
 import { ToolIcon } from './ToolIcon';
 
 interface DocsPageProps {
   onBackHome: () => void;
   onOpenApp: () => void;
   onOpenTool: (toolId: ToolId) => void;
+  onNavigate?: (path: string) => void;
+  onOpenEncode?: () => void;
 }
 
 interface ToolDocDetails {
@@ -301,7 +305,7 @@ const SECTION_HEADINGS: Record<UiLanguage, {
     s5: '5. Install guide',
     s6: '6. Troubleshooting',
     sEncode: '7. Encode (website only)',
-    s7: '8. Privacy & licenses',
+    s7: '8. Privacy & feedback',
   },
   gu: {
     title: 'DropPDF માર્ગદર્શિકા (Docs)',
@@ -329,7 +333,13 @@ const SECTION_HEADINGS: Record<UiLanguage, {
   },
 };
 
-export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
+export function DocsPage({
+  onBackHome,
+  onOpenApp,
+  onOpenTool,
+  onNavigate,
+  onOpenEncode,
+}: DocsPageProps) {
   const language = useAppStore((s) => s.language);
   const [search, setSearch] = useState('');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
@@ -357,7 +367,6 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
   }, []);
 
   const headings = SECTION_HEADINGS[language] || SECTION_HEADINGS.en;
-  const repoHref = isRepoConfigured() ? `https://github.com/${GITHUB_REPO}` : 'https://github.com';
 
   const filteredTools = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -390,6 +399,9 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
     <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
+        <a href="#main-content" className="skip-to-content">
+          Skip to content
+        </a>
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -403,6 +415,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
             <span className="text-base font-bold tracking-tight">DropPDF Docs</span>
           </div>
           <div className="flex items-center gap-2">
+            <SupportButton variant="ghost" className="hidden sm:inline-flex" />
             <button
               type="button"
               onClick={onOpenApp}
@@ -467,7 +480,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
         </aside>
 
         {/* Main Content */}
-        <main className="lg:col-span-9 space-y-10">
+        <main id="main-content" tabIndex={-1} className="lg:col-span-9 space-y-10 min-w-0">
           {/* Intro */}
           <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-text)]">
@@ -493,7 +506,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
                 <div className="text-xs font-bold text-[var(--color-primary)]">Step 2</div>
                 <div className="text-sm font-semibold">Use the Radial Ring or grid</div>
                 <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  Dropping a file opens a quick tool ring at your cursor. Press <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Ctrl+Shift+D</kbd> anytime for quick ring access.
+                  Dropping a file opens a quick tool ring at your cursor. Press <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Ctrl+Shift+D</kbd> anytime for quick ring access, then use arrow keys or number keys <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">8</kbd> to jump between ring tools and <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Esc</kbd> to close.
                 </p>
               </div>
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4 space-y-1.5">
@@ -625,6 +638,14 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
                 <strong className="text-[var(--color-text)]">Visual signature vs certified digital signature:</strong>{' '}
                 Sign &amp; Annotate places a visual signature image, text, or highlight—it is not a cryptographic DSC/eSign certificate.
               </li>
+              <li>
+                <strong className="text-[var(--color-text)]">Very large files depend on device memory:</strong>{' '}
+                Browser tabs and WebAssembly engines run entirely in RAM, so the largest PDF, scan, or image you can process smoothly depends on your device&rsquo;s available memory. Close unused tabs or split large PDFs first if a job runs slowly.
+              </li>
+              <li>
+                <strong className="text-[var(--color-text)]">Ring keyboard navigation:</strong>{' '}
+                When the radial ring is open, press number keys <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">8</kbd> or arrow keys to move across tools, <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Enter</kbd> to run the focused tool, and <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Esc</kbd> to close.
+              </li>
             </ul>
 
             <div className="space-y-2">
@@ -716,7 +737,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
                   Windows (Setup .exe / .msi)
                 </h3>
                 <ol className="list-decimal pl-5 space-y-1">
-                  <li>Download <code>DropPDF-Setup.exe</code> (or <code>DropPDF-Setup.msi</code>) from the Download section or GitHub Releases.</li>
+                  <li>Download <code>DropPDF-Setup.exe</code> (or <code>DropPDF-Setup.msi</code>) from the <a href="/download" className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">Download page</a>.</li>
                   <li>
                     Because the installer is currently unsigned, Windows SmartScreen may show <em>&ldquo;Windows protected your PC&rdquo;</em>. Click <strong>More info</strong> → <strong>Run anyway</strong> to proceed.
                   </li>
@@ -730,6 +751,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
                 <ul className="list-disc pl-5 space-y-1">
                   <li><strong>AppImage:</strong> Make executable (<code>chmod +x DropPDF.AppImage</code>) and run directly.</li>
                   <li><strong>Debian / Ubuntu (.deb):</strong> Install via <code>sudo dpkg -i DropPDF.deb</code> (requires <code>libwebkit2gtk-4.1-0</code> and <code>libgtk-3-0</code>).</li>
+                  <li><strong>File-manager right-click:</strong> Linux file-manager right-click integration is not available yet—press <code>Ctrl+Shift+D</code> to open the Ring or drag and drop files directly onto the DropPDF window.</li>
                 </ul>
               </div>
               <div>
@@ -761,7 +783,7 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
               </li>
               <li>
                 <strong className="text-[var(--color-text)]">Desktop drag ring does not appear:</strong>{' '}
-                Check the system tray icon (near the clock on Windows) to make sure DropPDF is running and Ring is enabled. Open <strong>Settings → Ring</strong> or <strong>About &amp; Safety → Diagnostics</strong> to inspect watcher status. On Linux, Wayland restricts global drag detection—use the window drop zone or <code>Ctrl+Shift+D</code> instead.
+                Check the system tray icon (near the clock on Windows) to make sure DropPDF is running and Ring is enabled. Open <strong>Settings → Ring</strong> or <strong>About &amp; Safety → Diagnostics</strong> to inspect watcher status. On Linux, file-manager right-click is not available yet and Wayland restricts global drag detection—use the window drop zone or <code>Ctrl+Shift+D</code> instead.
               </li>
               <li>
                 <strong className="text-[var(--color-text)]">Where are my saved output files?</strong>{' '}
@@ -843,29 +865,77 @@ export function DocsPage({ onBackHome, onOpenApp, onOpenTool }: DocsPageProps) {
             )}
           </section>
 
-          {/* 8. Privacy & Licenses */}
+          {/* 8. Privacy & Feedback */}
           <section id="privacy" className="scroll-mt-20 win-card p-6 space-y-3">
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s7}</h2>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
               DropPDF does <strong className="text-[var(--color-text)]">no tracking</strong>, uses <strong className="text-[var(--color-text)]">no cookies</strong>, requires <strong className="text-[var(--color-text)]">no account</strong>, and performs <strong className="text-[var(--color-text)]">zero file uploads</strong>. All PDF, OCR, Office, and image operations execute locally on your device.
             </p>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              Open-source libraries include pdf-lib, pdf.js, qpdf-wasm, Tesseract.js, @imgly/background-removal, Mammoth, SheetJS (xlsx), docx, JSZip, jsPDF, React, Tailwind CSS, and Tauri (MIT / Apache-2.0 licenses).
-            </p>
-            <div className="pt-1">
+              Read the full{' '}
               <a
-                href={repoHref}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+                href="/privacy"
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/privacy');
+                  }
+                }}
+                className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
               >
-                <span>View source &amp; releases on GitHub</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                Privacy Policy
               </a>
-            </div>
+              ,{' '}
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/terms');
+                  }
+                }}
+                className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
+              >
+                Terms of Use
+              </a>
+              , or reach us on the{' '}
+              <a
+                href="/contact"
+                onClick={(e) => {
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/contact');
+                  }
+                }}
+                className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
+              >
+                Contact page
+              </a>
+              {isEmailConfigured() ? (
+                <>
+                  {' '}
+                  (or email{' '}
+                  <a
+                    href={buildContactMailto()}
+                    className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                  )
+                </>
+              ) : null}{' '}
+              to report a bug or share feedback.
+            </p>
           </section>
         </main>
       </div>
+
+      <SiteFooter
+        maxWidthClass="max-w-[1280px]"
+        onNavigate={onNavigate}
+        onOpenEncode={onOpenEncode}
+        onOpenApp={onOpenApp}
+      />
     </div>
   );
 }

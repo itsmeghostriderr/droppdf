@@ -168,14 +168,34 @@ DropPDF includes `vercel.json` at the repository root configured for the static 
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
    - **Node.js Version**: `22.x` (automatically selected from `package.json` `"engines": { "node": ">=22.13.0" }`)
-3. **Optional Environment Variable**: In **Project Settings -> Environment Variables**, add `VITE_GITHUB_REPO` (e.g. `itsmeghostriderr/droppdf`) if you fork or rename the repository and want to override `src/config/releases.ts` without editing code.
-4. Click **Deploy**.
-5. **Automatic Deployments**:
+3. **Domain configuration**: To change the domain, edit `siteUrl` in `src/config/site.json`, commit and push.
+4. **Optional Environment Variable**: In **Project Settings -> Environment Variables**, add `VITE_GITHUB_REPO` (e.g. `itsmeghostriderr/droppdf`) if you fork or rename the repository and want to override `src/config/releases.ts` without editing code.
+5. Click **Deploy**.
+6. **Automatic Deployments**:
    - Every push to `main` automatically deploys to **Production**.
    - Pushes to any other branch or pull request automatically create isolated **Preview** deployments.
    - `vercel.json` defines an `ignoreCommand` that skips redundant Vercel builds whenever a commit only edits `src-tauri/`, `.github/`, `BUILD.md`, `README.md`, or `LICENSE`.
-6. After deploy, verify:
-   - `/` loads the landing page and `/app`, `/simulate-ring`, `/selftest` survive hard refresh cleanly.
+7. After deploy, verify:
+   - `/` loads the landing page and `/tools/*`, `/docs`, `/download`, `/encode/*`, `/app`, `/simulate-ring`, `/selftest` survive hard refresh cleanly, and unknown paths return a real HTTP 404.
    - `/sw.js` serves with `Cache-Control: no-cache` and `Service-Worker-Allowed: /`, `/wasm/*.wasm` and `/assets/*.wasm` serve with `Content-Type: application/wasm`, and Settings -> Offline Status confirms precached assets work offline.
 
+---
 
+## 10. Deploying on Cloudflare (Workers static assets)
+
+DropPDF includes `wrangler.jsonc`, `public/_redirects`, and `public/_headers` for hosting on **Cloudflare Workers static assets** (no Rust, `cargo`, or Tauri required).
+
+- **Build command**: `npm install && npm run build`
+- **Deploy command**: `npx wrangler deploy`
+- **Environment variable**: `NODE_VERSION=22`
+- **Worker name**: The Worker name in Cloudflare must equal `"name"` in `wrangler.jsonc` (currently `"droppdf"`).
+- **Output folder**: Configured in `wrangler.jsonc` under `assets.directory` (`"./dist"`), with `not_found_handling: "404-page"`.
+- **Changing the site address**: Edit only `siteUrl` in `src/config/site.json`, then rebuild and redeploy.
+- **Static serving rule**: Never add a Worker script or `run_worker_first`, so static files stay free and unlimited.
+- **Hosting limits & project size guard**:
+  - Cloudflare's free plan limits are **25 MiB per file** and **20,000 files**.
+  - This project enforces a **24 MiB per file** safety limit (with warnings starting at **23 MiB** and **15,000 files**). Thresholds live in `scripts/dist-limits.json`.
+  - `scripts/check-dist.mjs` runs automatically before every build (`prebuild` checks `public/`) and after every build (`postbuild` checks `dist/`), and can be run manually with `npm run check:dist`.
+  - It prints the file count, total size, and the 10 largest files, warns on files between 23 MiB and 24 MiB or missing expected `dist` files (`index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `ads.txt`, `_redirects`, `_headers`), and fails with exit code `1` if any file exceeds 24 MiB or if the total file count reaches 20,000.
+  - Because `src-tauri/tauri.conf.json` calls `npm run build` with no separate desktop build mode, the guard runs on every build.
+  - **When the size guard fails**, check the printed source hint and fix it by: using a smaller variant of that package, keeping the previous package version, splitting the file into chunks of 24 MiB or smaller, or serving it from separate storage.

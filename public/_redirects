@@ -1,1 +1,4 @@
-/*  /index.html  200
+/app            /app/index.html            200
+/app/*          /app/index.html            200
+/selftest       /selftest/index.html       200
+/simulate-ring  /simulate-ring/index.html  200

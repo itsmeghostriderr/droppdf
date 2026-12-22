@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /selftest
+Disallow: /simulate-ring
+
+Sitemap: https://droppdf.vercel.app/sitemap.xml

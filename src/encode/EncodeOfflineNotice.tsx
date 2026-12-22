@@ -1,17 +1,22 @@
-import { ArrowLeft, RefreshCw, WifiOff } from 'lucide-react';
-import { useEffect } from 'react';
+import { ArrowLeft, Check, Copy, ExternalLink, RefreshCw, WifiOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { encodeUrl } from '../config/site';
 import { TRANSLATIONS } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export function EncodeOfflineNotice({
   onRetry,
   onBackToApp,
+  slug,
 }: {
   onRetry: () => void;
   onBackToApp: () => void;
+  slug?: string;
 }) {
   const language = useAppStore((s) => s.language);
   const t = TRANSLATIONS[language].encode;
+  const [copied, setCopied] = useState(false);
+  const absoluteEncodeUrl = encodeUrl(slug);
 
   useEffect(() => {
     const onOnline = () => {
@@ -20,6 +25,16 @@ export function EncodeOfflineNotice({
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [onRetry]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(absoluteEncodeUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] text-[var(--color-text)] p-6">
@@ -33,21 +48,41 @@ export function EncodeOfflineNotice({
             {t.offlineBody}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs font-mono break-all text-[var(--color-text)]">
+          {absoluteEncodeUrl}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-3.5 h-3.5" />
             <span>{t.retryBtn}</span>
+          </button>
+          <a
+            href={absoluteEncodeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)]"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>{t.openInBrowser}</span>
+          </a>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] cursor-pointer"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copied ? 'Copied' : t.copyLink}</span>
           </button>
           <button
             type="button"
             onClick={onBackToApp}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-text)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             <span>{t.backToApp}</span>
           </button>
         </div>

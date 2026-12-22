@@ -57,10 +57,14 @@ export interface TranslationPack {
     openApp: string;
     heroTitle: string;
     heroSub: string;
+    primaryCta: string;
+    secondaryCta: string;
     tryBelow: string;
     heroMeta: string;
+    ringHeading: string;
     demoHeading: string;
     demoSub: string;
+    privacyEyebrow: string;
     offlineProofTitle: string;
     toolsSectionTitle: string;
     safeTitle: string;
@@ -251,6 +255,109 @@ export interface TranslationPack {
     openInBrowser: string;
     landingOfflineNote: string;
   };
+  notFound: {
+    title: string;
+    body: string;
+    searchPlaceholder: string;
+    noMatches: string;
+    popularHeading: string;
+    backHome: string;
+    contactHint: string;
+  };
+  downloadPage: {
+    title: string;
+    body: string;
+    installersHeading: string;
+    webAppHeading: string;
+    verifyHeading: string;
+    smartScreenHeading: string;
+    desktopTitle: string;
+    desktopBody: string;
+    privacyTitle: string;
+    privacyBody: string;
+    popularToolsTitle: string;
+  };
+  toolPage: {
+    neverLeaves: string;
+    acceptedTypes: string;
+    sizeGuidance: string;
+    howToTitle: string;
+    tipsTitle: string;
+    limitsTitle: string;
+    faqTitle: string;
+    ringPromoTitle: string;
+    relatedTitle: string;
+  };
+  support: {
+    buttonLabel: string;
+    modalTitle: string;
+    honestMessage: string;
+    bmacButton: string;
+    bmacHint: string;
+    bmacOfflineHint: string;
+    upiTitle: string;
+    upiHint: string;
+    upiAmountLabel: string;
+    upiHonestLine: string;
+    upiQrAlt: string;
+    outsideIndiaComingSoon: string;
+    copyUpi: string;
+    copied: string;
+    openUpiApp: string;
+    noMethodsYet: string;
+    desktopOpenHint: string;
+    copyLink: string;
+    nudgeText: string;
+    nudgeCta: string;
+    nudgeDismiss: string;
+    nudgeDontShow: string;
+  };
+  footer: {
+    privacy: string;
+    terms: string;
+    about: string;
+    contact: string;
+    localLine: string;
+    noTrackingLine: string;
+  };
+  privacyPage: {
+    title: string;
+    intro: string;
+    templateNotice: string;
+    lastUpdatedLabel: string;
+    advertisingTitle: string;
+    donationsTitle: string;
+    donationsBody: string;
+  };
+  termsPage: {
+    title: string;
+    intro: string;
+  };
+  aboutPage: {
+    title: string;
+    intro: string;
+  };
+  contactPage: {
+    title: string;
+    intro: string;
+    emailHeading: string;
+    emailIntro: string;
+    emailPlaceholderNote: string;
+    copyEmail: string;
+    copied: string;
+    whatToWriteHeading: string;
+    whatToWriteItems: [string, string, string, string];
+    replyTimeNote: string;
+    supportHeading: string;
+  };
+  a11y: {
+    skipToContent: string;
+  };
+  pwa: {
+    updateReady: string;
+    refresh: string;
+    installExplain: string;
+  };
 }
 
 export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
@@ -318,11 +425,15 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       navFaq: 'FAQ',
       openApp: 'Open App',
       heroTitle: "Drop it. Don't upload it.",
-      heroSub: 'Merge, shrink, convert and sign PDFs without sending them anywhere.',
+      heroSub: 'Merge, compress, convert and sign PDFs in your browser. Your files never leave your device.',
+      primaryCta: 'Use free in browser',
+      secondaryCta: 'Get the desktop Ring app',
       tryBelow: 'Try it below',
-      heroMeta: 'Free · No account · Works offline',
+      heroMeta: 'Free · No account · Works offline after the first load',
+      ringHeading: 'Desktop Ring app',
       demoHeading: 'Try it: Pick up the page',
       demoSub: 'Pick up the sample file and drop it onto any tool in the ring around your pointer.',
+      privacyEyebrow: 'Verify it yourself',
       offlineProofTitle: 'Your files never leave your device',
       toolsSectionTitle: `All ${TOOL_COUNT} tools`,
       safeTitle: 'Safe by design',
@@ -517,6 +628,114 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       openInBrowser: 'Open in browser',
       landingOfflineNote: `Every one of the ${TOOL_COUNT} tools works offline. The Encode toolkit is a website page and needs an internet connection to open.`,
     },
+    notFound: {
+      title: 'Page not found',
+      body: 'That address does not match a DropPDF page or tool. Search below or jump to a popular tool.',
+      searchPlaceholder: 'Search tools, docs, or Encode utilities...',
+      noMatches: 'No matching pages found. Try searching for merge, compress, OCR, or Base64.',
+      popularHeading: 'Popular tools',
+      backHome: 'Back to Home',
+      contactHint: 'Still stuck? Email',
+    },
+    downloadPage: {
+      title: 'Download DropPDF',
+      body: 'Install the free DropPDF desktop app for Windows or Linux, or install the offline web app in your browser. Every file stays on your device.',
+      installersHeading: 'Desktop installers',
+      webAppHeading: 'Install as web app',
+      verifyHeading: 'How to verify your download',
+      smartScreenHeading: 'Windows SmartScreen prompt',
+      desktopTitle: 'Windows requirements',
+      desktopBody: 'Drag any PDF, image, or Office document straight into the radial tool ring or press Ctrl+Shift+D from any folder window.',
+      privacyTitle: '100% local & private',
+      privacyBody: 'No account, no cloud upload, no tracking, and no cookies. All 22 core tools work completely offline after install.',
+      popularToolsTitle: 'Or use online right now',
+    },
+    toolPage: {
+      neverLeaves: 'Your files never leave your device',
+      acceptedTypes: 'Accepted',
+      sizeGuidance: 'Size guidance',
+      howToTitle: 'How to use',
+      tipsTitle: 'Tips',
+      limitsTitle: 'Limits',
+      faqTitle: 'Common questions',
+      ringPromoTitle: 'Do this often? Get the desktop Ring app: right-click any file, pick a tool, done.',
+      relatedTitle: 'More tools in this category',
+    },
+    support: {
+      buttonLabel: 'Support DropPDF',
+      modalTitle: 'Support DropPDF',
+      honestMessage: 'DropPDF is free. If it saved you time, a coffee keeps it going. No account, no pressure.',
+      bmacButton: 'Buy Me a Coffee',
+      bmacHint: 'Support from anywhere in the world (card or PayPal)',
+      bmacOfflineHint: 'This option needs an internet connection.',
+      upiTitle: 'Pay with UPI',
+      upiHint: 'Scan with any UPI app (GPay, PhonePe, Paytm, BHIM) and enter any amount',
+      upiAmountLabel: 'Optional amount (opens in your UPI app)',
+      upiHonestLine: "Payments go directly to the developer's bank through UPI. DropPDF does not see or store any payment data.",
+      upiQrAlt: 'UPI QR code for',
+      outsideIndiaComingSoon: 'Outside India? An international option is coming soon.',
+      copyUpi: 'Copy UPI ID',
+      copied: 'Copied',
+      openUpiApp: 'Pay with UPI app',
+      noMethodsYet: 'Direct support links are being finalized and will appear here once active. Thank you for using DropPDF.',
+      desktopOpenHint: 'Copy the link below and open it in your browser to support DropPDF.',
+      copyLink: 'Copy link',
+      nudgeText: 'Was this useful?',
+      nudgeCta: 'Support DropPDF',
+      nudgeDismiss: 'Dismiss',
+      nudgeDontShow: "Don't show again",
+    },
+    footer: {
+      privacy: 'Privacy',
+      terms: 'Terms',
+      about: 'About',
+      contact: 'Contact',
+      localLine: 'Privacy: 100% local processing',
+      noTrackingLine: 'No cookies. No tracking.',
+    },
+    privacyPage: {
+      title: 'Privacy Policy',
+      intro: 'DropPDF is built so your documents stay on your own computer or phone. Every PDF, OCR, Office, and image tool runs locally in your browser or desktop app without uploading your files.',
+      templateNotice: 'Note: This privacy policy is a draft template prepared for review before public launch. Review every section against your final setup.',
+      lastUpdatedLabel: 'Last updated',
+      advertisingTitle: 'Advertising',
+      donationsTitle: 'Optional donations & public UPI ID',
+      donationsBody: 'Donations are completely optional. Buy Me a Coffee is a third-party service with its own privacy policy; DropPDF loads no scripts, widgets, images, or iframes from it and receives no payment data. UPI payments go directly through your UPI app to the developer’s bank—DropPDF does not process, see, or collect any payment data. The UPI ID shown on the site is intentionally public.',
+    },
+    termsPage: {
+      title: 'Terms of Use',
+      intro: 'By using DropPDF on the web or as a desktop app, you agree to these plain-language terms. DropPDF is provided free of charge to help you work on documents locally.',
+    },
+    aboutPage: {
+      title: 'About DropPDF',
+      intro: 'DropPDF exists because everyday document chores—merging a few pages, shrinking a scan, signing a form—should never require uploading private files to a stranger’s server.',
+    },
+    contactPage: {
+      title: 'Contact & Feedback',
+      intro: 'Have a question, found a bug, or want to suggest an improvement? Reach out directly by email. There are no accounts, forms, or tracking tickets here.',
+      emailHeading: 'Email',
+      emailIntro: 'Send questions, suggestions, or bug reports directly to:',
+      emailPlaceholderNote: 'The public contact email address is being finalized and will be listed here once active.',
+      copyEmail: 'Copy email',
+      copied: 'Copied',
+      whatToWriteHeading: 'Helpful details to include',
+      whatToWriteItems: [
+        'The tool name you were using',
+        'What happened (and any error message shown)',
+        'Your browser or Windows version',
+        'Do not attach personal or sensitive files',
+      ],
+      replyTimeNote: 'Every message is read personally as time allows, though reply times vary and no fixed response window is promised.',
+      supportHeading: 'Support DropPDF',
+    },
+    a11y: {
+      skipToContent: 'Skip to content',
+    },
+    pwa: {
+      updateReady: 'A new version is ready, refresh',
+      refresh: 'Refresh',
+      installExplain: 'Adds DropPDF to your desktop or Home Screen so it opens in its own window without browser bars and works offline.',
+    },
   },
   gu: {
     privacyBadge: '100% ઑફલાઇન • લોકલ પ્રોસેસિંગ',
@@ -588,11 +807,15 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       navFaq: 'પ્રશ્નો',
       openApp: 'એપ ખોલો',
       heroTitle: 'ડ્રોપ કરો. અપલોડ નહીં.',
-      heroSub: 'તમારી PDF ફાઇલોને ક્યાંય મોકલ્યા વગર મર્જ, કોમ્પ્રેસ, કન્વર્ટ અને સાઇન કરો.',
+      heroSub: 'તમારા બ્રાઉઝરમાં PDF મર્જ, કોમ્પ્રેસ, કન્વર્ટ અને સાઇન કરો. તમારી ફાઇલો ક્યારેય તમારા ડિવાઇસ બહાર જતી નથી.',
+      primaryCta: 'બ્રાઉઝરમાં મફત વાપરો',
+      secondaryCta: 'ડેસ્કટોપ Ring એપ મેળવો',
       tryBelow: 'નીચે અજમાવો',
-      heroMeta: 'મફત · એકાઉન્ટ વગર · ઑફલાઇન ચાલે છે',
+      heroMeta: 'મફત · એકાઉન્ટ વગર · પ્રથમ લોડ પછી ઑફલાઇન ચાલે છે',
+      ringHeading: 'ડેસ્કટોપ Ring એપ',
       demoHeading: 'અજમાવો: પેજ ઉપાડો',
       demoSub: 'નમૂના ફાઇલને ઉપાડીને કર્સરની આસપાસની રિંગમાં કોઈપણ ટૂલ પર મૂકો.',
+      privacyEyebrow: 'જાતે ચકાસો',
       offlineProofTitle: 'તમારી ફાઇલો ક્યારેય ડિવાઇસ બહાર જતી નથી',
       toolsSectionTitle: `બધા ${TOOL_COUNT} ટૂલ્સ`,
       safeTitle: 'ડિઝાઇનથી સુરક્ષિત',
@@ -787,6 +1010,114 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       openInBrowser: 'બ્રાઉઝરમાં ખોલો',
       landingOfflineNote: `આ બધા ${TOOL_COUNT} ટૂલ્સ ઑફલાઇન ચાલે છે. Encode ટૂલકિટ વેબસાઇટ પેજ છે અને તેને ખોલવા માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે.`,
     },
+    notFound: {
+      title: 'પેજ મળ્યું નથી',
+      body: 'આ સરનામું DropPDF ના કોઈ પેજ કે ટૂલ સાથે મેળ ખાતું નથી. નીચે શોધો અથવા લોકપ્રિય ટૂલ પર જાઓ.',
+      searchPlaceholder: 'ટૂલ્સ, ડોક્સ અથવા Encode શોધો...',
+      noMatches: 'કોઈ મેળ ખાતું પેજ મળ્યું નથી. merge, compress, OCR અથવા Base64 શોધી જુઓ.',
+      popularHeading: 'લોકપ્રિય ટૂલ્સ',
+      backHome: 'હોમ પર પાછા જાઓ',
+      contactHint: 'હજુ પણ મદદ જોઈએ છે? ઇમેઇલ કરો:',
+    },
+    downloadPage: {
+      title: 'DropPDF ડાઉનલોડ કરો',
+      body: 'Windows અથવા Linux માટે મફત DropPDF ડેસ્કટોપ એપ ઇન્સ્ટોલ કરો અથવા તમારા બ્રાઉઝરમાં ઑફલાઇન વેબ એપ ઇન્સ્ટોલ કરો. બધી ફાઇલો તમારા ડિવાઇસ પર રહે છે.',
+      installersHeading: 'ડેસ્કટોપ ઇન્સ્ટોલર્સ',
+      webAppHeading: 'વેબ એપ તરીકે ઇન્સ્ટોલ કરો',
+      verifyHeading: 'ડાઉનલોડ કેવી રીતે ચકાસવું',
+      smartScreenHeading: 'Windows SmartScreen ચેતવણી',
+      desktopTitle: 'Windows જરૂરિયાતો',
+      desktopBody: 'કોઈપણ PDF, ઇમેજ કે Office ફાઇલને સીધી રેડિયલ રિંગ પર ડ્રોપ કરો અથવા Ctrl+Shift+D દબાવો.',
+      privacyTitle: '100% લોકલ અને ખાનગી',
+      privacyBody: 'કોઈ એકાઉન્ટ નહીં, કોઈ અપલોડ નહીં, કોઈ ટ્રેકિંગ નહીં. બધા 22 મુખ્ય ટૂલ્સ ઑફલાઇન ચાલે છે.',
+      popularToolsTitle: 'અથવા અહીં જ ઑનલાઇન વાપરો',
+    },
+    toolPage: {
+      neverLeaves: 'તમારી ફાઇલો ક્યારેય તમારા ડિવાઇસ બહાર જતી નથી',
+      acceptedTypes: 'સ્વીકાર્ય ફાઇલો',
+      sizeGuidance: 'કદ માર્ગદર્શિકા',
+      howToTitle: 'કેવી રીતે વાપરવું',
+      tipsTitle: 'ટિપ્સ',
+      limitsTitle: 'મર્યાદાઓ',
+      faqTitle: 'સામાન્ય પ્રશ્નો',
+      ringPromoTitle: 'આ વારંવાર કરો છો? ડેસ્કટોપ Ring એપ મેળવો: કોઈપણ ફાઇલ પર રાઇટ-ક્લિક કરો, ટૂલ પસંદ કરો, થઈ ગયું.',
+      relatedTitle: 'આ કેટેગરીના વધુ ટૂલ્સ',
+    },
+    support: {
+      buttonLabel: 'DropPDF ને સપોર્ટ કરો',
+      modalTitle: 'DropPDF ને સપોર્ટ કરો',
+      honestMessage: 'DropPDF મફત છે. જો તેનાથી તમારો સમય બચ્યો હોય, તો એક કોફી તેને ચાલુ રાખવામાં મદદ કરે છે. કોઈ એકાઉન્ટ નહીં, કોઈ દબાણ નહીં.',
+      bmacButton: 'Buy Me a Coffee',
+      bmacHint: 'વિશ્વમાં ક્યાંયથી પણ સપોર્ટ કરો (કાર્ડ અથવા PayPal)',
+      bmacOfflineHint: 'આ વિકલ્પ માટે ઇન્ટરનેટ કનેક્શન જરૂરી છે.',
+      upiTitle: 'UPI થી ચુકવણી કરો',
+      upiHint: 'કોઈપણ UPI એપ (GPay, PhonePe, Paytm, BHIM) થી સ્કેન કરો અને કોઈપણ રકમ દાખલ કરો',
+      upiAmountLabel: 'વૈકલ્પિક રકમ (તમારી UPI એપમાં ખુલશે)',
+      upiHonestLine: 'ચુકવણી UPI દ્વારા સીધી ડેવલપરના બેંક ખાતામાં જાય છે. DropPDF કોઈપણ ચુકવણી ડેટા જોતું કે સંગ્રહતું નથી.',
+      upiQrAlt: 'UPI QR કોડ:',
+      outsideIndiaComingSoon: 'ભારતની બહાર છો? આંતરરાષ્ટ્રીય વિકલ્પ ટૂંક સમયમાં આવી રહ્યો છે.',
+      copyUpi: 'UPI ID કૉપિ કરો',
+      copied: 'કૉપિ થયું',
+      openUpiApp: 'UPI એપથી ચૂકવો',
+      noMethodsYet: 'સપોર્ટ લિંક્સ હાલમાં સેટ કરવામાં આવી રહી છે અને સક્રિય થતાં જ અહીં દેખાશે. DropPDF વાપરવા બદલ આભાર.',
+      desktopOpenHint: 'DropPDF ને સપોર્ટ કરવા નીચેની લિંક કૉપિ કરી તમારા બ્રાઉઝરમાં ખોલો.',
+      copyLink: 'લિંક કૉપિ કરો',
+      nudgeText: 'શું આ ઉપયોગી લાગ્યું?',
+      nudgeCta: 'DropPDF ને સપોર્ટ કરો',
+      nudgeDismiss: 'બંધ કરો',
+      nudgeDontShow: 'ફરીથી બતાવશો નહીં',
+    },
+    footer: {
+      privacy: 'ગોપનીયતા',
+      terms: 'શરતો',
+      about: 'અમારા વિશે',
+      contact: 'સંપર્ક',
+      localLine: 'ગોપનીયતા: 100% લોકલ પ્રોસેસિંગ',
+      noTrackingLine: 'કોઈ કૂકીઝ નહીં. કોઈ ટ્રેકિંગ નહીં.',
+    },
+    privacyPage: {
+      title: 'ગોપનીયતા નીતિ (Privacy Policy)',
+      intro: 'DropPDF એવી રીતે બનાવવામાં આવ્યું છે કે તમારા દસ્તાવેજો તમારા પોતાના કમ્પ્યુટર અથવા ફોન પર જ રહે છે. દરેક PDF, OCR, Office અને ઇમેજ ટૂલ ફાઇલો અપલોડ કર્યા વિના સ્થાનિક રીતે ચાલે છે.',
+      templateNotice: 'નોંધ: આ ગોપનીયતા નીતિ એક ટેમ્પ્લેટ ડ્રાફ્ટ છે જેની પ્રકાશિત કરતા પહેલા સમીક્ષા કરવી જરૂરી છે.',
+      lastUpdatedLabel: 'છેલ્લું અપડેટ',
+      advertisingTitle: 'જાહેરાત',
+      donationsTitle: 'વૈકલ્પિક દાન અને જાહેર UPI ID',
+      donationsBody: 'દાન સંપૂર્ણપણે વૈકલ્પિક છે. Buy Me a Coffee એ પોતાની ગોપનીયતા નીતિ ધરાવતી તૃતીય-પક્ષ સેવા છે; DropPDF તેમાંથી કોઈ સ્ક્રિપ્ટ, વિજેટ, ઇમેજ કે iframe લોડ કરતું નથી અને કોઈ ચુકવણી ડેટા મેળવતું નથી. સાઇટ પર બતાવેલ UPI ID જાહેર છે અને DropPDF કોઈપણ ચુકવણી ડેટા જોતું કે એકત્રિત કરતું નથી.',
+    },
+    termsPage: {
+      title: 'ઉપયોગની શરતો (Terms of Use)',
+      intro: 'વેબ પર અથવા ડેસ્કટોપ એપ તરીકે DropPDF નો ઉપયોગ કરીને, તમે આ સરળ શરતો સાથે સંમત થાઓ છો. DropPDF દસ્તાવેજો પર સ્થાનિક રીતે કામ કરવા માટે મફત આપવામાં આવે છે.',
+    },
+    aboutPage: {
+      title: 'DropPDF વિશે',
+      intro: 'DropPDF એટલા માટે અસ્તિત્વમાં છે કારણ કે રોજિંદા દસ્તાવેજ કાર્યો માટે ખાનગી ફાઇલોને કોઈ અજાણ્યા સર્વર પર અપલોડ કરવાની જરૂર ન હોવી જોઈએ.',
+    },
+    contactPage: {
+      title: 'સંપર્ક અને પ્રતિસાદ',
+      intro: 'કોઈ પ્રશ્ન હોય, બગ મળ્યો હોય અથવા સુધારાનું સૂચન આપવું હોય? સીધા ઇમેઇલ દ્વારા સંપર્ક કરો. અહીં કોઈ એકાઉન્ટ કે ફોર્મ નથી.',
+      emailHeading: 'ઇમેઇલ',
+      emailIntro: 'પ્રશ્નો, સૂચનો અથવા બગ રિપોર્ટ સીધા અહીં મોકલો:',
+      emailPlaceholderNote: 'જાહેર સંપર્ક ઇમેઇલ સરનામું હાલમાં સેટ કરવામાં આવી રહ્યું છે.',
+      copyEmail: 'ઇમેઇલ કૉપિ કરો',
+      copied: 'કૉપિ થયું',
+      whatToWriteHeading: 'ઇમેઇલમાં શું લખવું',
+      whatToWriteItems: [
+        'તમે વાપરતા હતા તે ટૂલનું નામ',
+        'શું થયું (અને કોઈ એરર મેસેજ દેખાયો હોય તો તે)',
+        'તમારું બ્રાઉઝર અથવા Windows સંસ્કરણ',
+        'કોઈ વ્યક્તિગત કે ખાનગી ફાઇલ જોડશો નહીં',
+      ],
+      replyTimeNote: 'સમય મળે તેમ દરેક સંદેશ વાંચવામાં આવે છે, પરંતુ જવાબનો કોઈ નિશ્ચિત સમય આપવામાં આવતો નથી.',
+      supportHeading: 'DropPDF ને સપોર્ટ કરો',
+    },
+    a11y: {
+      skipToContent: 'મુખ્ય સામગ્રી પર જાઓ',
+    },
+    pwa: {
+      updateReady: 'નવું સંસ્કરણ તૈયાર છે, રિફ્રેશ કરો',
+      refresh: 'રિફ્રેશ',
+      installExplain: 'DropPDF ને તમારા ડેસ્કટોપ અથવા હોમ સ્ક્રીન પર ઉમેરે છે જેથી તે પોતાની વિન્ડોમાં ખુલે અને ઑફલાઇન ચાલે.',
+    },
   },
   hi: {
     privacyBadge: '100% ऑफ़लाइन • लोकल प्रोसेसिंग',
@@ -858,11 +1189,15 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       navFaq: 'सवाल-जवाब',
       openApp: 'ऐप खोलें',
       heroTitle: 'ड्रॉप करें। अपलोड नहीं।',
-      heroSub: 'PDF को कहीं भेजे बिना मर्ज, कॉम्प्रेस, कन्वर्ट और साइन करें।',
+      heroSub: 'अपने ब्राउज़र में PDF मर्ज, कॉम्प्रेस, कन्वर्ट और साइन करें। आपकी फ़ाइलें कभी डिवाइस से बाहर नहीं जातीं।',
+      primaryCta: 'ब्राउज़र में मुफ़्त उपयोग करें',
+      secondaryCta: 'डेस्कटॉप Ring ऐप प्राप्त करें',
       tryBelow: 'नीचे आज़माएं',
-      heroMeta: 'मुफ़्त · बिना अकाउंट · ऑफ़लाइन काम करता है',
+      heroMeta: 'मुफ़्त · बिना अकाउंट · पहले लोड के बाद ऑफ़लाइन काम करता है',
+      ringHeading: 'डेस्कटॉप Ring ऐप',
       demoHeading: 'आज़माएं: पेज उठाएं',
       demoSub: 'सैंपल फ़ाइल उठाकर पॉइंटर के चारों ओर खुली रिंग के किसी टूल पर छोड़ें।',
+      privacyEyebrow: 'खुद जाँचें',
       offlineProofTitle: 'आपकी फ़ाइलें कभी डिवाइस से बाहर नहीं जातीं',
       toolsSectionTitle: `सभी ${TOOL_COUNT} टूल्स`,
       safeTitle: 'डिज़ाइन से सुरक्षित',
@@ -1056,6 +1391,114 @@ export const TRANSLATIONS: Record<UiLanguage, TranslationPack> = {
       copyLink: 'लिंक कॉपी करें',
       openInBrowser: 'ब्राउज़र में खोलें',
       landingOfflineNote: `ये सभी ${TOOL_COUNT} टूल्स ऑफ़लाइन चलते हैं। Encode टूलकिट वेबसाइट पेज है और इसे खोलने के लिए इंटरनेट कनेक्शन चाहिए।`,
+    },
+    notFound: {
+      title: 'पेज नहीं मिला',
+      body: 'यह पता DropPDF के किसी पेज या टूल से मेल नहीं खाता। नीचे खोजें या किसी लोकप्रिय टूल पर जाएं।',
+      searchPlaceholder: 'टूल्स, डॉक्स या Encode खोजें...',
+      noMatches: 'कोई मिलता-जुलता पेज नहीं मिला। merge, compress, OCR या Base64 खोजकर देखें।',
+      popularHeading: 'लोकप्रिय टूल्स',
+      backHome: 'होम पर वापस जाएं',
+      contactHint: 'फिर भी मदद चाहिए? ईमेल करें:',
+    },
+    downloadPage: {
+      title: 'DropPDF डाउनलोड करें',
+      body: 'Windows या Linux के लिए मुफ़्त DropPDF डेस्कटॉप ऐप इंस्टॉल करें या ब्राउज़र में ऑफ़लाइन वेब ऐप इंस्टॉल करें। हर फ़ाइल आपके डिवाइस पर रहती है।',
+      installersHeading: 'डेस्कटॉप इंस्टॉलर',
+      webAppHeading: 'वेब ऐप के रूप में इंस्टॉल करें',
+      verifyHeading: 'डाउनलोड की जाँच कैसे करें',
+      smartScreenHeading: 'Windows SmartScreen सूचना',
+      desktopTitle: 'Windows आवश्यकताएं',
+      desktopBody: 'किसी भी PDF, इमेज या Office फ़ाइल को सीधे रेडियल रिंग पर ड्रॉप करें या कहीं से भी Ctrl+Shift+D दबाएं।',
+      privacyTitle: '100% लोकल और निजी',
+      privacyBody: 'बिना अकाउंट, बिना अपलोड, बिना ट्रैकिंग। सभी 22 मुख्य टूल्स पूरी तरह ऑफ़लाइन चलते हैं।',
+      popularToolsTitle: 'या अभी ऑनलाइन उपयोग करें',
+    },
+    toolPage: {
+      neverLeaves: 'आपकी फ़ाइलें कभी डिवाइस से बाहर नहीं जातीं',
+      acceptedTypes: 'स्वीकार्य फ़ाइलें',
+      sizeGuidance: 'आकार मार्गदर्शन',
+      howToTitle: 'उपयोग कैसे करें',
+      tipsTitle: 'सुझाव',
+      limitsTitle: 'सीमाएं',
+      faqTitle: 'सामान्य प्रश्न',
+      ringPromoTitle: 'यह अक्सर करते हैं? डेस्कटॉप Ring ऐप लें: किसी भी फ़ाइल पर राइट-क्लिक करें, टूल चुनें, हो गया।',
+      relatedTitle: 'इस श्रेणी के और टूल्स',
+    },
+    support: {
+      buttonLabel: 'DropPDF को सपोर्ट करें',
+      modalTitle: 'DropPDF को सपोर्ट करें',
+      honestMessage: 'DropPDF मुफ़्त है। अगर इसने आपका समय बचाया है, तो एक कॉफ़ी इसे जारी रखने में मदद करती है। बिना अकाउंट, बिना दबाव।',
+      bmacButton: 'Buy Me a Coffee',
+      bmacHint: 'दुनिया में कहीं से भी सपोर्ट करें (कार्ड या PayPal)',
+      bmacOfflineHint: 'इस विकल्प के लिए इंटरनेट कनेक्शन आवश्यक है।',
+      upiTitle: 'UPI से भुगतान करें',
+      upiHint: 'किसी भी UPI ऐप (GPay, PhonePe, Paytm, BHIM) से स्कैन करें और कोई भी राशि दर्ज करें',
+      upiAmountLabel: 'वैकल्पिक राशि (आपके UPI ऐप में खुलेगी)',
+      upiHonestLine: 'भुगतान UPI के माध्यम से सीधे डेवलपर के बैंक खाते में जाता है। DropPDF कोई भी भुगतान डेटा नहीं देखता या संग्रहीत नहीं करता।',
+      upiQrAlt: 'UPI QR कोड:',
+      outsideIndiaComingSoon: 'भारत से बाहर हैं? अंतरराष्ट्रीय विकल्प जल्द आ रहा है।',
+      copyUpi: 'UPI ID कॉपी करें',
+      copied: 'कॉपी हो गया',
+      openUpiApp: 'UPI ऐप से भुगतान करें',
+      noMethodsYet: 'सपोर्ट लिंक अभी तैयार किए जा रहे हैं और सक्रिय होते ही यहाँ दिखाई देंगे। DropPDF उपयोग करने के लिए धन्यवाद।',
+      desktopOpenHint: 'DropPDF को सपोर्ट करने के लिए नीचे दिया गया लिंक कॉपी करके अपने ब्राउज़र में खोलें।',
+      copyLink: 'लिंक कॉपी करें',
+      nudgeText: 'क्या यह उपयोगी रहा?',
+      nudgeCta: 'DropPDF को सपोर्ट करें',
+      nudgeDismiss: 'बंद करें',
+      nudgeDontShow: 'फिर न दिखाएं',
+    },
+    footer: {
+      privacy: 'गोपनीयता',
+      terms: 'शर्तें',
+      about: 'हमारे बारे में',
+      contact: 'संपर्क',
+      localLine: 'गोपनीयता: 100% लोकल प्रोसेसिंग',
+      noTrackingLine: 'कोई कुकीज़ नहीं। कोई ट्रैकिंग नहीं।',
+    },
+    privacyPage: {
+      title: 'गोपनीयता नीति (Privacy Policy)',
+      intro: 'DropPDF इस तरह बनाया गया है कि आपके दस्तावेज़ आपके अपने कंप्यूटर या फ़ोन पर ही रहें। हर PDF, OCR, Office और इमेज टूल फ़ाइलें अपलोड किए बिना लोकल चलता है।',
+      templateNotice: 'नोट: यह गोपनीयता नीति एक ड्राफ़्ट टेम्पलेट है जिसकी सार्वजनिक लॉन्च से पहले समीक्षा की जानी चाहिए।',
+      lastUpdatedLabel: 'अंतिम अपडेट',
+      advertisingTitle: 'विज्ञापन',
+      donationsTitle: 'वैकल्पिक दान और सार्वजनिक UPI ID',
+      donationsBody: 'दान पूरी तरह वैकल्पिक है। Buy Me a Coffee एक तृतीय-पक्ष सेवा है जिसकी अपनी गोपनीयता नीति है; DropPDF इससे कोई स्क्रिप्ट, विजेट, इमेज या iframe लोड नहीं करता और न ही कोई भुगतान डेटा प्राप्त करता है। साइट पर दिखाई गई UPI ID जानबूझकर सार्वजनिक है और DropPDF कोई भी भुगतान डेटा नहीं देखता या एकत्र नहीं करता।',
+    },
+    termsPage: {
+      title: 'उपयोग की शर्तें (Terms of Use)',
+      intro: 'वेब पर या डेस्कटॉप ऐप के रूप में DropPDF का उपयोग करके, आप इन सरल शर्तों से सहमत होते हैं। DropPDF दस्तावेज़ों पर लोकल काम करने के लिए मुफ़्त उपलब्ध है।',
+    },
+    aboutPage: {
+      title: 'DropPDF के बारे में',
+      intro: 'DropPDF इसलिए बना है क्योंकि रोज़मर्रा के दस्तावेज़ कार्यों के लिए निजी फ़ाइलों को किसी बाहरी सर्वर पर अपलोड करने की ज़रूरत नहीं होनी चाहिए।',
+    },
+    contactPage: {
+      title: 'संपर्क और सुझाव',
+      intro: 'कोई सवाल है, कोई बग मिला या कोई सुझाव देना चाहते हैं? सीधे ईमेल से संपर्क करें। यहाँ कोई अकाउंट, फ़ॉर्म या ट्रैकर नहीं है।',
+      emailHeading: 'ईमेल',
+      emailIntro: 'सवाल, सुझाव या बग रिपोर्ट सीधे यहाँ भेजें:',
+      emailPlaceholderNote: 'सार्वजनिक संपर्क ईमेल पता अभी सेट किया जा रहा है।',
+      copyEmail: 'ईमेल कॉपी करें',
+      copied: 'कॉपी हो गया',
+      whatToWriteHeading: 'ईमेल में ये जानकारी लिखें',
+      whatToWriteItems: [
+        'आप जिस टूल का उपयोग कर रहे थे उसका नाम',
+        'क्या हुआ (और कोई एरर संदेश हो तो वह)',
+        'आपका ब्राउज़र या Windows संस्करण',
+        'कोई निजी या संवेदनशील फ़ाइल संलग्न न करें',
+      ],
+      replyTimeNote: 'समय मिलने पर हर संदेश पढ़ा जाता है, लेकिन जवाब का कोई निश्चित समय तय नहीं है।',
+      supportHeading: 'DropPDF को सपोर्ट करें',
+    },
+    a11y: {
+      skipToContent: 'मुख्य सामग्री पर जाएं',
+    },
+    pwa: {
+      updateReady: 'नया संस्करण तैयार है, रीफ़्रेश करें',
+      refresh: 'रीफ़्रेश',
+      installExplain: 'DropPDF को आपके डेस्कटॉप या होम स्क्रीन पर जोड़ता है ताकि यह अपनी विंडो में खुले और ऑफ़लाइन चले।',
     },
   },
 };

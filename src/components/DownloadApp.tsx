@@ -6,7 +6,6 @@ import {
   isRepoConfigured,
   linuxAppImageUrl,
   linuxDebUrl,
-  releasesPageUrl,
   windowsExeUrl,
   windowsMsiUrl,
 } from '../config/releases';
@@ -101,7 +100,7 @@ export function DownloadApp({
           <button
             type="button"
             disabled
-            title="Desktop installer repository is not configured yet"
+            title="Desktop installer is not configured yet"
             className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-surface-muted)] border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text-muted)] cursor-not-allowed whitespace-nowrap ${className}`}
           >
             <Download className="w-4 h-4 shrink-0" />
@@ -141,12 +140,10 @@ export function DownloadApp({
           <AlertCircle className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
           <span>Installer is being prepared, check back soon.</span>
           <a
-            href={releasesPageUrl}
-            target="_blank"
-            rel="noreferrer"
+            href="/download"
             className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
           >
-            View releases
+            View downloads
           </a>
         </div>
       )}
@@ -205,9 +202,7 @@ export function DownloadApp({
               </a>
               <span aria-hidden="true">·</span>
               <a
-                href={releasesPageUrl}
-                target="_blank"
-                rel="noreferrer"
+                href="/download"
                 className="hover:text-[var(--color-text)] hover:underline underline-offset-4"
               >
                 All downloads

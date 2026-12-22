@@ -112,6 +112,13 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
         const prev = (focusedIdx - 1 + ringTools.length) % ringTools.length;
         setFocusedIdx(prev);
         buttonRefs.current[prev]?.focus();
+      } else if (e.key >= '1' && e.key <= '8') {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < ringTools.length) {
+          e.preventDefault();
+          setFocusedIdx(idx);
+          buttonRefs.current[idx]?.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);

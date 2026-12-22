@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { APP_VERSION, getLatestRelease, type LatestReleaseInfo } from '../config/releases';
 
 let latestRelease: LatestReleaseInfo | null = null;
+let latestReleaseResolved = false;
 let latestReleasePromise: Promise<LatestReleaseInfo | null> | null = null;
-const listeners = new Set<(release: LatestReleaseInfo | null) => void>();
+const listeners = new Set<(state: { release: LatestReleaseInfo | null; resolved: boolean }) => void>();
 
 function publishRelease(release: LatestReleaseInfo | null): void {
   latestRelease = release;
-  listeners.forEach((listener) => listener(release));
+  latestReleaseResolved = true;
+  listeners.forEach((listener) => listener({ release, resolved: true }));
 }
 
 function loadLatestRelease(forceRefresh = false): Promise<LatestReleaseInfo | null> {
@@ -80,24 +82,26 @@ export function isVersionNewer(latest: string, installed: string): boolean {
 }
 
 export function useLatestVersion() {
-  const [release, setRelease] = useState(latestRelease);
+  const [state, setState] = useState({ release: latestRelease, resolved: latestReleaseResolved });
 
   useEffect(() => {
-    listeners.add(setRelease);
-    setRelease(latestRelease);
+    listeners.add(setState);
+    setState({ release: latestRelease, resolved: latestReleaseResolved });
     void loadLatestRelease();
     return () => {
-      listeners.delete(setRelease);
+      listeners.delete(setState);
     };
   }, []);
 
   const refreshLatestRelease = useCallback(() => loadLatestRelease(true), []);
-  const latestVersion = resolveLatestVersion(release?.version);
+  const latestVersion = resolveLatestVersion(state.release?.version);
 
   return {
-    release,
+    release: state.release,
+    loading: !state.resolved,
+    lookupFailed: state.resolved && state.release === null,
     latestVersion,
-    isUpdateAvailable: Boolean(release && isVersionNewer(release.version, APP_VERSION)),
+    isUpdateAvailable: Boolean(state.release && isVersionNewer(state.release.version, APP_VERSION)),
     refreshLatestRelease,
   };
 }

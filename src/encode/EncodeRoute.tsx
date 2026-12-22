@@ -26,7 +26,13 @@ class EncodeChunkErrorBoundary extends Component<
   }
 }
 
-export function EncodeRoute({ onBackToApp }: { onBackToApp: () => void }) {
+export function EncodeRoute({
+  onBackToApp,
+  initialSlug,
+}: {
+  onBackToApp: () => void;
+  initialSlug?: string;
+}) {
   const [chunkFailed, setChunkFailed] = useState(false);
   const [attemptKey, setAttemptKey] = useState(0);
 
@@ -36,7 +42,13 @@ export function EncodeRoute({ onBackToApp }: { onBackToApp: () => void }) {
   }, []);
 
   if (isEncodeOffline(undefined, chunkFailed)) {
-    return <EncodeOfflineNotice onRetry={retry} onBackToApp={onBackToApp} />;
+    return (
+      <EncodeOfflineNotice
+        slug={initialSlug}
+        onRetry={retry}
+        onBackToApp={onBackToApp}
+      />
+    );
   }
 
   return (
@@ -51,7 +63,7 @@ export function EncodeRoute({ onBackToApp }: { onBackToApp: () => void }) {
           </div>
         }
       >
-        <LazyEncodePage onBackToApp={onBackToApp} />
+        <LazyEncodePage onBackToApp={onBackToApp} initialSlug={initialSlug} />
       </Suspense>
     </EncodeChunkErrorBoundary>
   );

@@ -20,9 +20,12 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkFileLimits, formatFriendlyWorkerError } from '../config/fileLimits';
+import { getEncodeRouteBySlug, PAGE_ROUTES, resolveLegacyEncodeHashRedirect } from '../config/routes';
+import { encodeUrl } from '../config/site';
 import { TRANSLATIONS, type UiLanguage } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
+import { applyPageMeta } from '../utils/seo';
 import {
   DEFAULT_ENCODE_TOOL_ID,
   ENCODE_GROUPS,
@@ -30,6 +33,7 @@ import {
   getEncodeSubTool,
   type EncodeGroupId,
 } from './encodeCatalog';
+import { resolveActiveEncodeSidebarId } from './encodeSidebarState';
 import {
   analyzeCompressedBytes,
   buildApiSnippets,
@@ -92,10 +96,13 @@ const SEND_TO_TARGETS = [
   { id: 'http-request', label: 'HTTP Request' },
 ];
 
-function parseHashToolId(): string {
+function parseEncodeToolId(initialSlug?: string): string {
+  if (initialSlug && ENCODE_SUBTOOLS.some((s) => s.id === initialSlug)) return initialSlug;
   if (typeof window === 'undefined') return DEFAULT_ENCODE_TOOL_ID;
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (ENCODE_SUBTOOLS.some((s) => s.id === raw)) return raw;
+  const pathMatch = window.location.pathname.match(/^\/encode\/([^/]+)\/?$/);
+  if (pathMatch && ENCODE_SUBTOOLS.some((s) => s.id === pathMatch[1])) return pathMatch[1];
+  const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+  if (ENCODE_SUBTOOLS.some((s) => s.id === rawHash)) return rawHash;
   return DEFAULT_ENCODE_TOOL_ID;
 }
 
@@ -138,15 +145,21 @@ async function convertImageBytes(
   return { bytes: new Uint8Array(outBuf), width, height, mimeType: opts.targetMime };
 }
 
-export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
+export function EncodePage({
+  onBackToApp,
+  initialSlug,
+}: {
+  onBackToApp: () => void;
+  initialSlug?: string;
+}) {
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const t = TRANSLATIONS[language].encode;
 
-  const [activeId, setActiveId] = useState<string>(() => parseHashToolId());
+  const [activeId, setActiveId] = useState<string>(() => parseEncodeToolId(initialSlug));
   const [search, setSearch] = useState('');
-  const [mobileGroup, setMobileGroup] = useState<EncodeGroupId>(() => getEncodeSubTool(parseHashToolId()).group);
+  const [mobileGroup, setMobileGroup] = useState<EncodeGroupId>(() => getEncodeSubTool(parseEncodeToolId(initialSlug)).group);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -221,25 +234,58 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
     setActiveId(id);
     setMobileGroup(getEncodeSubTool(id).group);
     if (typeof window !== 'undefined') {
-      window.location.hash = `#/${id}`;
+      const targetPath = `/encode/${id}`;
+      if (window.location.pathname !== targetPath || window.location.hash) {
+        window.history.pushState({}, '', targetPath);
+      }
     }
     setError(null);
     setMetaNote(null);
   }, []);
 
   useEffect(() => {
-    const onHash = () => {
-      const next = parseHashToolId();
+    if (typeof window === 'undefined') return;
+    const redirected = resolveLegacyEncodeHashRedirect(window.location.pathname, window.location.hash);
+    if (redirected) {
+      window.history.replaceState({}, '', redirected);
+      const next = parseEncodeToolId();
+      setActiveId(next);
+      setMobileGroup(getEncodeSubTool(next).group);
+    }
+  }, []);
+
+  useEffect(() => {
+    const routeMeta = getEncodeRouteBySlug(activeId);
+    if (routeMeta) {
+      applyPageMeta({
+        title: routeMeta.title,
+        description: routeMeta.description,
+        path: routeMeta.path,
+        canonicalUrl: encodeUrl(routeMeta.slug),
+      });
+    } else {
+      applyPageMeta({
+        title: PAGE_ROUTES.encode.title,
+        description: PAGE_ROUTES.encode.description,
+        path: PAGE_ROUTES.encode.path,
+        canonicalUrl: encodeUrl(),
+      });
+    }
+  }, [activeId]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = parseEncodeToolId();
       setActiveId(next);
       setMobileGroup(getEncodeSubTool(next).group);
     };
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
-    window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onPopState);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
-      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
@@ -784,6 +830,11 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
     );
   }, [search]);
 
+  const activeSidebarId = useMemo(
+    () => resolveActiveEncodeSidebarId(activeId, filteredTools),
+    [activeId, filteredTools],
+  );
+
   const isFileTool =
     activeId === 'encode-file' ||
     activeId === 'encode-image' ||
@@ -802,6 +853,9 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
     <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
+        <a href="#main-content" className="skip-to-content">
+          Skip to content
+        </a>
         <div className="mx-auto max-w-[1380px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -824,6 +878,18 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(encodeUrl(activeId)).catch(() => {});
+                setCopied('tool-link');
+                setTimeout(() => setCopied((c) => (c === 'tool-link' ? null : c)), 1800);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+            >
+              {copied === 'tool-link' ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{copied === 'tool-link' ? 'Copied' : t.copyLink}</span>
+            </button>
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
@@ -879,7 +945,8 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-1.5 text-xs"
+            aria-label="Filter Encode tools"
+            className="w-full min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-1.5 text-xs"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -888,9 +955,9 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
               key={g.id}
               type="button"
               onClick={() => setMobileGroup(g.id)}
-              className={`shrink-0 rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
+              className={`shrink-0 min-h-[44px] rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
                 mobileGroup === g.id
-                  ? 'bg-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-dark)] text-white'
                   : 'bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]'
               }`}
             >
@@ -905,10 +972,11 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
               <button
                 key={s.id}
                 type="button"
+                aria-current={activeSidebarId === s.id ? 'page' : undefined}
                 onClick={() => navigateTool(s.id)}
-                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
-                  activeId === s.id
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)]'
+                className={`shrink-0 min-h-[44px] rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                  activeSidebarId === s.id
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text)] font-semibold'
                     : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
                 }`}
               >
@@ -929,6 +997,7 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.searchPlaceholder}
+              aria-label="Filter Encode tools"
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-2 text-xs text-[var(--color-text)]"
             />
           </div>
@@ -945,9 +1014,10 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={activeSidebarId === item.id ? 'page' : undefined}
                     onClick={() => navigateTool(item.id)}
                     className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      activeId === item.id
+                      activeSidebarId === item.id
                         ? 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-semibold'
                         : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]'
                     }`}
@@ -961,7 +1031,7 @@ export function EncodePage({ onBackToApp }: { onBackToApp: () => void }) {
         </aside>
 
         {/* Active Sub-tool Workspace */}
-        <main className="space-y-4 min-w-0">
+        <main id="main-content" tabIndex={-1} className="space-y-4 min-w-0">
           {historyOpen && (
             <div className="win-card p-4 space-y-2.5">
               <div className="flex items-center justify-between">

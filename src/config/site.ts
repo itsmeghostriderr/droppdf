@@ -1,25 +1,38 @@
-/**
- * Website origin used by desktop (Tauri) and installed PWA builds when opening
- * the online-only /encode toolkit page in the user's browser.
- *
- * Replace the placeholder default below with your deployed Vercel domain or set
- * VITE_SITE_URL at build time.
- */
-const DEFAULT_SITE_URL = 'https://YOUR-DROPPDF-DOMAIN.vercel.app';
+import siteConfig from './site.json';
 
-const envSiteUrl =
-  typeof import.meta !== 'undefined' &&
-  typeof (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_SITE_URL === 'string'
-    ? (import.meta as { env?: Record<string, string | undefined> }).env!.VITE_SITE_URL!.trim()
-    : '';
+function normalizeOrigin(raw: string): string {
+  return raw.trim().replace(/\/+$/, '');
+}
 
-export const SITE_URL = (envSiteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
+export const SITE_URL = normalizeOrigin(siteConfig.siteUrl);
+export const SITE_NAME = siteConfig.siteName.trim();
 
-export const IS_SITE_URL_PLACEHOLDER = SITE_URL.includes('YOUR-DROPPDF-DOMAIN');
+export function absoluteUrl(path = '/'): string {
+  const clean = path.trim();
+  if (!clean || clean === '/') return `${SITE_URL}/`;
+  if (/^https?:\/\//i.test(clean)) return clean;
+  const withSlash = clean.startsWith('/') ? clean : `/${clean}`;
+  return `${SITE_URL}${withSlash}`;
+}
 
-export function encodeUrl(subToolHash?: string): string {
-  const cleanHash = subToolHash
-    ? `#/${subToolHash.replace(/^#?\/?/, '')}`
-    : '';
-  return `${SITE_URL}/encode${cleanHash}`;
+export function toolUrl(slug: string): string {
+  const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
+  return `${SITE_URL}/tools/${cleanSlug}`;
+}
+
+export function encodeUrl(slug?: string): string {
+  if (!slug) return `${SITE_URL}/encode`;
+  const cleanSlug = slug.replace(/^#?\/?(?:encode\/)?/, '').replace(/^\/+|\/+$/g, '');
+  return cleanSlug ? `${SITE_URL}/encode/${cleanSlug}` : `${SITE_URL}/encode`;
+}
+
+export function isSiteOrigin(urlOrOrigin?: string): boolean {
+  const target =
+    urlOrOrigin ??
+    (typeof window !== 'undefined' ? window.location.origin : SITE_URL);
+  try {
+    return new URL(target).origin === new URL(SITE_URL).origin;
+  } catch {
+    return normalizeOrigin(target) === SITE_URL;
+  }
 }

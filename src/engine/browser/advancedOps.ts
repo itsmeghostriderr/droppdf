@@ -1,8 +1,4 @@
-import imageCompression from 'browser-image-compression';
-import JSZip from 'jszip';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
-import { createWorker } from 'tesseract.js';
-import * as XLSX from 'xlsx';
 import type {
   CompressOptions,
   EngineContext,
@@ -30,8 +26,6 @@ import {
 } from './pdfjsHelper';
 import { finalizeCompressedPdf } from './compressGuard';
 import { checkAborted, stripExtension } from './pdfLibOps';
-import { officeToPdfEngineOp } from './officeToPdfEngine';
-import { pdfToWordEngineOp } from './pdfToWordEngine';
 
 export async function compressPdfOp(
   file: EngineFileInput,
@@ -131,6 +125,7 @@ export async function pdfToImagesOp(
   checkAborted(ctx?.signal);
   if (outputs.length > 1 && options.bundleAsZip !== false) {
     ctx?.onProgress?.(92, 'Packing images into ZIP...');
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     for (const img of outputs) zip.file(img.name, img.bytes);
     const zipBytes = await zip.generateAsync({ type: 'uint8array' });
@@ -248,6 +243,7 @@ export async function ocrOp(
 
   ctx?.onProgress?.(4, `Initializing bundled Tesseract OCR (${options.language})...`);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const { createWorker } = await import('tesseract.js');
   const worker = await createWorker(options.language, 1, {
     workerPath: `${origin}/tesseract/worker.min.js`,
     corePath: `${origin}/tesseract/core`,
@@ -376,6 +372,7 @@ export async function pdfToWordOp(
   options: PdfToWordOptions,
   ctx?: EngineContext,
 ): Promise<EngineResult> {
+  const { pdfToWordEngineOp } = await import('./pdfToWordEngine');
   return pdfToWordEngineOp(file, options, ctx);
 }
 
@@ -388,6 +385,7 @@ export async function pdfToExcelOp(
   ctx?.onProgress?.(10, 'Detecting rows and columns in PDF...');
   const pdfDoc = await loadPdfJsDocument(file.bytes);
   const numPages = pdfDoc.numPages;
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const combinedRows: string[][] = [];
 
@@ -494,6 +492,7 @@ export async function officeToPdfOp(
   options: OfficeToPdfOptions,
   ctx?: EngineContext,
 ): Promise<EngineResult> {
+  const { officeToPdfEngineOp } = await import('./officeToPdfEngine');
   return officeToPdfEngineOp(file, options, ctx);
 }
 
@@ -595,6 +594,7 @@ export async function imageCompressOp(
     type: file.mimeType || 'image/jpeg',
   });
 
+  const { default: imageCompression } = await import('browser-image-compression');
   const compressedBlob = await imageCompression(inputFile, {
     maxSizeMB: Math.max(0.05, options.maxSizeMB),
     initialQuality: options.quality,

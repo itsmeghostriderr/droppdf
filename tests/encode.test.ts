@@ -237,7 +237,7 @@ test('offline notice logic and encodeUrl helper work correctly', () => {
 
   assert.ok(SITE_URL.startsWith('https://'));
   assert.equal(encodeUrl(), `${SITE_URL.replace(/\/+$/, '')}/encode`);
-  assert.equal(encodeUrl('decode-image'), `${SITE_URL.replace(/\/+$/, '')}/encode#/decode-image`);
+  assert.equal(encodeUrl('decode-image'), `${SITE_URL.replace(/\/+$/, '')}/encode/decode-image`);
 });
 
 test('HTTP Request snippet generator, error explainer, and mocked fetch behavior', async () => {
