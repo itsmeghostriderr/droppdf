@@ -76,6 +76,7 @@ export interface PlatformBridge {
     customOutputFolder?: string,
   ): Promise<string>;
   openFilePath(path: string): Promise<void>;
+  openExternalUrl?(url: string): Promise<void>;
   showInFolder(path: string): Promise<void>;
   deleteFileUndo(path: string): Promise<void>;
   pickOutputFolder(): Promise<string | null>;

@@ -8,6 +8,7 @@ import {
 import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/support';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton } from './SupportButton';
 import { ToolIcon } from './ToolIcon';
@@ -175,6 +176,9 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
               {t.contactHint}{' '}
               <a
                 href={buildContactMailto()}
+                onClick={(e) => {
+                  void handleExternalAnchorClick(e, buildContactMailto());
+                }}
                 className="font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
               >
                 {SUPPORT_EMAIL}

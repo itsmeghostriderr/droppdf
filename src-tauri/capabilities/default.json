@@ -15,6 +15,21 @@
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
-    "shell:allow-execute"
+    "shell:allow-execute",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://droppdf.pages.dev" },
+        { "url": "https://droppdf.pages.dev/*" },
+        { "url": "https://buymeacoffee.com/*" },
+        { "url": "https://www.buymeacoffee.com/*" },
+        { "url": "https://aryanvirani-portfolio.vercel.app" },
+        { "url": "https://aryanvirani-portfolio.vercel.app/*" },
+        { "url": "https://github.com/*" },
+        { "url": "https://objects.githubusercontent.com/*" },
+        { "url": "https://release-assets.githubusercontent.com/*" },
+        { "url": "mailto:*" }
+      ]
+    }
   ]
 }

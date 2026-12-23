@@ -1,9 +1,12 @@
 import { ArrowLeft, Check, Copy, ExternalLink, RefreshCw, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { encodeUrl } from '../config/site';
+import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getEncodeText } from './encodeLocalization';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 
 export function EncodeOfflineNotice({
   onRetry,
@@ -17,11 +20,14 @@ export function EncodeOfflineNotice({
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).encode;
   const tx = (source: string) => getEncodeText(language, source);
+  const isOnline = useOnlineStatus();
   const [copied, setCopied] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const absoluteEncodeUrl = encodeUrl(slug);
 
   useEffect(() => {
     const onOnline = () => {
+      setActionNotice(null);
       onRetry();
     };
     window.addEventListener('online', onOnline);
@@ -50,9 +56,17 @@ export function EncodeOfflineNotice({
             {t.offlineBody}
           </p>
         </div>
-        <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs font-mono break-all text-[var(--color-text)]">
+        <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs font-mono break-all text-[var(--color-text)] select-all">
           {absoluteEncodeUrl}
         </div>
+        {actionNotice && (
+          <div
+            role="status"
+            className="rounded-[10px] border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 break-words text-start"
+          >
+            {actionNotice}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <button
             type="button"
@@ -66,6 +80,31 @@ export function EncodeOfflineNotice({
             href={absoluteEncodeUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-disabled={!isOnline}
+            onClick={(e) => {
+              setActionNotice(null);
+              void handleExternalAnchorClick(e, absoluteEncodeUrl, {
+                requireOnline: true,
+                isOnline,
+                onResult: (res) => {
+                  if (res.method === 'blocked-offline') {
+                    setActionNotice(
+                      getUiText(
+                        language,
+                        'You are offline. Connect to the internet first to open this link in your browser.',
+                      ),
+                    );
+                  } else if (!res.opened) {
+                    setActionNotice(
+                      getUiText(
+                        language,
+                        'Could not open browser automatically. Copy the link above and paste it into your browser.',
+                      ),
+                    );
+                  }
+                },
+              });
+            }}
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)]"
           >
             <ExternalLink className="w-3.5 h-3.5" />

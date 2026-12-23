@@ -23,6 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -419,6 +420,83 @@ fn platform_save_output_beside(
     Ok(candidate.to_string_lossy().to_string())
 }
 
+fn is_allowed_external_host(host: &str) -> bool {
+    matches!(
+        host,
+        "droppdf.pages.dev"
+            | "buymeacoffee.com"
+            | "www.buymeacoffee.com"
+            | "aryanvirani-portfolio.vercel.app"
+            | "github.com"
+            | "objects.githubusercontent.com"
+            | "release-assets.githubusercontent.com"
+    )
+}
+
+fn validate_external_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+        return Err("Invalid external URL.".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("External URL contains invalid whitespace or control characters.".to_string());
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("mailto:") {
+        let rest = &trimmed[7..];
+        let addr = rest.split('?').next().unwrap_or("");
+        let mut parts = addr.split('@');
+        let local = parts.next().unwrap_or("");
+        let domain = parts.next().unwrap_or("");
+        if local.is_empty()
+            || domain.is_empty()
+            || parts.next().is_some()
+            || !domain.contains('.')
+            || addr.contains(['/', '\\'])
+        {
+            return Err("Invalid mailto address.".to_string());
+        }
+        return Ok(trimmed.to_string());
+    }
+
+    if !lower.starts_with("https://") {
+        return Err("Only HTTPS and mailto links are allowed.".to_string());
+    }
+
+    let after_scheme = &lower[8..];
+    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return Err("Invalid HTTPS host.".to_string());
+    }
+    let host = authority.split(':').next().unwrap_or("");
+    if !is_allowed_external_host(host) {
+        return Err(format!("External host is not allowlisted: {host}"));
+    }
+
+    Ok(trimmed.to_string())
+}
+
+#[tauri::command]
+fn platform_open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    let clean = validate_external_url(&url)?;
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_some() {
+        if std::process::Command::new("xdg-open")
+            .env_remove("LD_LIBRARY_PATH")
+            .env_remove("APPIMAGE")
+            .arg(&clean)
+            .spawn()
+            .is_ok()
+        {
+            return Ok(());
+        }
+    }
+    app.opener()
+        .open_url(&clean, None::<&str>)
+        .map_err(|e| format!("Failed opening external URL: {e}"))
+}
+
 #[tauri::command]
 fn platform_open_file_path(path: String) -> Result<(), String> {
     os::open_file_with_default_app(&path)
@@ -734,6 +812,7 @@ pub fn run() {
 
     builder = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
@@ -939,6 +1018,7 @@ pub fn run() {
             platform_read_file_path,
             platform_save_file,
             platform_save_output_beside,
+            platform_open_external_url,
             platform_open_file_path,
             platform_show_in_folder,
             platform_delete_file_undo,

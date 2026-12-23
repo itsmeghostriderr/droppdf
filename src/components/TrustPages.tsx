@@ -13,6 +13,7 @@ import { TOOL_COUNT } from '../engine/toolsCatalog';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { SiteFooter } from './SiteFooter';
 import { SupportMethodsPanel } from './SupportModal';
 import { SupportButton } from './SupportButton';
@@ -193,6 +194,9 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
           {emailReady ? (
             <a
               href={buildContactMailto()}
+              onClick={(e) => {
+                void handleExternalAnchorClick(e, buildContactMailto());
+              }}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
             >
               {SUPPORT_EMAIL}
@@ -286,6 +290,9 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
             {copy.termsQuestion}{' '}
             <a
               href={buildContactMailto()}
+              onClick={(e) => {
+                void handleExternalAnchorClick(e, buildContactMailto());
+              }}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
             >
               {SUPPORT_EMAIL}
@@ -317,7 +324,10 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
           <a
             href={CREATOR_URL}
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              void handleExternalAnchorClick(e, CREATOR_URL);
+            }}
             className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
           >
             Aryan Virani
@@ -343,6 +353,9 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
             {copy.contactIntro}{' '}
             <a
               href={buildContactMailto()}
+              onClick={(e) => {
+                void handleExternalAnchorClick(e, buildContactMailto());
+              }}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
             >
               {SUPPORT_EMAIL}
@@ -391,6 +404,9 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               <a
                 href={buildContactMailto()}
+                onClick={(e) => {
+                  void handleExternalAnchorClick(e, buildContactMailto());
+                }}
                 className="inline-flex max-w-full items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:border-[var(--color-primary)] break-all"
               >
                 <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />

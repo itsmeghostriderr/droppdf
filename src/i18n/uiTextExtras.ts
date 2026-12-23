@@ -239,4 +239,27 @@ export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
     fr: 'Choisir un filigrane PNG/JPG...',
     ar: 'اختر علامة مائية PNG/JPG...',
   },
+
+  // External link opening (desktop / PWA / iOS Home Screen)
+  'iPhone and iPad Home Screen apps open links in an in-app Safari view. Tap the Safari icon there to switch to your browser, or copy the link above.': {
+    hi: 'iPhone और iPad होम स्क्रीन ऐप लिंक को ऐप के अंदर Safari दृश्य में खोलते हैं। अपने ब्राउज़र में जाने के लिए वहाँ Safari आइकन पर टैप करें, या ऊपर दिया गया लिंक कॉपी करें।',
+    zh: 'iPhone 和 iPad 主屏幕应用会在应用内 Safari 视图中打开链接。点击其中的 Safari 图标即可切换到浏览器，或复制上方链接。',
+    es: 'Las apps de pantalla de inicio de iPhone y iPad abren los enlaces en una vista integrada de Safari. Pulsa el icono de Safari para pasar a tu navegador o copia el enlace de arriba.',
+    fr: 'Les applications sur l’écran d’accueil iPhone et iPad ouvrent les liens dans une vue Safari intégrée. Touchez l’icône Safari pour passer dans votre navigateur, ou copiez le lien ci-dessus.',
+    ar: 'تفتح التطبيقات المثبتة على الشاشة الرئيسية في iPhone وiPad الروابط داخل عرض Safari مضمّن. اضغط على أيقونة Safari هناك للانتقال إلى المتصفح، أو انسخ الرابط أعلاه.',
+  },
+  'Could not open browser automatically. Copy the link above and paste it into your browser.': {
+    hi: 'ब्राउज़र अपने-आप नहीं खुल सका। ऊपर दिया गया लिंक कॉपी करें और अपने ब्राउज़र में पेस्ट करें।',
+    zh: '无法自动打开浏览器。请复制上方链接并粘贴到浏览器中打开。',
+    es: 'No se pudo abrir el navegador automáticamente. Copia el enlace de arriba y pégalo en tu navegador.',
+    fr: 'Impossible d’ouvrir automatiquement le navigateur. Copiez le lien ci-dessus et collez-le dans votre navigateur.',
+    ar: 'تعذّر فتح المتصفح تلقائياً. انسخ الرابط أعلاه والصقه في متصفحك.',
+  },
+  'You are offline. Connect to the internet first to open this link in your browser.': {
+    hi: 'आप ऑफ़लाइन हैं। अपने ब्राउज़र में यह लिंक खोलने के लिए पहले इंटरनेट से जुड़ें।',
+    zh: '您当前处于离线状态。请先连接互联网，然后再在浏览器中打开此链接。',
+    es: 'Estás sin conexión. Conéctate a internet primero para abrir este enlace en tu navegador.',
+    fr: 'Vous êtes hors ligne. Connectez-vous d’abord à Internet pour ouvrir ce lien dans votre navigateur.',
+    ar: 'أنت غير متصل بالإنترنت. اتصل بالإنترنت أولاً لفتح هذا الرابط في متصفحك.',
+  },
 };

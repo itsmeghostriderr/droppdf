@@ -32,7 +32,7 @@ export default defineConfig(({ command, mode }) => {
           background_color: '#F3F7F6',
           display: 'standalone',
           start_url: '/app',
-          scope: '/',
+          scope: '/app',
           icons: [
             {
               src: '/pwa-192x192.png',

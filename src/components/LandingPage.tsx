@@ -17,6 +17,7 @@ import { getDocsBundle, LANDING_FAQ_LINKS } from '../i18n/docs';
 import { getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { DownloadApp } from './DownloadApp';
 import { RingDemo } from './RingDemo';
 import { SiteFooter } from './SiteFooter';
@@ -428,10 +429,11 @@ export function LandingPage({
                       <a
                         href={item.link.href}
                         onClick={(e) => {
-                          if (
-                            item.link!.href.includes('#') ||
-                            item.link!.href.startsWith('mailto:')
-                          ) {
+                          if (item.link!.href.startsWith('mailto:')) {
+                            void handleExternalAnchorClick(e, item.link!.href);
+                            return;
+                          }
+                          if (item.link!.href.includes('#')) {
                             return;
                           }
                           e.preventDefault();

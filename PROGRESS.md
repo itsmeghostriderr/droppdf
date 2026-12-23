@@ -178,3 +178,25 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - Fixed `vite.config.ts` (`command === 'build' && mode === 'production'` sets `process.env.NODE_ENV = 'production'`) so `npm run build` produces the minified production entry bundle (`146.4 KB gz`) without weakening any test or check.
 - Re-verified all checks at version `0.1.9`: `lint` (**PASS**), `test` (**PASS** 163/163), `check:i18n` (**PASS**), `check:version` (**PASS**), `build` (**PASS**), and `check:layout` (**PASS** 642 checks).
 
+---
+
+## 2026-12-23 — Site URL & Installed External Links (`v0.1.9`)
+- **Task 1 — Single-source site origin**:
+  - Updated `siteUrl` in `src/config/site.json` (preserving `creatorUrl` pointing to `aryanvirani-portfolio.vercel.app`) and regenerated `public/sitemap.xml`, `public/robots.txt`, `public/ads.txt`, and `public/404.html` via `build-seo.ts`.
+  - Audited repository to confirm zero DropPDF `workers.dev` or `vercel.app` links remain.
+- **Task 2 — External links & `/encode` in installed desktop and PWA builds**:
+  - Created `src/utils/externalLinks.ts` as the shared external-link helper handling Tauri desktop opener, installed PWA browser redirection, synchronous `window.open(..., '_blank', 'noopener,noreferrer')`, offline blocking for `/encode`, `mailto:`, and honest iOS Home Screen Safari view guidance.
+  - Added `tauri-plugin-opener = "2"`, scoped `"opener:allow-open-url"` permissions (`src-tauri/capabilities/default.json`), and `platform_open_external_url` (`src-tauri/src/lib.rs`, stripping `LD_LIBRARY_PATH`/`APPIMAGE` on Linux AppImage) plus `PlatformBridge.openExternalUrl` (`src/platform/types.ts`, `src/platform/tauri.ts`).
+  - Updated `vite.config.ts` PWA manifest `scope` to `/app` (keeping `id: '/'` and `start_url: '/app'`) so `/encode` opens outside the standalone desktop/Android PWA window without breaking existing installs or offline `/app` tools.
+  - Created offline-precached `src/components/ExternalLinkDialog.tsx` (re-exported by `src/encode/EncodeExternalDialog.tsx`), updated `src/encode/EncodeOfflineNotice.tsx` and `src/App.tsx` (`isInstalledApp()` intercepting `/encode` clicks/routes), wired all external & `mailto:` links (`SupportModal.tsx`, `SiteFooter.tsx`, `TrustPages.tsx`, `LandingPage.tsx`, `DocsPage.tsx`, `NotFoundPage.tsx`), and added 6-language UI copy in `src/i18n/uiTextExtras.ts` plus unit tests in `tests/externalLinks.test.ts`.
+
+---
+
+## 2026-12-23 — Final Scope, Offline, Opener & Release Verification (`v0.1.9`)
+- **Manifest vs Service Worker scope**: Confirmed `dist/manifest.webmanifest` uses `scope: "/app"` (`start_url: "/app"`, `id: "/"`) while `dist/registerSW.js` registers `/sw.js` with `{ scope: '/' }` unchanged.
+- **Offline localized `/app` routes**: Verified in headless Chromium offline with activated Service Worker across all 23 `/app` & `/app/<toolSlug>` routes and all 6 UI languages (`en`, `hi`, `zh`, `es`, `fr`, `ar` RTL), confirming locale packs load offline, `/encode` stays excluded from SW precache/fallback, and installed PWA mode intercepts Encode clicks via `ExternalLinkDialog`.
+- **External links & Tauri opener**: Audited every `href=` and external link in `src/` and fixed `src/components/DownloadPage.tsx` so GitHub installer links also route through `handleExternalAnchorClick` inside Tauri desktop; strengthened `tests/externalLinks.test.ts` to assert all external hosts and `mailto:*` in `src-tauri/capabilities/default.json` (`opener:allow-open-url`) and `dist/` SW/manifest scopes.
+- **Ads disabled**: Verified `ADS_ENABLED = false`, `AdSlot` returns `null`, `public/ads.txt` is comment-only, and zero AdSense scripts/tags exist in `src/`, `index.html`, or `dist/`.
+- **Checks passed (version kept at `0.1.9`)**: `npm run lint`, `npm run check:version`, `npm run check:i18n`, `npm test` (`169/169`), `npm run build`, `npm run check:dist` (271 files, max `22.81 MiB`), `npm run check:localized-routes` (570 route states), and `npm run check:layout` (642 layout checks).
+- **Could not test here**: Rust/Tauri native compilation (`cargo` / `rustc` not installed in container) and live OS browser launch, Android/desktop PWA install flows, and iOS Home Screen Safari in-app view on physical Windows, Linux, Android, and iOS devices.
+

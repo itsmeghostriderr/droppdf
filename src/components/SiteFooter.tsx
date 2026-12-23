@@ -6,6 +6,7 @@ import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { AdSlot } from './AdSlot';
 import { CREATOR_URL } from '../config/site';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 
 export interface SiteFooterProps {
   onNavigate?: (path: string) => void;
@@ -57,7 +58,10 @@ export function SiteFooter({
               <a
                 href={CREATOR_URL}
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
+                onClick={(e) => {
+                  void handleExternalAnchorClick(e, CREATOR_URL);
+                }}
                 className="font-medium text-[var(--color-text)] hover:underline underline-offset-4"
               >
                 Aryan Virani

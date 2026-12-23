@@ -20,7 +20,9 @@ import { isTauriRuntime } from '../engine/native';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { getTranslations } from '../i18n/translations';
 import { getComponentCopy } from '../i18n/componentCopy';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick, openExternalUrl } from '../utils/externalLinks';
 import { Portal } from './Portal';
 
 export function SupportMethodsPanel({
@@ -59,6 +61,7 @@ export function SupportMethodsPanel({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<'upi' | 'bmac' | null>(null);
   const [showDesktopFallback, setShowDesktopFallback] = useState(false);
+  const [bmacNotice, setBmacNotice] = useState<string | null>(null);
 
   const staticQrPath = upiQrImage.trim();
   const useFallbackQr = forceQrFallback || !staticQrPath || qrImgFailed;
@@ -111,6 +114,9 @@ export function SupportMethodsPanel({
           <p>
             <a
               href={buildContactMailto(undefined, supportEmail)}
+              onClick={(e) => {
+                void handleExternalAnchorClick(e, buildContactMailto(undefined, supportEmail));
+              }}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
             >
               {supportEmail}
@@ -132,15 +138,29 @@ export function SupportMethodsPanel({
         <>
           <button
             type="button"
-            onClick={() => setShowDesktopFallback((v) => !v)}
+            onClick={() => {
+              setBmacNotice(null);
+              void openExternalUrl(bmacUrl, { isOnline }).then((res) => {
+                if (!res.opened) {
+                  setShowDesktopFallback(true);
+                  setBmacNotice(
+                    getUiText(
+                      language,
+                      'Could not open browser automatically. Copy the link above and paste it into your browser.',
+                    ),
+                  );
+                }
+              });
+            }}
             className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] hover:brightness-95 px-4 py-2.5 text-sm font-semibold text-[#1B2A2A] cursor-pointer"
           >
             <Coffee className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t.bmacButton}</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden="true" />
           </button>
           {showDesktopFallback && (
             <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3 space-y-2">
-              <p className="text-xs text-[var(--color-text-muted)]">{t.desktopOpenHint}</p>
+              <p className="text-xs text-[var(--color-text-muted)]">{bmacNotice || t.desktopOpenHint}</p>
               <div className="text-xs font-mono break-all text-[var(--color-text)] select-all">
                 {bmacUrl}
               </div>
@@ -164,12 +184,33 @@ export function SupportMethodsPanel({
           href={bmacUrl}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(e) => {
+            setBmacNotice(null);
+            void handleExternalAnchorClick(e, bmacUrl, {
+              isOnline,
+              onResult: (res) => {
+                if (!res.opened) {
+                  setBmacNotice(
+                    getUiText(
+                      language,
+                      'Could not open browser automatically. Copy the link above and paste it into your browser.',
+                    ),
+                  );
+                }
+              },
+            });
+          }}
           className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] hover:brightness-95 px-4 py-2.5 text-sm font-semibold text-[#1B2A2A]"
         >
           <Coffee className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t.bmacButton}</span>
           <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden="true" />
         </a>
+      )}
+      {!inTauri && bmacNotice && (
+        <p role="status" className="text-[11px] text-amber-800 dark:text-amber-300 break-words">
+          {bmacNotice}
+        </p>
       )}
       {!isOnline && (
         <p className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-text-muted)]">

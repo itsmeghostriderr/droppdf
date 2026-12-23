@@ -19,11 +19,13 @@ import {
   windowsExeUrl,
   windowsMsiUrl,
 } from '../config/releases';
+import { isTauriRuntime } from '../engine/native';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { Portal } from './Portal';
@@ -276,6 +278,11 @@ export function DownloadPage({
                   <a
                     href={item.url}
                     download={item.filename}
+                    onClick={(e) => {
+                      if (isTauriRuntime()) {
+                        void handleExternalAnchorClick(e, item.url);
+                      }
+                    }}
                     className={`inline-flex max-w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-center text-sm font-semibold transition ${
                       item.id === 'exe'
                         ? 'bg-[var(--color-accent)] hover:brightness-95 text-[#1B2A2A]'

@@ -289,6 +289,18 @@ export class TauriPlatformBridge implements PlatformBridge {
     await invokeTauri<void>('platform_open_file_path', { path });
   }
 
+  async openExternalUrl(url: string): Promise<void> {
+    try {
+      await invokeTauri<void>('platform_open_external_url', { url });
+    } catch (primaryErr) {
+      try {
+        await invokeTauri<void>('plugin:opener|open_url', { url });
+      } catch {
+        throw primaryErr;
+      }
+    }
+  }
+
   async showInFolder(path: string): Promise<void> {
     await invokeTauri<void>('platform_show_in_folder', { path });
   }

@@ -4,4 +4,4 @@ Disallow: /app
 Disallow: /selftest
 Disallow: /simulate-ring
 
-Sitemap: https://app.droppdf.workers.dev/sitemap.xml
+Sitemap: https://droppdf.pages.dev/sitemap.xml

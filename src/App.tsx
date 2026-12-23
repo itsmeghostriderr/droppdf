@@ -26,6 +26,7 @@ import {
   useWorkspaceStore,
 } from './store/useWorkspaceStore';
 import { filesToEngineInputs } from './utils/fileUtils';
+import { isInstalledApp } from './utils/externalLinks';
 import { applyPageMeta } from './utils/seo';
 
 const LazyLandingPage = lazy(() =>
@@ -88,8 +89,8 @@ const LazyFirstRunAutostartDialog = lazy(() =>
 const LazySupportModal = lazy(() =>
   import('./components/SupportModal').then((m) => ({ default: m.SupportModal })),
 );
-const LazyEncodeExternalDialog = lazy(() =>
-  import('./encode/EncodeExternalDialog').then((m) => ({ default: m.EncodeExternalDialog })),
+const LazyExternalLinkDialog = lazy(() =>
+  import('./components/ExternalLinkDialog').then((m) => ({ default: m.ExternalLinkDialog })),
 );
 
 type ResolvedRoute =
@@ -106,16 +107,6 @@ type ResolvedRoute =
   | { kind: 'simulate-ring' }
   | { kind: 'selftest' }
   | { kind: 'not-found' };
-
-function isStandaloneOrDesktop(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (isTauriRuntime()) return true;
-  const navStandalone = (window.navigator as { standalone?: boolean }).standalone === true;
-  const displayStandalone =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(display-mode: standalone)').matches;
-  return navStandalone || displayStandalone;
-}
 
 function normalizePath(raw: string): string {
   const clean = raw.split('?')[0].split('#')[0].replace(/\/+$/, '');
@@ -150,7 +141,7 @@ function resolveRoute(pathname: string): ResolvedRoute {
     return match ? { kind: 'app', tool: match } : { kind: 'not-found' };
   }
   if (p === '/') {
-    return isStandaloneOrDesktop() ? { kind: 'app' } : { kind: 'home' };
+    return isInstalledApp() ? { kind: 'app' } : { kind: 'home' };
   }
   return { kind: 'not-found' };
 }
@@ -194,6 +185,7 @@ export default function App() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
   const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
+  const [encodeDialogSlug, setEncodeDialogSlug] = useState<string | undefined>(undefined);
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [globalHotkey, setGlobalHotkey] = useState(DEFAULT_RING_SETTINGS.hotkey);
   const hydrateSettingsFromServer = useAppStore((s) => s.hydrateSettingsFromServer);
@@ -203,6 +195,13 @@ export default function App() {
 
   const navigateTo = useCallback((nextPath: string, replace = false) => {
     const clean = normalizePath(nextPath);
+    if (isInstalledApp() && (clean === '/encode' || clean.startsWith('/encode/'))) {
+      const slugPart = clean.startsWith('/encode/') ? clean.slice('/encode/'.length) : undefined;
+      const match = slugPart ? getEncodeRouteBySlug(slugPart) : undefined;
+      setEncodeDialogSlug(match?.slug);
+      setEncodeDialogOpen(true);
+      return;
+    }
     if (typeof window !== 'undefined') {
       if (replace) window.history.replaceState({}, '', clean);
       else if (normalizePath(window.location.pathname) !== clean) {
@@ -222,14 +221,19 @@ export default function App() {
     }
   }, []);
 
-  // Desktop (Tauri) opens Encode externally via dialog; installed PWA & normal web open /encode inside app.
-  const handleOpenEncode = useCallback(() => {
-    if (isTauriRuntime()) {
-      setEncodeDialogOpen(true);
-      return;
-    }
-    navigateTo('/encode');
-  }, [navigateTo]);
+  // Desktop (Tauri) and installed PWAs open Encode externally in the browser via dialog; normal web routes inside app.
+  const handleOpenEncode = useCallback(
+    (slug?: string) => {
+      const cleanSlug = typeof slug === 'string' && slug.trim() ? slug.trim() : undefined;
+      if (isInstalledApp()) {
+        setEncodeDialogSlug(cleanSlug);
+        setEncodeDialogOpen(true);
+        return;
+      }
+      navigateTo(cleanSlug ? `/encode/${cleanSlug}` : '/encode');
+    },
+    [navigateTo],
+  );
 
   // One-time legacy /encode#/slug redirect + standalone root '/' -> '/app' + sync /app/<slug> initial tool
   useEffect(() => {
@@ -240,7 +244,7 @@ export default function App() {
       return;
     }
     const initial = resolveRoute(window.location.pathname);
-    if (window.location.pathname === '/' && isStandaloneOrDesktop()) {
+    if (window.location.pathname === '/' && isInstalledApp()) {
       navigateTo('/app', true);
       return;
     }
@@ -712,7 +716,7 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <LazyEncodeRoute
           initialSlug={route.slug}
-          onBackToApp={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')}
+          onBackToApp={() => navigateTo(isInstalledApp() ? '/app' : '/')}
         />
       </Suspense>
     );
@@ -785,7 +789,7 @@ export default function App() {
       {route.kind === 'docs' && (
         <Suspense fallback={<RouteFallback />}>
           <LazyDocsPage
-            onBackHome={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')}
+            onBackHome={() => navigateTo(isInstalledApp() ? '/app' : '/')}
             onOpenApp={() => {
               goHome();
               navigateTo('/app');
@@ -893,7 +897,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleOpenEncode}
+                  onClick={() => handleOpenEncode()}
                   className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {t.encode.navLabel}
@@ -952,7 +956,7 @@ export default function App() {
                 <button type="button" onClick={() => navigateTo('/docs')} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navDocs}
                 </button>
-                <button type="button" onClick={handleOpenEncode} className="hover:text-[var(--color-text)] cursor-pointer">
+                <button type="button" onClick={() => handleOpenEncode()} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.encode.navLabel}
                 </button>
               </div>
@@ -1025,9 +1029,13 @@ export default function App() {
       <PWAUpdateNotice />
       {encodeDialogOpen && (
         <Suspense fallback={null}>
-          <LazyEncodeExternalDialog
+          <LazyExternalLinkDialog
             open={encodeDialogOpen}
-            onClose={() => setEncodeDialogOpen(false)}
+            slug={encodeDialogSlug}
+            onClose={() => {
+              setEncodeDialogOpen(false);
+              setEncodeDialogSlug(undefined);
+            }}
           />
         </Suspense>
       )}

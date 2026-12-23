@@ -20,6 +20,7 @@ import { BIG_FILE_ROW_IDS, getDocsBundle } from '../i18n/docs';
 import { getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
+import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton } from './SupportButton';
 import { ToolIcon } from './ToolIcon';
@@ -435,7 +436,7 @@ export function DocsPage({
               <div>
                 <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1"> {ui("Windows (Setup .exe / .msi)")} </h3>
                 <ol className="list-decimal ps-5 space-y-1">
-                  <li>{ui("Download")} <code>DropPDF-Setup.exe</code> {ui("(or")} <code>DropPDF-Setup.msi</code>{ui(") from the")} <a href="/download" className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">{ui("Download page")}</a>.</li>
+                  <li>{ui("Download")} <code>DropPDF-Setup.exe</code> {ui("(or")} <code>DropPDF-Setup.msi</code>{ui(") from the")} <a href="/download" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/download'); } }} className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">{ui("Download page")}</a>.</li>
                   <li> {ui("Because the installer is currently unsigned, Windows SmartScreen may show")} <em>{ui("“Windows protected your PC”")}</em>{ui(". Click")} <strong>{ui("More info")}</strong> → <strong>{ui("Run anyway")}</strong> {ui("to proceed.")} </li>
                   <li>{ui("After install, DropPDF starts in the Windows system tray. To uninstall anytime, open Windows")} <strong>{ui("Settings → Apps → Installed apps → DropPDF → Uninstall")}</strong>.</li>
                 </ol>
@@ -581,6 +582,9 @@ export function DocsPage({
                   {' '} {ui("(or email")}{' '}
                   <a
                     href={buildContactMailto()}
+                    onClick={(e) => {
+                      void handleExternalAnchorClick(e, buildContactMailto());
+                    }}
                     className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
                   >
                     {SUPPORT_EMAIL}
