@@ -1,5 +1,6 @@
 import { ChevronRight, X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 
 export function OnboardingTooltip() {
@@ -7,6 +8,7 @@ export function OnboardingTooltip() {
   const setStep = useAppStore((s) => s.setOnboardingStep);
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language);
+  const ui = (text: string) => getUiText(language, text);
 
   if (step === null) return null;
 
@@ -20,14 +22,14 @@ export function OnboardingTooltip() {
 
   return (
     <div
-      className="fixed bottom-5 right-5 z-40 w-[min(92vw,360px)] win-card win-glass p-5 shadow-xl"
+      className="fixed bottom-5 end-5 z-40 w-[min(92vw,360px)] win-card win-glass p-5 shadow-xl"
       role="dialog"
-      aria-label="Quick tour"
+      aria-label={ui('Quick tour')}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <span className="text-xs font-medium text-[var(--color-primary)] tabular-nums">
-            Step {step + 1} of {steps.length}
+            {ui('Step')} {step + 1} {ui('of')} {steps.length}
           </span>
           <h3 className="mt-1 text-sm font-semibold text-[var(--color-text)]">{current.title}</h3>
         </div>
@@ -35,7 +37,7 @@ export function OnboardingTooltip() {
           type="button"
           onClick={() => setStep(null)}
           className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-          aria-label="Dismiss tour"
+          aria-label={ui('Dismiss tour')}
         >
           <X className="w-4 h-4" />
         </button>

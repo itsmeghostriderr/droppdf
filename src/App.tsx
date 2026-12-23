@@ -326,6 +326,7 @@ export default function App() {
         });
         import('./content/toolPages')
           .then(({ buildToolJsonLd }) => {
+            if (!active) return;
             applyPageMeta({
               title: localizedTitle,
               description: localizedDesc,

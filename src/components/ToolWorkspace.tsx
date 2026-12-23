@@ -38,6 +38,7 @@ import {
   getComponentCopy,
 } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import type { OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpers';
@@ -78,6 +79,7 @@ export function ToolWorkspace() {
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language);
   const copy = getComponentCopy(language);
+  const ui = (text: string) => getUiText(language, text);
 
   const wsCurrentPdf = useWorkspaceStore((s) => s.currentPdf);
   const wsCurrentPdfs = useWorkspaceStore((s) => s.currentPdfs);
@@ -1041,7 +1043,7 @@ export function ToolWorkspace() {
                 </div>
                 {splitMode === 'ranges' && (
                   <div>
-                    <label className="block text-xs font-medium mb-1">Page ranges (e.g. 1-3, 5)</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Page ranges (e.g. 1-3, 5)")}</label>
                     <input
                       type="text"
                       value={splitRanges}
@@ -1058,7 +1060,7 @@ export function ToolWorkspace() {
                       onChange={(e) => setBundleAsZip(e.target.checked)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Bundle split pages into a single .zip archive</span>
+                    <span>{ui("Bundle split pages into a single .zip archive")}</span>
                   </label>
                 )}
               </div>
@@ -1066,7 +1068,7 @@ export function ToolWorkspace() {
 
             {tool.id === 'rotate' && (
               <div className="space-y-3">
-                <label className="block text-xs font-medium">Rotation angle</label>
+                <label className="block text-xs font-medium">{ui("Rotation angle")}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {([90, 180, 270] as const).map((deg) => (
                     <button
@@ -1079,8 +1081,7 @@ export function ToolWorkspace() {
                           : 'border-[var(--color-border)]'
                       }`}
                     >
-                      {deg}° CW
-                    </button>
+                      {deg}{ui("° CW")} </button>
                   ))}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1103,20 +1104,16 @@ export function ToolWorkspace() {
             )}
 
             {tool.id === 'reorder' && (
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Drag and drop page thumbnails on the right (or use arrow buttons) to set the new order.
-              </p>
+              <p className="text-xs text-[var(--color-text-muted)]"> {ui("Drag and drop page thumbnails on the right (or use arrow buttons) to set the new order.")} </p>
             )}
 
             {tool.id === 'deletePages' && (
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Click pages in the thumbnail grid on the right to mark them for removal.
-              </p>
+              <p className="text-xs text-[var(--color-text-muted)]"> {ui("Click pages in the thumbnail grid on the right to mark them for removal.")} </p>
             )}
 
             {tool.id === 'compress' && (
               <div className="space-y-2">
-                <label className="block text-xs font-medium">Compression Level</label>
+                <label className="block text-xs font-medium">{ui("Compression Level")}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
@@ -1129,7 +1126,7 @@ export function ToolWorkspace() {
                       key={id}
                       type="button"
                       onClick={() => setCompressLevel(id)}
-                      className={`rounded-[10px] border p-2.5 text-left cursor-pointer ${
+                      className={`rounded-[10px] border p-2.5 text-start cursor-pointer ${
                         compressLevel === id
                           ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
                           : 'border-[var(--color-border)]'
@@ -1147,19 +1144,19 @@ export function ToolWorkspace() {
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Page Size</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Page Size")}</label>
                     <select
                       value={imgPageSize}
                       onChange={(e) => setImgPageSize(e.target.value as PageSizePreset)}
                       className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-xs"
                     >
                       <option value="a4">A4</option>
-                      <option value="letter">US Letter</option>
-                      <option value="fit">Fit to Image</option>
+                      <option value="letter">{ui("US Letter")}</option>
+                      <option value="fit">{ui("Fit to Image")}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Orientation</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Orientation")}</label>
                     <select
                       value={imgOrientation}
                       onChange={(e) =>
@@ -1167,16 +1164,16 @@ export function ToolWorkspace() {
                       }
                       className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-xs"
                     >
-                      <option value="auto">Auto</option>
-                      <option value="portrait">Portrait</option>
-                      <option value="landscape">Landscape</option>
+                      <option value="auto">{ui("Auto")}</option>
+                      <option value="portrait">{ui("Portrait")}</option>
+                      <option value="landscape">{ui("Landscape")}</option>
                     </select>
                   </div>
                 </div>
                 <div>
                   <label className="flex justify-between text-xs font-medium mb-1 tabular-nums">
-                    <span>Margin</span>
-                    <span>{imgMargin} pt</span>
+                    <span>{ui("Margin")}</span>
+                    <span>{imgMargin} {ui("pt")}</span>
                   </label>
                   <input
                     type="range"
@@ -1217,7 +1214,7 @@ export function ToolWorkspace() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Output Page Size</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Output Page Size")}</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {(['a4', 'letter'] as const).map((ps) => (
                         <button
@@ -1381,7 +1378,7 @@ export function ToolWorkspace() {
                   ))}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Resolution (DPI)</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Resolution (DPI)")}</label>
                   <div className="grid grid-cols-3 gap-2">
                     {([72, 150, 300] as const).map((dpi) => (
                       <button
@@ -1394,8 +1391,7 @@ export function ToolWorkspace() {
                             : 'border-[var(--color-border)]'
                         }`}
                       >
-                        {dpi} DPI
-                      </button>
+                        {dpi} {ui("DPI")} </button>
                     ))}
                   </div>
                 </div>
@@ -1406,7 +1402,7 @@ export function ToolWorkspace() {
                     onChange={(e) => setBundleAsZip(e.target.checked)}
                     className="accent-[var(--color-primary)]"
                   />
-                  <span>Download multi-page output as a ZIP file</span>
+                  <span>{ui("Download multi-page output as a ZIP file")}</span>
                 </label>
               </div>
             )}
@@ -1419,24 +1415,24 @@ export function ToolWorkspace() {
                   onChange={(e) => setExtractHeaders(e.target.checked)}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Include page separator headers (--- Page N ---)</span>
+                <span>{ui("Include page separator headers (--- Page N ---)")}</span>
               </label>
             )}
 
             {tool.id === 'ocr' && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">OCR Language</label>
+                  <label className="block text-xs font-medium mb-1">{ui("OCR Language")}</label>
                   <select
                     value={ocrLang}
                     onChange={(e) => setOcrLang(e.target.value as OcrLanguage)}
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   >
-                    <option value="eng">English (eng)</option>
-                    <option value="hin">Hindi — हिन्दी (hin)</option>
-                    <option value="guj">Gujarati — ગુજરાતી (guj)</option>
-                    <option value="eng+hin">English + Hindi</option>
-                    <option value="eng+guj">English + Gujarati</option>
+                    <option value="eng">{ui("English (eng)")}</option>
+                    <option value="hin">{ui("Hindi — हिन्दी (hin)")}</option>
+                    <option value="guj">{ui("Gujarati — ગુજરાતી (guj)")}</option>
+                    <option value="eng+hin">{ui("English + Hindi")}</option>
+                    <option value="eng+guj">{ui("English + Gujarati")}</option>
                   </select>
                 </div>
                 <label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -1446,7 +1442,7 @@ export function ToolWorkspace() {
                     onChange={(e) => setOcrPdf(e.target.checked)}
                     className="accent-[var(--color-primary)]"
                   />
-                  <span>Output searchable PDF</span>
+                  <span>{ui("Output searchable PDF")}</span>
                 </label>
                 <label className="flex items-center gap-2 text-xs cursor-pointer">
                   <input
@@ -1455,13 +1451,11 @@ export function ToolWorkspace() {
                     onChange={(e) => setOcrTxt(e.target.checked)}
                     className="accent-[var(--color-primary)]"
                   />
-                  <span>Output plain .txt transcript</span>
+                  <span>{ui("Output plain .txt transcript")}</span>
                 </label>
                 <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
-                  <span>
-                    English, Hindi, and Gujarati traineddata packs and Tesseract WASM are bundled locally — zero network calls.
-                  </span>
+                  <span> {ui("English, Hindi, and Gujarati traineddata packs and Tesseract WASM are bundled locally — zero network calls.")} </span>
                 </div>
               </div>
             )}
@@ -1494,7 +1488,7 @@ export function ToolWorkspace() {
                     onChange={(e) => setWordHeadings(e.target.checked)}
                     className="accent-[var(--color-primary)]"
                   />
-                  <span>Detect larger font headings automatically</span>
+                  <span>{ui("Detect larger font headings automatically")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -1553,29 +1547,29 @@ export function ToolWorkspace() {
                   onChange={(e) => setExcelSheetsPerPage(e.target.checked)}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Create a separate Excel sheet per PDF page</span>
+                <span>{ui("Create a separate Excel sheet per PDF page")}</span>
               </label>
             )}
 
             {tool.id === 'protect' && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Open Password (Required)</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Open Password (Required)")}</label>
                   <input
                     type="password"
                     value={protectPwd}
                     onChange={(e) => setProtectPwd(e.target.value)}
-                    placeholder="Enter password to open PDF"
+                    placeholder={ui("Enter password to open PDF")}
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Owner Password (Optional)</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Owner Password (Optional)")}</label>
                   <input
                     type="password"
                     value={protectOwnerPwd}
                     onChange={(e) => setProtectOwnerPwd(e.target.value)}
-                    placeholder="Defaults to distinct owner key"
+                    placeholder={ui("Defaults to distinct owner key")}
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   />
                 </div>
@@ -1587,7 +1581,7 @@ export function ToolWorkspace() {
                       onChange={(e) => setProtectAllowPrint(e.target.checked)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Allow printing</span>
+                    <span>{ui("Allow printing")}</span>
                   </label>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
@@ -1596,7 +1590,7 @@ export function ToolWorkspace() {
                       onChange={(e) => setProtectAllowCopy(e.target.checked)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Allow copying text &amp; graphics</span>
+                    <span>{ui("Allow copying text & graphics")}</span>
                   </label>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
@@ -1605,23 +1599,21 @@ export function ToolWorkspace() {
                       onChange={(e) => setProtectAllowModify(e.target.checked)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Allow modifying pages</span>
+                    <span>{ui("Allow modifying pages")}</span>
                   </label>
                 </div>
-                <p className="text-[11px] text-[var(--color-text-muted)]">
-                  Uses AES-256 encryption via local qpdf-wasm — preserves selectable text and vector clarity.
-                </p>
+                <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Uses AES-256 encryption via local qpdf-wasm — preserves selectable text and vector clarity.")} </p>
               </div>
             )}
 
             {tool.id === 'unlock' && (
               <div>
-                <label className="block text-xs font-medium mb-1">Current PDF Password</label>
+                <label className="block text-xs font-medium mb-1">{ui("Current PDF Password")}</label>
                 <input
                   type="password"
                   value={unlockPwd}
                   onChange={(e) => setUnlockPwd(e.target.value)}
-                  placeholder="Enter password to decrypt PDF"
+                  placeholder={ui("Enter password to decrypt PDF")}
                   className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                 />
               </div>
@@ -1641,8 +1633,7 @@ export function ToolWorkspace() {
                           : 'text-[var(--color-text-muted)]'
                       }`}
                     >
-                      {k} Watermark
-                    </button>
+                      {k} {ui("Watermark")} </button>
                   ))}
                 </div>
                 {wmKind === 'text' ? (
@@ -1673,7 +1664,7 @@ export function ToolWorkspace() {
                 )}
                 <div>
                   <label className="flex justify-between text-xs mb-1 tabular-nums">
-                    <span>Opacity</span>
+                    <span>{ui("Opacity")}</span>
                     <span>{Math.round(wmOpacity * 100)}%</span>
                   </label>
                   <input
@@ -1688,7 +1679,7 @@ export function ToolWorkspace() {
                 </div>
                 <div>
                   <label className="flex justify-between text-xs mb-1 tabular-nums">
-                    <span>Angle</span>
+                    <span>{ui("Angle")}</span>
                     <span>{wmAngle}°</span>
                   </label>
                   <input
@@ -1702,18 +1693,18 @@ export function ToolWorkspace() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Position</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Position")}</label>
                   <select
                     value={wmPosition}
                     onChange={(e) => setWmPosition(e.target.value as WatermarkPosition)}
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   >
-                    <option value="center">Center</option>
-                    <option value="tile">Tile Grid</option>
-                    <option value="top-left">Top Left</option>
-                    <option value="top-right">Top Right</option>
-                    <option value="bottom-left">Bottom Left</option>
-                    <option value="bottom-right">Bottom Right</option>
+                    <option value="center">{ui("Center")}</option>
+                    <option value="tile">{ui("Tile Grid")}</option>
+                    <option value="top-left">{ui("Top Left")}</option>
+                    <option value="top-right">{ui("Top Right")}</option>
+                    <option value="bottom-left">{ui("Bottom Left")}</option>
+                    <option value="bottom-right">{ui("Bottom Right")}</option>
                   </select>
                 </div>
               </div>
@@ -1722,23 +1713,23 @@ export function ToolWorkspace() {
             {tool.id === 'pageNumbers' && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Position</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Position")}</label>
                   <select
                     value={numPosition}
                     onChange={(e) => setNumPosition(e.target.value as PageNumberPosition)}
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   >
-                    <option value="bottom-center">Bottom Center</option>
-                    <option value="bottom-left">Bottom Left</option>
-                    <option value="bottom-right">Bottom Right</option>
-                    <option value="top-center">Top Center</option>
-                    <option value="top-left">Top Left</option>
-                    <option value="top-right">Top Right</option>
+                    <option value="bottom-center">{ui("Bottom Center")}</option>
+                    <option value="bottom-left">{ui("Bottom Left")}</option>
+                    <option value="bottom-right">{ui("Bottom Right")}</option>
+                    <option value="top-center">{ui("Top Center")}</option>
+                    <option value="top-left">{ui("Top Left")}</option>
+                    <option value="top-right">{ui("Top Right")}</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Format</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Format")}</label>
                     <select
                       value={numFormat}
                       onChange={(e) =>
@@ -1746,13 +1737,13 @@ export function ToolWorkspace() {
                       }
                       className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-xs"
                     >
-                      <option value="page-of-total">Page 1 of N</option>
+                      <option value="page-of-total">{ui("Page 1 of N")}</option>
                       <option value="number">1, 2, 3</option>
                       <option value="dash-number">- 1 -</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Start At</label>
+                    <label className="block text-xs font-medium mb-1">{ui("Start At")}</label>
                     <input
                       type="number"
                       min={1}
@@ -1794,14 +1785,12 @@ export function ToolWorkspace() {
                   onChange={(e) => setFlattenForms(e.target.checked)}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Bake interactive AcroForm fields into static page graphics</span>
+                <span>{ui("Bake interactive AcroForm fields into static page graphics")}</span>
               </label>
             )}
 
             {tool.id === 'annotate' && (
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Draw a signature, enter a text stamp, or choose Highlight on the right, then click on the page to place items.
-              </p>
+              <p className="text-xs text-[var(--color-text-muted)]"> {ui("Draw a signature, enter a text stamp, or choose Highlight on the right, then click on the page to place items.")} </p>
             )}
 
             {tool.id === 'imageUtilities' && (
@@ -1826,22 +1815,22 @@ export function ToolWorkspace() {
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-xs mb-1">Width (px)</label>
+                        <label className="block text-xs mb-1">{ui("Width (px)")}</label>
                         <input
                           type="number"
                           value={resizeW}
                           onChange={(e) => setResizeW(e.target.value)}
-                          placeholder="Auto"
+                          placeholder={ui("Auto")}
                           className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-xs tabular-nums"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs mb-1">Height (px)</label>
+                        <label className="block text-xs mb-1">{ui("Height (px)")}</label>
                         <input
                           type="number"
                           value={resizeH}
                           onChange={(e) => setResizeH(e.target.value)}
-                          placeholder="Auto"
+                          placeholder={ui("Auto")}
                           className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-xs tabular-nums"
                         />
                       </div>
@@ -1853,7 +1842,7 @@ export function ToolWorkspace() {
                         onChange={(e) => setKeepAspect(e.target.checked)}
                         className="accent-[var(--color-primary)]"
                       />
-                      <span>Maintain aspect ratio</span>
+                      <span>{ui("Maintain aspect ratio")}</span>
                     </label>
                   </div>
                 )}
@@ -1861,8 +1850,8 @@ export function ToolWorkspace() {
                   <div className="space-y-2.5">
                     <div>
                       <label className="flex justify-between text-xs mb-1 tabular-nums">
-                        <span>Target max size</span>
-                        <span>{imgMaxMB} MB</span>
+                        <span>{ui("Target max size")}</span>
+                        <span>{imgMaxMB} {ui("MB")}</span>
                       </label>
                       <input
                         type="range"
@@ -1876,7 +1865,7 @@ export function ToolWorkspace() {
                     </div>
                     <div>
                       <label className="flex justify-between text-xs mb-1 tabular-nums">
-                        <span>Quality</span>
+                        <span>{ui("Quality")}</span>
                         <span>{Math.round(imgQuality * 100)}%</span>
                       </label>
                       <input
@@ -1911,7 +1900,7 @@ export function ToolWorkspace() {
                     </div>
                     <div>
                       <label className="flex justify-between text-xs mb-1 tabular-nums">
-                        <span>Encoding Quality</span>
+                        <span>{ui("Encoding Quality")}</span>
                         <span>{Math.round(imgQuality * 100)}%</span>
                       </label>
                       <input
@@ -1933,7 +1922,7 @@ export function ToolWorkspace() {
                     onChange={(e) => setStripExif(e.target.checked)}
                     className="accent-[var(--color-primary)]"
                   />
-                  <span>Strip EXIF / GPS location metadata</span>
+                  <span>{ui("Strip EXIF / GPS location metadata")}</span>
                 </label>
               </div>
             )}
@@ -1941,7 +1930,7 @@ export function ToolWorkspace() {
             {tool.id === 'removeBackground' && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Batch Model Preset</label>
+                  <label className="block text-xs font-medium mb-1">{ui("Batch Model Preset")}</label>
                   <select
                     value={bgModel}
                     onChange={(e) =>
@@ -1949,16 +1938,14 @@ export function ToolWorkspace() {
                     }
                     className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
                   >
-                    <option value="isnet_quint8">Fast — ISNet Quantized (42.3 MB bundled)</option>
-                    <option value="isnet_fp16">Balanced — ISNet FP16 (~80 MB optional)</option>
-                    <option value="isnet">High — ISNet Full (~162 MB optional)</option>
+                    <option value="isnet_quint8">{ui("Fast — ISNet Quantized (42.3 MB bundled)")}</option>
+                    <option value="isnet_fp16">{ui("Balanced — ISNet FP16 (~80 MB optional)")}</option>
+                    <option value="isnet">{ui("High — ISNet Full (~162 MB optional)")}</option>
                   </select>
                 </div>
                 <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
-                  <span>
-                    Use the interactive studio on the right to extract the full-resolution mask, refine edges live, paint Restore/Erase brushes, and export PNG/WebP/JPG.
-                  </span>
+                  <span> {ui("Use the interactive studio on the right to extract the full-resolution mask, refine edges live, paint Restore/Erase brushes, and export PNG/WebP/JPG.")} </span>
                 </div>
               </div>
             )}
@@ -2130,16 +2117,12 @@ export function ToolWorkspace() {
             </Suspense>
           ) : (
             <div className="space-y-4">
-              <h2 className="text-xs font-semibold text-[var(--color-text-muted)]">Live Preview</h2>
+              <h2 className="text-xs font-semibold text-[var(--color-text-muted)]">{ui("Live Preview")}</h2>
 
               {!primaryFile && !latestResult && (
                 <div className="rounded-[12px] border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] py-20 px-6 text-center">
-                  <p className="text-sm font-medium text-[var(--color-text)]">
-                    No file loaded yet
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                    Drop files anywhere in the window or click Add Files on the left.
-                  </p>
+                  <p className="text-sm font-medium text-[var(--color-text)]"> {ui("No file loaded yet")} </p>
+                  <p className="mt-1 text-xs text-[var(--color-text-muted)]"> {ui("Drop files anywhere in the window or click Add Files on the left.")} </p>
                 </div>
               )}
 
@@ -2165,8 +2148,7 @@ export function ToolWorkspace() {
                         {primaryFile.name}
                       </p>
                       <p className="mt-1 text-xs text-[var(--color-text-muted)] tabular-nums">
-                        {formatBytes(primaryFile.bytes.byteLength)} · Ready to process locally
-                      </p>
+                        {formatBytes(primaryFile.bytes.byteLength)} {ui("· Ready to process locally")} </p>
                     </div>
                   )}
                 </div>
@@ -2185,12 +2167,11 @@ export function ToolWorkspace() {
                       {latestResult.summary}
                     </h3>
                     {latestResult.stats?.originalBytes && latestResult.stats?.outputBytes && (
-                      <p className="mt-0.5 text-xs text-[var(--color-text-muted)] tabular-nums">
-                        Before: {formatBytes(latestResult.stats.originalBytes)} · After:{' '}
+                      <p className="mt-0.5 text-xs text-[var(--color-text-muted)] tabular-nums"> {ui("Before:")} {formatBytes(latestResult.stats.originalBytes)} {ui("· After:")}{' '}
                         {formatBytes(latestResult.stats.outputBytes)}
                         {!latestResult.stats.keptOriginal &&
                           latestResult.stats.outputBytes < latestResult.stats.originalBytes && (
-                            <span className="ml-1.5 font-semibold text-[var(--color-primary)]">
+                            <span className="ms-1.5 font-semibold text-[var(--color-primary)]">
                               (-
                               {Math.round(
                                 ((latestResult.stats.originalBytes - latestResult.stats.outputBytes) /
@@ -2223,7 +2204,7 @@ export function ToolWorkspace() {
                 <div className="checkerboard-bg rounded-xl p-3 flex justify-center">
                   <img
                     src={outputImagePreviewUrl}
-                    alt="Output preview"
+                    alt={ui("Output preview")}
                     className="max-h-64 object-contain rounded"
                   />
                 </div>

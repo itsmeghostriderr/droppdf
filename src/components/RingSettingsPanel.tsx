@@ -43,6 +43,7 @@ import {
 import { APP_VERSION } from '../config/releases';
 import { captureHotkey, isValidHotkey } from '../config/hotkeys';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
@@ -71,6 +72,8 @@ function RingLivePreview({
   toolIds: RingToolKey[];
   ringSize: RingSizePreset;
 }) {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const previewScale = ringSize === 'small' ? 0.84 : ringSize === 'large' ? 1.06 : 0.95;
   const radius = Math.round(74 * previewScale);
   const groupLabel =
@@ -79,10 +82,9 @@ function RingLivePreview({
   return (
     <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4 flex flex-col items-center justify-center">
       <div className="w-full flex items-center justify-between text-[11px] text-[var(--color-text-muted)] mb-2">
-        <span className="font-semibold text-[var(--color-text)]">Live Ring Preview</span>
+        <span className="font-semibold text-[var(--color-text)]">{ui("Live Ring Preview")}</span>
         <span className="tabular-nums">
-          {toolIds.length}/{RING_MAX_SEGMENTS} segments · {RING_SIZE_RADII[ringSize]}px
-        </span>
+          {toolIds.length}/{RING_MAX_SEGMENTS} {ui("segments ·")} {RING_SIZE_RADII[ringSize]}{ui("px")} </span>
       </div>
       <div className="relative w-[228px] h-[228px] flex items-center justify-center select-none">
         <div
@@ -93,9 +95,7 @@ function RingLivePreview({
           <span className="text-[10px] font-semibold text-[var(--color-text)] leading-tight">
             {groupLabel}
           </span>
-          <span className="text-[9px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-semibold mt-0.5">
-            100% Offline
-          </span>
+          <span className="text-[9px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-semibold mt-0.5"> {ui("100% Offline")} </span>
         </div>
 
         {toolIds.map((toolId, index) => {
@@ -136,6 +136,7 @@ export function RingSettingsPanel({
 }) {
   const platform = getPlatform();
   const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const t = getTranslations(language);
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [loaded, setLoaded] = useState(false);
@@ -335,9 +336,7 @@ export function RingSettingsPanel({
 
   if (!loaded) {
     return (
-      <div className="py-8 text-center text-xs text-[var(--color-text-muted)]">
-        Loading ring preferences...
-      </div>
+      <div className="py-8 text-center text-xs text-[var(--color-text-muted)]"> {ui("Loading ring preferences...")} </div>
     );
   }
 
@@ -361,7 +360,7 @@ export function RingSettingsPanel({
         <div className="rounded-[12px] border border-red-500/40 bg-red-500/10 p-3.5 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">Windows drag watcher needs attention</p>
+            <p className="font-semibold">{ui("Windows drag watcher needs attention")}</p>
             <p className="mt-0.5">
               {diagnostics?.lastError ||
                 'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Explorer right-click menu.'}
@@ -374,12 +373,8 @@ export function RingSettingsPanel({
       <div className="space-y-3">
         <label className="flex items-center justify-between gap-4 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 cursor-pointer">
           <div>
-            <span className="block text-xs font-semibold text-[var(--color-text)]">
-              Show ring when I drag a file
-            </span>
-            <span className="block text-[11px] text-[var(--color-text-muted)] mt-0.5">
-              Watches Windows Explorer &amp; Desktop drags locally — zero uploads, zero background cloud sync.
-            </span>
+            <span className="block text-xs font-semibold text-[var(--color-text)]"> {ui("Show ring when I drag a file")} </span>
+            <span className="block text-[11px] text-[var(--color-text-muted)] mt-0.5"> {ui("Watches Windows Explorer & Desktop drags locally — zero uploads, zero background cloud sync.")} </span>
           </div>
           <input
             type="checkbox"
@@ -392,9 +387,7 @@ export function RingSettingsPanel({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Trigger Mode */}
           <div className="rounded-[12px] border border-[var(--color-border)] p-3.5">
-            <span className="block text-xs font-semibold text-[var(--color-text)] mb-2">
-              Trigger Mode
-            </span>
+            <span className="block text-xs font-semibold text-[var(--color-text)] mb-2"> {ui("Trigger Mode")} </span>
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
@@ -423,9 +416,7 @@ export function RingSettingsPanel({
           {/* Ring Size + Animation */}
           <div className="rounded-[12px] border border-[var(--color-border)] p-3.5 space-y-3">
             <div>
-              <span className="block text-xs font-semibold text-[var(--color-text)] mb-2">
-                Ring Size
-              </span>
+              <span className="block text-xs font-semibold text-[var(--color-text)] mb-2"> {ui("Ring Size")} </span>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['small', 'medium', 'large'] as RingSizePreset[]).map((sz) => (
                   <button
@@ -444,7 +435,7 @@ export function RingSettingsPanel({
               </div>
             </div>
             <label className="flex items-center justify-between gap-2 text-xs text-[var(--color-text)] cursor-pointer">
-              <span className="font-medium">Smooth ring pop-in animation</span>
+              <span className="font-medium">{ui("Smooth ring pop-in animation")}</span>
               <input
                 type="checkbox"
                 checked={settings.animationsEnabled}
@@ -462,12 +453,8 @@ export function RingSettingsPanel({
       <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-[var(--color-text)]">
-              Ring Tools by File Type
-            </h3>
-            <p className="text-[11px] text-[var(--color-text-muted)]">
-              Choose up to {RING_MAX_SEGMENTS} tools (min {minSegments}) and drag to reorder clockwise.
-            </p>
+            <h3 className="text-xs font-semibold text-[var(--color-text)]"> {ui("Ring Tools by File Type")} </h3>
+            <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Choose up to")} {RING_MAX_SEGMENTS} {ui("tools (min")} {minSegments}{ui(") and drag to reorder clockwise.")} </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -523,10 +510,10 @@ export function RingSettingsPanel({
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-text-muted)] mb-1.5">
-                <span>Active Order ({selectedTools.length}/{RING_MAX_SEGMENTS})</span>
-                <span>Drag or arrows</span>
+                <span>{ui("Active Order (")}{selectedTools.length}/{RING_MAX_SEGMENTS})</span>
+                <span>{ui("Drag or arrows")}</span>
               </div>
-              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pe-1">
                 {selectedTools.map((toolId, idx) => {
                   const meta = getRingToolMeta(toolId);
                   return (
@@ -582,10 +569,9 @@ export function RingSettingsPanel({
             </div>
 
             <div>
-              <span className="block text-[11px] font-semibold text-[var(--color-text-muted)] mb-1.5">
-                Available Tools for {FILE_GROUP_TABS.find((t) => t.id === activeGroup)?.label}
+              <span className="block text-[11px] font-semibold text-[var(--color-text-muted)] mb-1.5"> {ui("Available Tools for")} {FILE_GROUP_TABS.find((t) => t.id === activeGroup)?.label}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pe-1">
                 {eligibleTools.map((tool) => {
                   const checked = selectedTools.includes(tool.id);
                   const atMax = !checked && selectedTools.length >= RING_MAX_SEGMENTS;
@@ -830,14 +816,12 @@ export function RingSettingsPanel({
 
       {/* Output, Tray & Hotkey Preferences */}
       <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
-        <h3 className="text-xs font-semibold text-[var(--color-text)]">
-          Desktop Behavior &amp; Output
-        </h3>
+        <h3 className="text-xs font-semibold text-[var(--color-text)]"> {ui("Desktop Behavior & Output")} </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {!isSimulator && (
             <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
-              <span className="font-medium text-[var(--color-text)]">Start with Windows</span>
+              <span className="font-medium text-[var(--color-text)]">{ui("Start with Windows")}</span>
               <input
                 type="checkbox"
                 checked={settings.startWithWindows}
@@ -849,7 +833,7 @@ export function RingSettingsPanel({
 
           {!isSimulator && (
             <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
-              <span className="font-medium text-[var(--color-text)]">Run in background (tray)</span>
+              <span className="font-medium text-[var(--color-text)]">{ui("Run in background (tray)")}</span>
               <input
                 type="checkbox"
                 checked={settings.runInBackground}
@@ -862,7 +846,7 @@ export function RingSettingsPanel({
           )}
 
           <label className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs cursor-pointer">
-            <span className="font-medium text-[var(--color-text)]">Open folder after done</span>
+            <span className="font-medium text-[var(--color-text)]">{ui("Open folder after done")}</span>
             <input
               type="checkbox"
               checked={settings.openFolderAfterDone}
@@ -874,9 +858,7 @@ export function RingSettingsPanel({
           </label>
 
           <div className="rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs space-y-2">
-            <label htmlFor="ring-hotkey-choice" className="block font-medium text-[var(--color-text)]">
-              Global Hotkey
-            </label>
+            <label htmlFor="ring-hotkey-choice" className="block font-medium text-[var(--color-text)]"> {ui("Global Hotkey")} </label>
             <div className="flex flex-wrap items-center gap-2">
               <select
                 id="ring-hotkey-choice"
@@ -957,9 +939,7 @@ export function RingSettingsPanel({
 
         {/* Default Output Folder */}
         <div className="rounded-[10px] border border-[var(--color-border)] p-3 space-y-2">
-          <span className="block text-xs font-medium text-[var(--color-text)]">
-            Default output folder
-          </span>
+          <span className="block text-xs font-medium text-[var(--color-text)]"> {ui("Default output folder")} </span>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -971,9 +951,7 @@ export function RingSettingsPanel({
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                   : 'border-[var(--color-border)] text-[var(--color-text)]'
               }`}
-            >
-              Next to original (with suffix)
-            </button>
+            > {ui("Next to original (with suffix)")} </button>
             <button
               type="button"
               onClick={() => commitSettings({ ...settings, outputFolderMode: 'custom' })}
@@ -982,9 +960,7 @@ export function RingSettingsPanel({
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                   : 'border-[var(--color-border)] text-[var(--color-text)]'
               }`}
-            >
-              Custom folder
-            </button>
+            > {ui("Custom folder")} </button>
             {settings.outputFolderMode === 'custom' && !isSimulator && (
               <button
                 type="button"
@@ -992,7 +968,7 @@ export function RingSettingsPanel({
                 className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
-                <span>Browse...</span>
+                <span>{ui("Browse...")}</span>
               </button>
             )}
           </div>
@@ -1014,10 +990,8 @@ export function RingSettingsPanel({
       <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-[var(--color-text)]">Diagnostics</h3>
-            <p className="text-[11px] text-[var(--color-text-muted)]">
-              Local hook, tray, and drag-detection health check.
-            </p>
+            <h3 className="text-xs font-semibold text-[var(--color-text)]">{ui("Diagnostics")}</h3>
+            <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Local hook, tray, and drag-detection health check.")} </p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1047,25 +1021,25 @@ export function RingSettingsPanel({
         {diagnostics && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
             <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
-              <span className="block text-[var(--color-text-muted)]">Watcher</span>
+              <span className="block text-[var(--color-text-muted)]">{ui("Watcher")}</span>
               <span className="font-semibold text-[var(--color-text)]">
                 {diagnostics.watcherRunning ? 'Running' : 'Stopped'}
               </span>
             </div>
             <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
-              <span className="block text-[var(--color-text-muted)]">Mouse Hook</span>
+              <span className="block text-[var(--color-text-muted)]">{ui("Mouse Hook")}</span>
               <span className="font-semibold text-[var(--color-text)]">
                 {diagnostics.mouseHookInstalled ? 'Installed' : 'Not active'}
               </span>
             </div>
             <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
-              <span className="block text-[var(--color-text-muted)]">Tray Icon</span>
+              <span className="block text-[var(--color-text-muted)]">{ui("Tray Icon")}</span>
               <span className="font-semibold text-[var(--color-text)]">
                 {diagnostics.trayIconCreated ? 'Created' : 'Not active'}
               </span>
             </div>
             <div className="rounded-[8px] border border-[var(--color-border)] p-2.5">
-              <span className="block text-[var(--color-text-muted)]">Autostart</span>
+              <span className="block text-[var(--color-text-muted)]">{ui("Autostart")}</span>
               <span className="font-semibold text-[var(--color-text)]">
                 {diagnostics.autostartEnabled ? 'Enabled' : 'Disabled'}
               </span>
@@ -1075,47 +1049,46 @@ export function RingSettingsPanel({
 
         <div className="rounded-[8px] bg-[var(--color-surface-muted)] px-3 py-2 text-[11px] text-[var(--color-text-muted)] space-y-1">
           <div>
-            <span className="font-semibold text-[var(--color-text)]">Last detected drag: </span>
+            <span className="font-semibold text-[var(--color-text)]">{ui("Last detected drag:")} </span>
             {diagnostics?.lastDrag ? (
               <span>
                 {new Date(diagnostics.lastDrag.timestampMs).toLocaleTimeString()} ·{' '}
-                {diagnostics.lastDrag.windowClass} · {diagnostics.lastDrag.fileCount} file(s) (
-                {diagnostics.lastDrag.detectedType})
+                {diagnostics.lastDrag.windowClass} · {diagnostics.lastDrag.fileCount} {ui("file(s) (")} {diagnostics.lastDrag.detectedType})
               </span>
             ) : (
-              <span>None recorded yet in this session</span>
+              <span>{ui("None recorded yet in this session")}</span>
             )}
           </div>
           <div>
-            <span className="font-semibold text-[var(--color-text)]">Last hide reason: </span>
+            <span className="font-semibold text-[var(--color-text)]">{ui("Last hide reason:")} </span>
             <span>{diagnostics?.lastHideReason || 'None recorded yet'}</span>
           </div>
           <div>
-            <span className="font-semibold text-[var(--color-text)]">Input device note: </span>
+            <span className="font-semibold text-[var(--color-text)]">{ui("Input device note:")} </span>
             <span>{diagnostics?.inputDeviceNote || 'Not available'}</span>
           </div>
           {diagnostics && (
             <>
               <div className="pt-1.5 mt-1.5 border-t border-[var(--color-border)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                 <span>
-                  <span className="font-semibold text-[var(--color-text)]">Drag enter: </span>
+                  <span className="font-semibold text-[var(--color-text)]">{ui("Drag enter:")} </span>
                   {diagnostics.dragEnterCount ?? 0}
                 </span>
                 <span>
-                  <span className="font-semibold text-[var(--color-text)]">Over: </span>
+                  <span className="font-semibold text-[var(--color-text)]">{ui("Over:")} </span>
                   {diagnostics.dragOverCount ?? 0}
                 </span>
                 <span>
-                  <span className="font-semibold text-[var(--color-text)]">Leave: </span>
+                  <span className="font-semibold text-[var(--color-text)]">{ui("Leave:")} </span>
                   {diagnostics.dragLeaveCount ?? 0}
                 </span>
                 <span>
-                  <span className="font-semibold text-[var(--color-text)]">Drop: </span>
+                  <span className="font-semibold text-[var(--color-text)]">{ui("Drop:")} </span>
                   {diagnostics.dragDropCount ?? 0}
                 </span>
               </div>
               <div className="tabular-nums">
-                <span className="font-semibold text-[var(--color-text)]">Last raw / CSS pos: </span>
+                <span className="font-semibold text-[var(--color-text)]">{ui("Last raw / CSS pos:")} </span>
                 <span>
                   {diagnostics.lastRawPos
                     ? `${Math.round(diagnostics.lastRawPos[0])}, ${Math.round(diagnostics.lastRawPos[1])} px`
@@ -1128,11 +1101,11 @@ export function RingSettingsPanel({
                 </span>
               </div>
               <div>
-                <span className="font-semibold text-[var(--color-text)]">Last highlighted segment: </span>
+                <span className="font-semibold text-[var(--color-text)]">{ui("Last highlighted segment:")} </span>
                 <span>{diagnostics.lastHighlightedSegment || 'None'}</span>
               </div>
               <div>
-                <span className="font-semibold text-[var(--color-text)]">Last dropped tool: </span>
+                <span className="font-semibold text-[var(--color-text)]">{ui("Last dropped tool:")} </span>
                 <span>
                   {diagnostics.lastDroppedTool || 'None'}
                   {diagnostics.lastDropResult ? ` · ${diagnostics.lastDropResult}` : ''}
@@ -1164,7 +1137,7 @@ export function RingSettingsPanel({
           )}
           {diagnostics?.lastError && (
             <div className="text-red-600 dark:text-red-400">
-              <span className="font-semibold">Last error: </span>
+              <span className="font-semibold">{ui("Last error:")} </span>
               {diagnostics.lastError}
             </div>
           )}
@@ -1175,6 +1148,8 @@ export function RingSettingsPanel({
 }
 
 export function AboutSafetyPanel() {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const { latestVersion, isUpdateAvailable } = useLatestVersion();
 
   return (
@@ -1182,44 +1157,34 @@ export function AboutSafetyPanel() {
       <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text)]">
           <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
-          <span>How the Drag Ring Stays Private &amp; Offline</span>
+          <span>{ui("How the Drag Ring Stays Private & Offline")}</span>
         </div>
-        <ul className="space-y-2 text-xs text-[var(--color-text-muted)] leading-relaxed list-disc pl-4">
-          <li>
-            DropPDF&apos;s Windows drag watcher only checks if a left-button drag started inside Windows Explorer or on the Desktop. It never logs keystrokes, screenshots, passwords, or non-drag mouse activity.
-          </li>
-          <li>
-            All PDF, OCR, encryption, and image processing runs 100% locally on your device. Zero files, file names, or telemetry ever leave your computer.
-          </li>
-          <li>
-            You can turn off or pause the drag ring at any moment using the switch in <strong>Settings &rarr; Ring</strong> or right-clicking the DropPDF system tray icon.
-          </li>
+        <ul className="space-y-2 text-xs text-[var(--color-text-muted)] leading-relaxed list-disc ps-4">
+          <li> {ui("DropPDF's Windows drag watcher only checks if a left-button drag started inside Windows Explorer or on the Desktop. It never logs keystrokes, screenshots, passwords, or non-drag mouse activity.")} </li>
+          <li> {ui("All PDF, OCR, encryption, and image processing runs 100% locally on your device. Zero files, file names, or telemetry ever leave your computer.")} </li>
+          <li> {ui("You can turn off or pause the drag ring at any moment using the switch in")} <strong>{ui("Settings → Ring")}</strong> {ui("or right-clicking the DropPDF system tray icon.")} </li>
         </ul>
       </div>
 
       <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-4 space-y-1.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
           <ShieldAlert className="w-4 h-4 shrink-0" />
-          <span>About Windows SmartScreen &amp; Antivirus Notices</span>
+          <span>{ui("About Windows SmartScreen & Antivirus Notices")}</span>
         </div>
-        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-          DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
-        </p>
+        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed"> {ui("DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an “Unknown publisher” notice on first launch or flag global mouse drag hooks until signed.")} </p>
       </div>
 
       <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
           <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)]" />
-          <span>100% Offline • Local Processing</span>
+          <span>{ui("100% Offline • Local Processing")}</span>
         </span>
         <div className="flex items-center gap-3">
           <SupportButton variant="outline" />
-          <div className="text-right">
+          <div className="text-end">
             <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
             {isUpdateAvailable && (
-              <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                New version v{latestVersion} available
-              </p>
+              <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"> {ui("New version v")}{latestVersion} {ui("available")} </p>
             )}
           </div>
         </div>

@@ -18,6 +18,8 @@ import { getRingPopoverSchema } from '../config/ringTools';
 import { getPdfEngine } from '../engine';
 import type { EngineFileInput, EngineResult } from '../engine/types';
 import { getPlatform } from '../platform';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 import { detectFileKind } from '../engine/toolsCatalog';
 import { filesToEngineInputs } from '../utils/fileUtils';
 import {
@@ -145,6 +147,8 @@ function formatGroupCountLabel(files: string[], group: RingFileGroup): string {
 }
 
 export function DesktopRingOverlay() {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const platform = getPlatform();
   const [session, setSession] = useState<OverlaySession>({
     files: [],
@@ -1023,7 +1027,7 @@ export function DesktopRingOverlay() {
                 <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[var(--color-text)]">
-                    Could not finish operation
+                    {ui('Could not finish operation')}
                   </p>
                   <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 break-words">
                     {errorMsg}
@@ -1034,7 +1038,7 @@ export function DesktopRingOverlay() {
                 type="button"
                 onClick={() => closeAndReset('frontend-close')}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label="Dismiss"
+                aria-label={ui('Dismiss')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1045,7 +1049,7 @@ export function DesktopRingOverlay() {
                 onClick={() => closeAndReset('frontend-close')}
                 className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] cursor-pointer"
               >
-                Close
+                {ui('Close')}
               </button>
             </div>
           </div>
@@ -1110,7 +1114,7 @@ export function DesktopRingOverlay() {
                 type="button"
                 onClick={() => closeAndReset('frontend-close')}
                 className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label="Dismiss"
+                aria-label={ui('Dismiss')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1125,7 +1129,7 @@ export function DesktopRingOverlay() {
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
                 <ExternalLink className="w-3 h-3" />
-                <span>Open file</span>
+                <span>{ui('Open file')}</span>
               </button>
               <button
                 type="button"
@@ -1135,7 +1139,7 @@ export function DesktopRingOverlay() {
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--color-text)] cursor-pointer"
               >
                 <FolderOpen className="w-3 h-3" />
-                <span>Show in folder</span>
+                <span>{ui('Show in folder')}</span>
               </button>
               <button
                 type="button"
@@ -1145,7 +1149,7 @@ export function DesktopRingOverlay() {
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-medium text-red-600 dark:text-red-400 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Undo</span>
+                <span>{ui('Undo')}</span>
               </button>
             </div>
           </div>

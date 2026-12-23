@@ -28,6 +28,7 @@ import { canvasToBytes, decodeImageToCanvas } from '../engine/browser/pdfjsHelpe
 import type { EngineFileInput, OutputFile } from '../engine/types';
 import { formatComponentWorkerError, getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes, stripExtension } from '../utils/fileUtils';
@@ -645,8 +646,7 @@ export function RemoveBackgroundEditor({
           <span className="text-xs font-semibold text-[var(--color-text)]">{t.qualityLabel}</span>
           {sourceInfo && (
             <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-              {sourceInfo.width} × {sourceInfo.height} px
-              {modelUsed ? ` · ${modelUsed}` : ''}
+              {sourceInfo.width} × {sourceInfo.height} {getUiText(language, "px")} {modelUsed ? ` · ${modelUsed}` : ''}
             </span>
           )}
         </div>
@@ -658,7 +658,7 @@ export function RemoveBackgroundEditor({
             return (
               <div
                 key={m.id}
-                className={`rounded-[10px] border p-2.5 text-left transition ${
+                className={`rounded-[10px] border p-2.5 text-start transition ${
                   active
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
                     : 'border-[var(--color-border)] bg-[var(--color-surface)]'
@@ -667,7 +667,7 @@ export function RemoveBackgroundEditor({
                 <button
                   type="button"
                   onClick={() => setSelectedModel(m.id)}
-                  className="w-full text-left cursor-pointer"
+                  className="w-full text-start cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-semibold text-[var(--color-text)]">
@@ -833,7 +833,7 @@ export function RemoveBackgroundEditor({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                aria-label="Zoom out"
+                aria-label={getUiText(language, 'Zoom out')}
                 className="rounded-lg p-1.5 border border-[var(--color-border)] cursor-pointer"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
@@ -842,7 +842,7 @@ export function RemoveBackgroundEditor({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(4, Number((z + 0.25).toFixed(2))))}
-                aria-label="Zoom in"
+                aria-label={getUiText(language, 'Zoom in')}
                 className="rounded-lg p-1.5 border border-[var(--color-border)] cursor-pointer"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
@@ -974,7 +974,7 @@ export function RemoveBackgroundEditor({
             <label className="block text-[11px] space-y-1">
               <span className="flex justify-between">
                 <span>{t.featherLabel}</span>
-                <span className="tabular-nums">{refine.feather} px</span>
+                <span className="tabular-nums">{refine.feather} {getUiText(language, "px")}</span>
               </span>
               <input
                 type="range"
@@ -990,8 +990,7 @@ export function RemoveBackgroundEditor({
               <span className="flex justify-between">
                 <span>{t.edgeShiftLabel}</span>
                 <span className="tabular-nums">
-                  {refine.edgeShift > 0 ? `+${refine.edgeShift}` : refine.edgeShift} px
-                </span>
+                  {refine.edgeShift > 0 ? `+${refine.edgeShift}` : refine.edgeShift} {getUiText(language, "px")} </span>
               </span>
               <input
                 type="range"
@@ -1006,7 +1005,7 @@ export function RemoveBackgroundEditor({
             <label className="block text-[11px] space-y-1">
               <span className="flex justify-between">
                 <span>{t.fillHolesLabel}</span>
-                <span className="tabular-nums">{refine.fillHolesMaxArea} px²</span>
+                <span className="tabular-nums">{refine.fillHolesMaxArea} {getUiText(language, "px²")}</span>
               </span>
               <input
                 type="range"
@@ -1024,7 +1023,7 @@ export function RemoveBackgroundEditor({
             <label className="block text-[11px] space-y-1">
               <span className="flex justify-between">
                 <span>{t.removeSpecksLabel}</span>
-                <span className="tabular-nums">{refine.removeSpecksMaxArea} px²</span>
+                <span className="tabular-nums">{refine.removeSpecksMaxArea} {getUiText(language, "px²")}</span>
               </span>
               <input
                 type="range"
@@ -1105,9 +1104,9 @@ export function RemoveBackgroundEditor({
                 onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
                 className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs"
               >
-                <option value="png">PNG (Transparent)</option>
-                <option value="webp">WebP (Alpha)</option>
-                <option value="jpg">JPG (Solid background)</option>
+                <option value="png">{getUiText(language, 'PNG (Transparent)')}</option>
+                <option value="webp">{getUiText(language, 'WebP (Alpha)')}</option>
+                <option value="jpg">{getUiText(language, 'JPG (Solid background)')}</option>
               </select>
             </div>
 

@@ -25,6 +25,7 @@ import { checkFileLimits, formatFriendlyWorkerError } from '../config/fileLimits
 import { getEncodeRouteBySlug, PAGE_ROUTES, resolveLegacyEncodeHashRedirect } from '../config/routes';
 import { encodeUrl } from '../config/site';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { getEncodeTranslations, getEncodeText } from './encodeLocalization';
 import { formatBytes } from '../utils/fileUtils';
@@ -942,7 +943,7 @@ export function EncodePage({
           <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]" />
           <span>{t.bannerText}</span>
           {!isOnline && (
-            <span className="ml-auto inline-flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+            <span className="ms-auto inline-flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
               <WifiOff className="w-3 h-3" />
               {tx('Offline')}
             </span>
@@ -960,7 +961,7 @@ export function EncodePage({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={tx('Filter Encode tools')}
-            className="w-full min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-1.5 text-xs"
+            className="w-full min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] ps-8 pe-3 py-1.5 text-xs"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -1012,7 +1013,7 @@ export function EncodePage({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.searchPlaceholder}
               aria-label={tx('Filter Encode tools')}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-2 text-xs text-[var(--color-text)]"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] ps-8 pe-3 py-2 text-xs text-[var(--color-text)]"
             />
           </div>
 
@@ -1030,7 +1031,7 @@ export function EncodePage({
                     type="button"
                     aria-current={activeSidebarId === item.id ? 'page' : undefined}
                     onClick={() => navigateTool(item.id)}
-                    className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`w-full text-start rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       activeSidebarId === item.id
                         ? 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-semibold'
                         : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]'
@@ -1080,7 +1081,7 @@ export function EncodePage({
                       key={h.id}
                       type="button"
                       onClick={() => navigateTool(h.toolId)}
-                      className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 px-3 py-1.5 text-xs hover:border-[var(--color-primary)] cursor-pointer"
+                      className="w-full text-start flex items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 px-3 py-1.5 text-xs hover:border-[var(--color-primary)] cursor-pointer"
                     >
                       <span className="truncate">
                         <strong className="text-[var(--color-text)]">{localized.tools[h.toolId].title}:</strong>{' '}
@@ -1186,9 +1187,7 @@ export function EncodePage({
                           ? 'bg-[var(--color-primary)] text-white'
                           : 'border border-[var(--color-border)] bg-[var(--color-surface)]'
                       }`}
-                    >
-                      Image Data URI → CSS Rule
-                    </button>
+                    > {getUiText(language, "Image Data URI → CSS Rule")} </button>
                     <button
                       type="button"
                       onClick={() => setCssMode('from-css')}
@@ -1197,9 +1196,7 @@ export function EncodePage({
                           ? 'bg-[var(--color-primary)] text-white'
                           : 'border border-[var(--color-border)] bg-[var(--color-surface)]'
                       }`}
-                    >
-                      CSS Rule → Image Data URI
-                    </button>
+                    > {getUiText(language, "CSS Rule → Image Data URI")} </button>
                   </div>
                 )}
 
@@ -1565,7 +1562,7 @@ export function EncodePage({
                       </span>
                     </div>
                     {validationResult.issues.length > 0 && (
-                      <ul className="list-disc pl-5 space-y-1">
+                      <ul className="list-disc ps-5 space-y-1">
                         {validationResult.issues.map((iss, idx) => (
                           <li
                             key={idx}
@@ -1582,7 +1579,7 @@ export function EncodePage({
                 {repairResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-1.5 text-xs">
                     <div className="font-semibold text-[var(--color-text)]">{tx('Repair Diff Summary')}</div>
-                    <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
+                    <ul className="list-disc ps-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {repairResult.changes.map((c, idx) => (
                         <li key={idx}>{tx(c)}</li>
                       ))}
@@ -1593,7 +1590,7 @@ export function EncodePage({
                 {stdResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-1.5 text-xs">
                     <div className="text-sm font-bold text-[var(--color-text)]">{tx(stdResult.label)}</div>
-                    <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
+                    <ul className="list-disc ps-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {stdResult.evidence.map((e, i) => (
                         <li key={i}>{tx(e)}</li>
                       ))}
@@ -1614,7 +1611,7 @@ export function EncodePage({
                     {encDetectResult.bom && (
                       <div className="text-[var(--color-text)]">BOM: {encDetectResult.bom}</div>
                     )}
-                    <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
+                    <ul className="list-disc ps-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {encDetectResult.candidates.map((c, i) => (
                         <li key={i}>
                           <strong>{c.encoding.toUpperCase()}</strong> ({Math.round(c.confidence * 100)}%): {tx(c.reason)}
@@ -1639,19 +1636,15 @@ export function EncodePage({
                         }
                         className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                       >
-                        <Download className="w-3.5 h-3.5" />
-                        Download decompressed file
-                      </button>
+                        <Download className="w-3.5 h-3.5" /> {getUiText(language, "Download decompressed file")} </button>
                     )}
                   </div>
                 )}
 
                 {gzipSavings && (
                   <div className="rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span>
-                      Shrink test: <strong>{formatBytes(gzipSavings.originalBytes)}</strong> →{' '}
-                      <strong>{formatBytes(gzipSavings.gzippedBytes)}</strong> ({gzipSavings.savingsPercent}% smaller)
-                    </span>
+                    <span> {getUiText(language, "Shrink test:")} <strong>{formatBytes(gzipSavings.originalBytes)}</strong> →{' '}
+                      <strong>{formatBytes(gzipSavings.gzippedBytes)}</strong> ({gzipSavings.savingsPercent}{getUiText(language, "% smaller)")} </span>
                     <button
                       type="button"
                       onClick={() =>
@@ -1659,9 +1652,7 @@ export function EncodePage({
                       }
                       className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] px-3 py-1 text-xs cursor-pointer"
                     >
-                      <Download className="w-3 h-3" />
-                      Download .gz
-                    </button>
+                      <Download className="w-3 h-3" /> {getUiText(language, "Download .gz")} </button>
                   </div>
                 )}
 

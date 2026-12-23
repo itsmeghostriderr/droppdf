@@ -18,6 +18,7 @@ import { getCanonicalRingTools } from '../config/ringTools';
 import type { ToolId } from '../engine/types';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { filesToEngineInputs } from '../utils/fileUtils';
 import { RadialDropRing } from './RadialDropRing';
@@ -128,10 +129,10 @@ function DemoResultStage({
           )}
 
           {toolId === 'ocr' && (
-            <div className="w-52 rounded-xl border-2 border-[var(--color-primary)] bg-[var(--color-surface)] p-3.5 shadow-md space-y-2 text-left">
+            <div className="w-52 rounded-xl border-2 border-[var(--color-primary)] bg-[var(--color-surface)] p-3.5 shadow-md space-y-2 text-start">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                 <ScanText className="w-4 h-4" />
-                <span>Text Recognized</span>
+                <span>{getUiText(language, 'Text Recognized')}</span>
               </div>
               <div className="h-2.5 w-full rounded bg-[var(--color-accent)]/45" />
               <div className="h-2.5 w-4/5 rounded bg-[var(--color-primary)]/35" />
@@ -142,7 +143,7 @@ function DemoResultStage({
           {toolId === 'removeBackground' && (
             <div className="checkerboard-bg w-28 h-28 rounded-2xl border-2 border-[var(--color-primary)] shadow-md flex items-center justify-center">
               <div className="w-14 h-16 rounded-t-full bg-[var(--color-primary)] shadow-inner flex items-center justify-center text-white text-xs font-semibold">
-                Subject
+                {getUiText(language, 'Subject')}
               </div>
             </div>
           )}
@@ -409,13 +410,13 @@ export function RingDemo() {
 
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 relative">
           {/* Decorative Explorer Sidebar */}
-          <div className="hidden md:block md:col-span-3 border-r border-[var(--color-border)] bg-[var(--color-bg)]/60 p-4 space-y-2 text-xs text-[var(--color-text-muted)]">
+          <div className="hidden md:block md:col-span-3 border-e border-[var(--color-border)] bg-[var(--color-bg)]/60 p-4 space-y-2 text-xs text-[var(--color-text-muted)]">
             <div className="font-semibold text-[var(--color-text)] px-2 py-1.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)]">
-              Documents
+              {getUiText(language, 'Documents')}
             </div>
-            <div className="px-2 py-1">Invoices 2026</div>
-            <div className="px-2 py-1">Scanned Receipts</div>
-            <div className="px-2 py-1">Contracts</div>
+            <div className="px-2 py-1">{getUiText(language, 'Invoices 2026')}</div>
+            <div className="px-2 py-1">{getUiText(language, 'Scanned Receipts')}</div>
+            <div className="px-2 py-1">{getUiText(language, 'Contracts')}</div>
           </div>
 
           {/* Interactive Stage */}
@@ -450,7 +451,7 @@ export function RingDemo() {
                   Tax papers.pdf
                 </p>
                 <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                  3 pages · Sample PDF
+                  {getUiText(language, '3 pages · Sample PDF')}
                 </p>
               </button>
             </div>
@@ -525,10 +526,10 @@ export function RingDemo() {
           </span>
           <div>
             <h3 className="text-sm font-semibold text-[var(--color-text)]">
-              Or try it for real
+              {getUiText(language, 'Or try it for real')}
             </h3>
             <p className="text-xs text-[var(--color-text-muted)]">
-              Drop an actual PDF or image from your computer here — the real ring opens and runs locally in your browser.
+              {getUiText(language, 'Drop an actual PDF or image from your computer here — the real ring opens and runs locally in your browser.')}
             </p>
           </div>
         </div>
@@ -549,7 +550,7 @@ export function RingDemo() {
             onClick={() => realInputRef.current?.click()}
             className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer whitespace-nowrap"
           >
-            Choose a real file
+            {getUiText(language, 'Choose a real file')}
           </button>
         </div>
       </div>

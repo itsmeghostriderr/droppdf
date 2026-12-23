@@ -24,6 +24,7 @@ import type {
 import { isTauriRuntime } from '../engine/native';
 import type { EngineFileInput, OutputFile } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes, stripExtension } from '../utils/fileUtils';
@@ -398,7 +399,7 @@ export function Base64Tool({
                   onClick={onPickFile}
                   className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                 >
-                  Change file
+                  {getUiText(language, 'Change file')}
                 </button>
                 {onClearFile && (
                   <button
@@ -408,7 +409,7 @@ export function Base64Tool({
                       onClearFile();
                     }}
                     className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:text-red-500 cursor-pointer"
-                    aria-label="Remove file"
+                    aria-label={getUiText(language, 'Remove file')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -485,7 +486,7 @@ export function Base64Tool({
                     {t.encodedSize}: <strong>{formatBytes(encodedFull.length)}</strong>
                   </span>
                   <span className="text-[var(--color-text-muted)]">
-                    ({encodedFull.length.toLocaleString()} chars)
+                    ({encodedFull.length.toLocaleString()} {getUiText(language, 'chars)')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -591,11 +592,11 @@ export function Base64Tool({
                   <strong className="font-mono text-[11px]">{detected.mimeType}</strong>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[var(--color-text-muted)]">Type</span>
+                  <span className="block text-[11px] text-[var(--color-text-muted)]">{getUiText(language, 'Type')}</span>
                   <strong>{detected.label}</strong>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[var(--color-text-muted)]">Size</span>
+                  <span className="block text-[11px] text-[var(--color-text-muted)]">{getUiText(language, 'Size')}</span>
                   <strong className="tabular-nums">{formatBytes(decodedBytes.byteLength)}</strong>
                 </div>
               </div>
@@ -646,7 +647,7 @@ export function Base64Tool({
             <div className="checkerboard-bg rounded-lg p-2 flex justify-center">
               <img
                 src={previewUrl}
-                alt="Preview"
+                alt={getUiText(language, 'Preview')}
                 className="max-h-64 object-contain rounded"
               />
             </div>

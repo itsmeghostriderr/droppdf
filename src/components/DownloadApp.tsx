@@ -12,6 +12,8 @@ import {
 import { isTauriRuntime } from '../engine/native';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 
 export interface DownloadAppProps {
   label?: string;
@@ -28,6 +30,8 @@ export function DownloadApp({
 }: DownloadAppProps) {
   const configured = isRepoConfigured();
   const inTauri = isTauriRuntime();
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { release, latestVersion, refreshLatestRelease } = useLatestVersion();
 
@@ -89,7 +93,7 @@ export function DownloadApp({
   const appImageSizeLabel = formatReleaseBytes(release?.assets.appImageBytes);
   const debSizeLabel = formatReleaseBytes(release?.assets.debBytes);
 
-  const alignItemsClass = align === 'center' ? 'items-center text-center' : 'items-start text-left';
+  const alignItemsClass = align === 'center' ? 'items-center text-center' : 'items-start text-start';
   const justifyClass = align === 'center' ? 'justify-center' : 'justify-start';
 
   return (
@@ -100,11 +104,11 @@ export function DownloadApp({
           <button
             type="button"
             disabled
-            title="Desktop installer is not configured yet"
+            title={ui('Desktop installer is not configured yet')}
             className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-surface-muted)] border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text-muted)] cursor-not-allowed whitespace-nowrap ${className}`}
           >
             <Download className="w-4 h-4 shrink-0" />
-            <span>Coming soon</span>
+            <span>{ui('Coming soon')}</span>
           </button>
         ) : (
           <a
@@ -138,12 +142,12 @@ export function DownloadApp({
           className="inline-flex flex-wrap items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
         >
           <AlertCircle className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
-          <span>Installer is being prepared, check back soon.</span>
+          <span>{ui('Installer is being prepared, check back soon.')}</span>
           <a
             href="/download"
             className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
           >
-            View downloads
+            {ui('View downloads')}
           </a>
         </div>
       )}
@@ -205,7 +209,7 @@ export function DownloadApp({
                 href="/download"
                 className="hover:text-[var(--color-text)] hover:underline underline-offset-4"
               >
-                All downloads
+                {ui('All downloads')}
               </a>
             </>
           )}
@@ -219,7 +223,7 @@ export function DownloadApp({
                 className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer"
               >
                 <Laptop className="w-3.5 h-3.5" />
-                <span>Install as web app</span>
+                <span>{ui('Install as web app')}</span>
               </button>
             </>
           )}
@@ -233,7 +237,7 @@ export function DownloadApp({
                 className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer"
               >
                 <Laptop className="w-3.5 h-3.5" />
-                <span>Install as web app</span>
+                <span>{ui('Install as web app')}</span>
               </button>
             </>
           )}
@@ -243,7 +247,7 @@ export function DownloadApp({
               {configured && <span aria-hidden="true">·</span>}
               <span className="inline-flex items-center gap-1 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Web app installed</span>
+                <span>{ui('Web app installed')}</span>
               </span>
             </>
           )}
@@ -252,31 +256,31 @@ export function DownloadApp({
 
       {/* Honest SmartScreen note (no build commands exposed to visitors) */}
       <p className="text-[11px] text-[var(--color-text-muted)]">
-        Windows may warn because the app is not code-signed yet. Click More info &rarr; Run anyway.
+        {ui('Windows may warn because the app is not code-signed yet. Click More info → Run anyway.')}
       </p>
 
       {showIOSGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 text-left"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 text-start"
           onClick={() => setShowIOSGuide(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Install DropPDF as web app on iOS"
+          aria-label={ui('Install DropPDF as web app on iOS')}
         >
           <div className="win-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-base font-semibold text-[var(--color-text)]">
-              Install DropPDF as web app
+              {ui('Install DropPDF as web app')}
             </h3>
             <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              1. Tap <strong>Share</strong> in Safari.<br />
-              2. Tap <strong>Add to Home Screen</strong>.
+              {ui('1. Tap')} <strong>{ui('Share')}</strong> {ui('in Safari.')}<br />
+              {ui('2. Tap')} <strong>{ui('Add to Home Screen')}</strong>.
             </p>
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
               className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Close
+              {ui('Close')}
             </button>
           </div>
         </div>

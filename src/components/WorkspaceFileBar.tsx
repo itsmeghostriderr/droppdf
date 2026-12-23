@@ -121,7 +121,7 @@ export function WorkspaceFileBar({
                   setRecentOpen(false);
                   onPickRecent(item.id, append);
                 }}
-                className="w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-[var(--color-surface-muted)] cursor-pointer"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-[var(--color-text)] truncate">
@@ -272,7 +272,7 @@ export function WorkspaceFileBar({
         </div>
       ) : (
         /* Multi-file list */
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+        <div className="space-y-1.5 max-h-48 overflow-y-auto pe-1">
           {workFiles.map((file, idx) => (
             <div
               key={file.id}

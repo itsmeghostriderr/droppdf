@@ -9,10 +9,14 @@ import {
   Scissors,
   Sparkles,
 } from 'lucide-react';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 
 export type StoryArtKind = 'merge' | 'ocr' | 'bg' | 'split' | 'convert' | 'lock';
 
 export function StoryIllustration({ kind }: { kind: StoryArtKind }) {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   return (
     <div
       className="win-card relative h-52 w-full overflow-hidden flex items-center justify-center bg-[var(--color-surface-muted)]/55 p-6"
@@ -30,7 +34,7 @@ export function StoryIllustration({ kind }: { kind: StoryArtKind }) {
           </div>
           <div className="relative z-10 w-24 h-28 rounded-[14px] border-2 border-[var(--color-primary)] bg-[var(--color-surface)] shadow-lg flex flex-col items-center justify-center transition-transform duration-500 hover:scale-105 motion-reduce:transition-none">
             <FileText className="w-7 h-7 text-[var(--color-primary)]" />
-            <span className="mt-1.5 text-xs font-semibold text-[var(--color-text)]">Combined</span>
+            <span className="mt-1.5 text-xs font-semibold text-[var(--color-text)]">{ui('Combined')}</span>
             <span className="text-[10px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] tabular-nums">
               1 PDF
             </span>
@@ -45,7 +49,7 @@ export function StoryIllustration({ kind }: { kind: StoryArtKind }) {
               <ScanText className="w-4 h-4" />
               <span>eng · hin · guj</span>
             </span>
-            <span className="text-[10px] text-[var(--color-text-muted)]">Local OCR</span>
+            <span className="text-[10px] text-[var(--color-text-muted)]">{ui('Local OCR')}</span>
           </div>
           <div className="space-y-2">
             <div className="h-3 w-full rounded bg-[var(--color-accent)]/40 animate-pulse motion-reduce:animate-none" />
@@ -80,7 +84,7 @@ export function StoryIllustration({ kind }: { kind: StoryArtKind }) {
             >
               <Scissors className="w-4 h-4 text-[var(--color-primary)]" />
               <span className="mt-1.5 text-[11px] font-semibold tabular-nums text-[var(--color-text)]">
-                Page {page}
+                {ui('Page')} {page}
               </span>
             </div>
           ))}
@@ -110,7 +114,7 @@ export function StoryIllustration({ kind }: { kind: StoryArtKind }) {
           <div className="w-24 h-28 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm flex flex-col items-center justify-center p-2">
             <PenTool className="w-6 h-6 text-[var(--color-accent)]" />
             <div className="mt-3 h-1 w-14 rounded-full bg-[var(--color-text)]/70" />
-            <span className="mt-1 text-[10px] text-[var(--color-text-muted)]">Signed</span>
+            <span className="mt-1 text-[10px] text-[var(--color-text-muted)]">{ui('Signed')}</span>
           </div>
         </div>
       )}
@@ -126,6 +130,8 @@ export function WindowsRingLoopIllustration() {
     { x: 116, y: 110, label: 'Protect' },
   ];
 
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   return (
     <div
       className="win-card relative overflow-hidden bg-[var(--color-surface-muted)]/60 p-5"
@@ -136,7 +142,7 @@ export function WindowsRingLoopIllustration() {
         <div className="flex items-center justify-between px-3.5 py-2 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/70 text-[11px] text-[var(--color-text-muted)]">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
             <FolderOpen className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-            <span>Explorer &rsaquo; Invoices</span>
+            <span>{ui('Explorer › Invoices')}</span>
           </span>
           <span className="font-mono text-[10px]">Ctrl+Shift+D</span>
         </div>
@@ -184,7 +190,7 @@ export function WindowsRingLoopIllustration() {
               fill="var(--color-text-muted)"
               fontSize="8"
             >
-              Drop here
+              {ui('Drop here')}
             </text>
 
             {/* 4 orbital tool nodes */}
@@ -215,9 +221,9 @@ export function WindowsRingLoopIllustration() {
           </svg>
 
           {/* Animated cursor badge */}
-          <div className="pointer-events-none absolute right-[24%] top-[44%] flex items-center gap-1 rounded-lg bg-[var(--color-accent)] px-2 py-1 text-[10px] font-semibold text-[#1B2A2A] shadow animate-bounce motion-reduce:animate-none">
+          <div className="pointer-events-none absolute end-[24%] top-[44%] flex items-center gap-1 rounded-lg bg-[var(--color-accent)] px-2 py-1 text-[10px] font-semibold text-[#1B2A2A] shadow animate-bounce motion-reduce:animate-none">
             <MousePointer className="w-3 h-3" />
-            <span>Drop</span>
+            <span>{ui('Drop')}</span>
           </div>
         </div>
       </div>

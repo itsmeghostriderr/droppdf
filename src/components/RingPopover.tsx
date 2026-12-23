@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import type { RingToolKey } from '../config/ringSettings';
 import type { CompressionLevel, OcrLanguage } from '../engine/types';
 import { formatComponentFileLimit } from '../i18n/componentCopy';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import {
@@ -96,6 +97,7 @@ export function RingPopover({
   onActivity,
 }: RingPopoverProps) {
   const language = useAppStore((state) => state.language);
+  const ui = (text: string) => getUiText(language, text);
   const [showPwd, setShowPwd] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -207,7 +209,7 @@ export function RingPopover({
           type="button"
           onClick={onClose}
           className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer shrink-0"
-          aria-label="Close"
+          aria-label={ui("Close")}
         >
           <X className="w-4 h-4" />
         </button>
@@ -222,9 +224,9 @@ export function RingPopover({
               autoFocus
               value={values.password}
               onChange={(e) => update({ password: e.target.value })}
-              placeholder="New password"
+              placeholder={ui("New password")}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pr-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pe-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
             />
             <button
               type="button"
@@ -239,7 +241,7 @@ export function RingPopover({
             type={showPwd ? 'text' : 'password'}
             value={values.confirmPassword}
             onChange={(e) => update({ confirmPassword: e.target.value })}
-            placeholder="Confirm password"
+            placeholder={ui("Confirm password")}
             autoComplete="new-password"
             className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
           />
@@ -252,7 +254,7 @@ export function RingPopover({
             className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
           >
             {moreOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            <span>More options (AES-256 permissions)</span>
+            <span>{ui("More options (AES-256 permissions)")}</span>
           </button>
           {moreOpen && (
             <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-2.5 space-y-1.5 text-[11px] text-[var(--color-text)]">
@@ -263,7 +265,7 @@ export function RingPopover({
                   onChange={(e) => update({ allowPrint: e.target.checked })}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Allow printing</span>
+                <span>{ui("Allow printing")}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -272,7 +274,7 @@ export function RingPopover({
                   onChange={(e) => update({ allowCopy: e.target.checked })}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Allow copying text &amp; images</span>
+                <span>{ui("Allow copying text & images")}</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -281,7 +283,7 @@ export function RingPopover({
                   onChange={(e) => update({ allowModify: e.target.checked })}
                   className="accent-[var(--color-primary)]"
                 />
-                <span>Allow modifying pages</span>
+                <span>{ui("Allow modifying pages")}</span>
               </label>
             </div>
           )}
@@ -297,9 +299,9 @@ export function RingPopover({
               autoFocus
               value={values.password}
               onChange={(e) => update({ password: e.target.value })}
-              placeholder="Enter PDF password"
+              placeholder={ui("Enter PDF password")}
               autoComplete="off"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pr-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pe-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
             />
             <button
               type="button"
@@ -329,7 +331,7 @@ export function RingPopover({
                   key={m.id}
                   type="button"
                   onClick={() => update({ splitMode: m.id })}
-                  className={`w-full text-left rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition ${
+                  className={`w-full text-start rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition ${
                     values.splitMode === m.id
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                       : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
@@ -343,9 +345,9 @@ export function RingPopover({
           {!(toolId === 'split' && values.splitMode === 'every-page') && (
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
-                <span>Pages</span>
+                <span>{ui("Pages")}</span>
                 {pdfPageCount !== null && (
-                  <span className="tabular-nums font-medium">({pdfPageCount} pages)</span>
+                  <span className="tabular-nums font-medium">({pdfPageCount} {ui("pages)")}</span>
                 )}
               </div>
               <input
@@ -353,7 +355,7 @@ export function RingPopover({
                 autoFocus
                 value={values.splitRanges}
                 onChange={(e) => update({ splitRanges: e.target.value })}
-                placeholder="e.g. 1-2 or 1,3,5-7"
+                placeholder={ui("e.g. 1-2 or 1,3,5-7")}
                 className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
               />
               {!pageValidation.valid && (
@@ -390,14 +392,14 @@ export function RingPopover({
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
-              <span>Pages (default: all)</span>
-              {pdfPageCount !== null && <span className="tabular-nums">({pdfPageCount} pages)</span>}
+              <span>{ui("Pages (default: all)")}</span>
+              {pdfPageCount !== null && <span className="tabular-nums">({pdfPageCount} {ui("pages)")}</span>}
             </div>
             <input
               type="text"
               value={values.rotatePages}
               onChange={(e) => update({ rotatePages: e.target.value })}
-              placeholder="all (or e.g. 1-2, 4)"
+              placeholder={ui("all (or e.g. 1-2, 4)")}
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
             />
             {!pageValidation.valid && (
@@ -439,12 +441,12 @@ export function RingPopover({
             autoFocus
             value={values.watermarkText}
             onChange={(e) => update({ watermarkText: e.target.value })}
-            placeholder="Watermark text"
+            placeholder={ui("Watermark text")}
             className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
           />
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
-              <span>Opacity</span>
+              <span>{ui("Opacity")}</span>
               <span className="tabular-nums">{Math.round(values.watermarkOpacity * 100)}%</span>
             </div>
             <input
@@ -468,11 +470,11 @@ export function RingPopover({
           onChange={(e) => update({ ocrLang: e.target.value as OcrLanguage })}
           className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
         >
-          <option value="eng">English (eng)</option>
-          <option value="hin">Hindi (hin)</option>
-          <option value="guj">Gujarati (guj)</option>
-          <option value="eng+hin">English + Hindi</option>
-          <option value="eng+guj">English + Gujarati</option>
+          <option value="eng">{ui("English (eng)")}</option>
+          <option value="hin">{ui("Hindi (hin)")}</option>
+          <option value="guj">{ui("Gujarati (guj)")}</option>
+          <option value="eng+hin">{ui("English + Hindi")}</option>
+          <option value="eng+guj">{ui("English + Gujarati")}</option>
         </select>
       )}
 
@@ -504,7 +506,7 @@ export function RingPopover({
       {toolId === 'imageCompress' && (
         <div className="space-y-1">
           <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
-            <span>Quality</span>
+            <span>{ui("Quality")}</span>
             <span className="tabular-nums">{Math.round(values.imgQuality * 100)}%</span>
           </div>
           <input
@@ -523,8 +525,7 @@ export function RingPopover({
       {toolId === 'imageResize' && (
         <div className="space-y-2.5">
           {imageMeta && (
-            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-              Current: <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} px</strong> · {formatBytes(imageMeta.bytes)}
+            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums"> {ui("Current:")} <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} {ui("px")}</strong> · {formatBytes(imageMeta.bytes)}
             </p>
           )}
           <div className="grid grid-cols-4 gap-1">
@@ -584,7 +585,7 @@ export function RingPopover({
               <button
                 type="button"
                 onClick={() => update({ keepAspectRatio: !values.keepAspectRatio })}
-                title="Keep aspect ratio"
+                title={ui("Keep aspect ratio")}
                 className={`rounded-lg border p-1.5 cursor-pointer shrink-0 ${
                   values.keepAspectRatio
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
@@ -614,7 +615,7 @@ export function RingPopover({
               onChange={(e) => update({ allowEnlarge: e.target.checked })}
               className="accent-[var(--color-primary)]"
             />
-            <span>Allow enlarging beyond original size</span>
+            <span>{ui("Allow enlarging beyond original size")}</span>
           </label>
 
           {resizePreview && imageMeta && (
@@ -626,14 +627,10 @@ export function RingPopover({
                     {resizePreview.estimatedBytes ? ` (~${formatBytes(resizePreview.estimatedBytes)})` : ''}
                   </p>
                   {resizePreview.upscaleBlocked && (
-                    <p className="text-amber-700 dark:text-amber-300">
-                      Capped at original size. Tick &ldquo;Allow enlarging&rdquo; to upscale.
-                    </p>
+                    <p className="text-amber-700 dark:text-amber-300"> {ui("Capped at original size. Tick “Allow enlarging” to upscale.")} </p>
                   )}
                   {resizePreview.isSameSize && (
-                    <p className="text-amber-700 dark:text-amber-300">
-                      Requested size matches original — no copy will be written.
-                    </p>
+                    <p className="text-amber-700 dark:text-amber-300"> {ui("Requested size matches original — no copy will be written.")} </p>
                   )}
                   {resizePreview.memoryWarning && (
                     <p className="flex items-start gap-1 text-amber-700 dark:text-amber-300">
@@ -653,7 +650,7 @@ export function RingPopover({
       {/* Merge List with drag reorder */}
       {toolId === 'merge' && (
         <div className="space-y-2">
-          <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+          <div className="max-h-36 overflow-y-auto space-y-1 pe-0.5">
             {values.mergePaths.map((p, idx) => (
               <div
                 key={`${p}_${idx}`}
@@ -679,7 +676,7 @@ export function RingPopover({
                     disabled={idx === 0}
                     onClick={() => moveMergeItem(idx, idx - 1)}
                     className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
-                    aria-label="Move up"
+                    aria-label={ui("Move up")}
                   >
                     <ArrowUp className="w-3 h-3" />
                   </button>
@@ -688,7 +685,7 @@ export function RingPopover({
                     disabled={idx === values.mergePaths.length - 1}
                     onClick={() => moveMergeItem(idx, idx + 1)}
                     className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
-                    aria-label="Move down"
+                    aria-label={ui("Move down")}
                   >
                     <ArrowDown className="w-3 h-3" />
                   </button>
@@ -700,7 +697,7 @@ export function RingPopover({
             type="text"
             value={values.mergeOutputName}
             onChange={(e) => update({ mergeOutputName: e.target.value })}
-            placeholder="Output filename (e.g. combined_merged.pdf)"
+            placeholder={ui("Output filename (e.g. combined_merged.pdf)")}
             className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
           />
         </div>
@@ -722,9 +719,7 @@ export function RingPopover({
           type="button"
           onClick={onOpenInApp}
           className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline cursor-pointer"
-        >
-          Open in app instead
-        </button>
+        > {ui("Open in app instead")} </button>
         <button
           type="button"
           disabled={!canRun}

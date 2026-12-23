@@ -1,6 +1,8 @@
 import { ArrowLeft, ArrowRight, Check, RotateCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { loadPdfJsDocument } from '../engine/browser/pdfjsHelper';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 
 export interface PageThumbnailEditorProps {
   pdfBytes: Uint8Array;
@@ -84,6 +86,8 @@ export function PageThumbnailEditor({
   perPageRotations,
   onRotatePage,
 }: PageThumbnailEditorProps) {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const [totalPages, setTotalPages] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
@@ -183,7 +187,7 @@ export function PageThumbnailEditor({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
         <span className="tabular-nums">
-          {totalPages} page(s) loaded
+          {totalPages} {ui('page(s) loaded')}
           {mode === 'delete' && selectedPages.length > 0 ? ` · ${selectedPages.length} marked for deletion` : ''}
           {mode === 'select' && selectedPages.length > 0 ? ` · ${selectedPages.length} selected` : ''}
         </span>
@@ -198,7 +202,7 @@ export function PageThumbnailEditor({
               }
               className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 hover:border-[var(--color-primary)] cursor-pointer"
             >
-              Odd
+              {ui('Odd')}
             </button>
             <button
               type="button"
@@ -209,14 +213,14 @@ export function PageThumbnailEditor({
               }
               className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 hover:border-[var(--color-primary)] cursor-pointer"
             >
-              Even
+              {ui('Even')}
             </button>
             <button
               type="button"
               onClick={() => onSelectedPagesChange?.([])}
               className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 hover:border-[var(--color-primary)] cursor-pointer"
             >
-              Clear
+              {ui('Clear')}
             </button>
           </div>
         )}
@@ -258,7 +262,7 @@ export function PageThumbnailEditor({
               <LazyPdfThumb pageNum={pageNum} rotation={rot} renderPage={renderPage} />
 
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[var(--color-text)] tabular-nums">
-                <span>Page {pageNum}</span>
+                <span>{ui('Page')} {pageNum}</span>
                 {mode === 'reorder' && (
                   <div className="flex items-center gap-0.5">
                     <button
@@ -296,7 +300,7 @@ export function PageThumbnailEditor({
                 {mode === 'delete' && isSelected && (
                   <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
                     <Trash2 className="w-3 h-3" />
-                    <span>Remove</span>
+                    <span>{ui('Remove')}</span>
                   </span>
                 )}
                 {mode === 'select' && isSelected && (

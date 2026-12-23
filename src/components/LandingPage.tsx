@@ -14,6 +14,7 @@ import { TOOLS_CATALOG, type ToolCategoryLabelKey } from '../engine/toolsCatalog
 import type { ToolCategory, ToolId } from '../engine/types';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
 import { RingDemo } from './RingDemo';
@@ -193,7 +194,7 @@ export function LandingPage({
               onClick={onOpenApp}
               className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer"
             >
-              Open full workspace &rarr;
+              {getUiText(language, 'Open full workspace →')}
             </button>
           </div>
 
@@ -385,34 +386,34 @@ export function LandingPage({
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="win-card p-4">
               <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                Originals untouched
+                {getUiText(language, 'Originals untouched')}
               </h3>
               <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                Source documents are never overwritten. Every run creates a cleanly named new output copy.
+                {getUiText(language, 'Source documents are never overwritten. Every run creates a cleanly named new output copy.')}
               </p>
             </div>
             <div className="win-card p-4">
               <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                EXIF location data removed
+                {getUiText(language, 'EXIF location data removed')}
               </h3>
               <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                Strip hidden camera GPS coordinates, device tags, and PDF author metadata before sharing.
+                {getUiText(language, 'Strip hidden camera GPS coordinates, device tags, and PDF author metadata before sharing.')}
               </p>
             </div>
             <div className="win-card p-4">
               <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                Output beside the original
+                {getUiText(language, 'Output beside the original')}
               </h3>
               <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                Desktop builds save results right beside the source file; browsers download cleanly to disk.
+                {getUiText(language, 'Desktop builds save results right beside the source file; browsers download cleanly to disk.')}
               </p>
             </div>
             <div className="win-card p-4">
               <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                Compress never enlarges
+                {getUiText(language, 'Compress never enlarges')}
               </h3>
               <p className="mt-1.5 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                Compression compares output bytes and automatically keeps the original if it is already smaller.
+                {getUiText(language, 'Compression compares output bytes and automatically keeps the original if it is already smaller.')}
               </p>
             </div>
           </div>

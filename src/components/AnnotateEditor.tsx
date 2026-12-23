@@ -18,6 +18,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getPdfPageCount, renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
 import type { AnnotationPlacement } from '../engine/types';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 import {
   type AnnotationFontFamily,
   computeDefaultImageFit,
@@ -145,6 +147,8 @@ type DragState =
     };
 
 export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEditorProps) {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [totalPages, setTotalPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
@@ -770,7 +774,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               }`}
             >
               <PenTool className="w-3.5 h-3.5" />
-              <span>Signature / Image</span>
+              <span>{ui("Signature / Image")}</span>
             </button>
             <button
               type="button"
@@ -782,7 +786,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               }`}
             >
               <Type className="w-3.5 h-3.5" />
-              <span>Text</span>
+              <span>{ui("Text")}</span>
             </button>
             <button
               type="button"
@@ -794,7 +798,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               }`}
             >
               <Highlighter className="w-3.5 h-3.5" />
-              <span>Highlight</span>
+              <span>{ui("Highlight")}</span>
             </button>
           </div>
 
@@ -815,7 +819,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               type="color"
               value={penColor}
               onChange={(e) => applyColor(e.target.value)}
-              aria-label="Custom color picker"
+              aria-label={ui("Custom color picker")}
               className="h-6 w-7 rounded border border-[var(--color-border)] bg-transparent cursor-pointer"
             />
           </div>
@@ -824,11 +828,11 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
         {activeKind === 'signature' && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
-              <span>Draw a signature (margins auto-trimmed) or upload an image:</span>
+              <span>{ui("Draw a signature (margins auto-trimmed) or upload an image:")}</span>
               <div className="flex items-center gap-2">
                 <label className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer">
                   <Upload className="w-3 h-3" />
-                  <span>Upload Image</span>
+                  <span>{ui("Upload Image")}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -843,15 +847,13 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                   className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>Place Centered</span>
+                  <span>{ui("Place Centered")}</span>
                 </button>
                 <button
                   type="button"
                   onClick={clearSignature}
                   className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs hover:border-red-500 cursor-pointer"
-                >
-                  Clear
-                </button>
+                > {ui("Clear")} </button>
               </div>
             </div>
             <canvas
@@ -864,9 +866,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               onPointerCancel={endStroke}
               className="w-full h-28 rounded-lg border border-dashed border-[var(--color-border)] bg-white touch-none cursor-crosshair"
             />
-            <p className="text-[11px] text-[var(--color-text-muted)]">
-              New images place centered inside 25% page width × 15% page height (preserving aspect ratio).
-            </p>
+            <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("New images place centered inside 25% page width × 15% page height (preserving aspect ratio).")} </p>
           </div>
         )}
 
@@ -877,7 +877,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 type="text"
                 value={stampText}
                 onChange={(e) => setStampText(e.target.value)}
-                placeholder="Text (e.g. APPROVED)"
+                placeholder={ui("Text (e.g. APPROVED)")}
                 className="flex-1 min-w-[160px] rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)]"
               />
               <button
@@ -886,13 +886,13 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-primary)] px-3 py-2 text-xs font-medium text-white cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add Text</span>
+                <span>{ui("Add Text")}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
               <div className="sm:col-span-5 flex items-center gap-2">
-                <label className="text-[11px] text-[var(--color-text-muted)] shrink-0">Size</label>
+                <label className="text-[11px] text-[var(--color-text-muted)] shrink-0">{ui("Size")}</label>
                 <input
                   type="range"
                   min={MIN_TEXT_FONT_SIZE_PX}
@@ -908,13 +908,13 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                   value={selectedItem?.kind === 'text' ? selectedItem.fontSizePx ?? fontSizePx : fontSizePx}
                   onChange={(e) => applyTextFontSize(Number(e.target.value))}
                   className="w-16 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-xs tabular-nums"
-                  aria-label="Text font size in pixels"
+                  aria-label={ui("Text font size in pixels")}
                 />
-                <span className="text-[11px] text-[var(--color-text-muted)]">px</span>
+                <span className="text-[11px] text-[var(--color-text-muted)]">{ui("px")}</span>
               </div>
 
               <div className="sm:col-span-4 flex items-center gap-1.5">
-                <label className="text-[11px] text-[var(--color-text-muted)] shrink-0">Font</label>
+                <label className="text-[11px] text-[var(--color-text-muted)] shrink-0">{ui("Font")}</label>
                 <select
                   value={selectedItem?.kind === 'text' ? selectedItem.fontFamily ?? fontFamily : fontFamily}
                   onChange={(e) => applyFontFamily(e.target.value as AnnotationFontFamily)}
@@ -940,25 +940,22 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                   aria-pressed={selectedItem?.kind === 'text' ? Boolean(selectedItem.bold) : bold}
                 >
                   <Bold className="w-3.5 h-3.5" />
-                  <span>Bold</span>
+                  <span>{ui("Bold")}</span>
                 </button>
               </div>
             </div>
-            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-              Saves as{' '}
+            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums"> {ui("Saves as")}{' '}
               {previewPxToPdfPoints(
                 selectedItem?.kind === 'text' ? selectedItem.fontSizePx ?? fontSizePx : fontSizePx,
                 previewScale,
-              ).toFixed(1)}{' '}
-              pt in PDF (scale: {previewScale.toFixed(2)} px/pt). Double-click any text box to edit.
-            </p>
+              ).toFixed(1)}{' '} {ui("pt in PDF (scale:")} {previewScale.toFixed(2)} {ui("px/pt). Double-click any text box to edit.")} </p>
           </div>
         )}
 
         {activeKind === 'highlight' && (
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--color-text-muted)]">Highlight tint:</span>
+              <span className="text-xs text-[var(--color-text-muted)]">{ui("Highlight tint:")}</span>
               {['#FFB020', '#0F9D8A', '#FDE047', '#F472B6'].map((c) => (
                 <button
                   key={c}
@@ -974,7 +971,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 />
               ))}
             </div>
-            <span className="text-xs text-[var(--color-text-muted)]">Click page to highlight</span>
+            <span className="text-xs text-[var(--color-text-muted)]">{ui("Click page to highlight")}</span>
           </div>
         )}
       </div>
@@ -983,8 +980,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
       {selectedItem && (
         <div className="rounded-[12px] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/5 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[var(--color-text)] capitalize">
-              Selected: {selectedItem.kind === 'signature' ? 'Image / Signature' : selectedItem.kind}
+            <span className="font-semibold text-[var(--color-text)] capitalize"> {ui("Selected:")} {selectedItem.kind === 'signature' ? 'Image / Signature' : selectedItem.kind}
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -995,7 +991,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                   })
                 }
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-[11px] font-medium cursor-pointer"
-                title="Toggle aspect ratio lock"
+                title={ui("Toggle aspect ratio lock")}
               >
                 {selectedItem.aspectRatioLocked ?? true ? (
                   <Lock className="w-3 h-3 text-[var(--color-primary)]" />
@@ -1010,7 +1006,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-[11px] font-medium cursor-pointer"
               >
                 <Copy className="w-3 h-3" />
-                <span>Duplicate</span>
+                <span>{ui("Duplicate")}</span>
               </button>
               <button
                 type="button"
@@ -1018,7 +1014,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 className="inline-flex items-center gap-1 rounded-lg border border-red-300 dark:border-red-800 bg-[var(--color-surface)] px-2 py-1 text-[11px] font-medium text-red-600 dark:text-red-400 cursor-pointer"
               >
                 <Trash2 className="w-3 h-3" />
-                <span>Delete</span>
+                <span>{ui("Delete")}</span>
               </button>
             </div>
           </div>
@@ -1038,7 +1034,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 }}
                 className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 tabular-nums"
               />
-              <span className="text-[var(--color-text-muted)]">px</span>
+              <span className="text-[var(--color-text-muted)]">{ui("px")}</span>
             </label>
             <label className="flex items-center gap-1.5">
               <span className="text-[var(--color-text-muted)]">H</span>
@@ -1054,7 +1050,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 }}
                 className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 tabular-nums"
               />
-              <span className="text-[var(--color-text-muted)]">px</span>
+              <span className="text-[var(--color-text-muted)]">{ui("px")}</span>
             </label>
             <label className="flex items-center gap-1.5">
               <RotateCw className="w-3 h-3 text-[var(--color-text-muted)] shrink-0" />
@@ -1073,7 +1069,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               <span className="text-[var(--color-text-muted)]">°</span>
             </label>
             <label className="flex items-center gap-1.5">
-              <span className="text-[var(--color-text-muted)] shrink-0">Scale</span>
+              <span className="text-[var(--color-text-muted)] shrink-0">{ui("Scale")}</span>
               <input
                 type="range"
                 min={20}
@@ -1087,9 +1083,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               />
             </label>
           </div>
-          <p className="text-[11px] text-[var(--color-text-muted)]">
-            Drag body to move · Drag corners to resize · Arrow keys move 1 px (Shift+Arrow 10 px) · Delete removes.
-          </p>
+          <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Drag body to move · Drag corners to resize · Arrow keys move 1 px (Shift+Arrow 10 px) · Delete removes.")} </p>
         </div>
       )}
 
@@ -1104,12 +1098,11 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               setSelectedId(null);
             }}
             className="rounded-lg border border-[var(--color-border)] p-1.5 disabled:opacity-40 cursor-pointer"
-            aria-label="Previous page"
+            aria-label={ui("Previous page")}
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="tabular-nums font-medium">
-            Page {currentPage} of {totalPages}
+          <span className="tabular-nums font-medium"> {ui("Page")} {currentPage} {ui("of")} {totalPages}
           </span>
           <button
             type="button"
@@ -1119,7 +1112,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               setSelectedId(null);
             }}
             className="rounded-lg border border-[var(--color-border)] p-1.5 disabled:opacity-40 cursor-pointer"
-            aria-label="Next page"
+            aria-label={ui("Next page")}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -1130,7 +1123,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
             type="button"
             onClick={() => setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 2))}
             className="rounded-lg border border-[var(--color-border)] p-1.5 cursor-pointer"
-            aria-label="Zoom out"
+            aria-label={ui("Zoom out")}
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -1139,13 +1132,12 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
             type="button"
             onClick={() => setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 2))}
             className="rounded-lg border border-[var(--color-border)] p-1.5 cursor-pointer"
-            aria-label="Zoom in"
+            aria-label={ui("Zoom in")}
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[var(--color-text-muted)] tabular-nums ml-2">
-            {placements.length} item(s)
-          </span>
+          <span className="text-[var(--color-text-muted)] tabular-nums ms-2">
+            {placements.length} {ui("item(s)")} </span>
         </div>
       </div>
 
@@ -1165,9 +1157,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
               draggable={false}
             />
           ) : (
-            <div className="w-full h-[500px] flex items-center justify-center text-xs text-[var(--color-text-muted)]">
-              Loading page preview...
-            </div>
+            <div className="w-full h-[500px] flex items-center justify-center text-xs text-[var(--color-text-muted)]"> {ui("Loading page preview...")} </div>
           )}
 
           {pagePlacements.map((item) => {
@@ -1229,7 +1219,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 {item.kind === 'signature' && item.imageDataUrl && (
                   <img
                     src={item.imageDataUrl}
-                    alt="Signature or image"
+                    alt={ui("Signature or image")}
                     className="w-full h-full object-fill pointer-events-none"
                     draggable={false}
                   />
@@ -1289,7 +1279,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                           centerY: rect.top + rect.height / 2,
                         };
                       }}
-                      title="Drag to rotate"
+                      title={ui("Drag to rotate")}
                       className="absolute -top-6 left-1/2 -translate-x-1/2 h-4 w-4 rounded-full bg-[var(--color-primary)] border-2 border-white shadow cursor-grab"
                     />
                     {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => {

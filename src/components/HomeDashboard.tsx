@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { TOOL_CATEGORIES, TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { filesToEngineInputs, formatBytes } from '../utils/fileUtils';
@@ -99,7 +100,7 @@ export function HomeDashboard() {
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            All ({TOOL_COUNT})
+            {getUiText(language, 'All')} ({TOOL_COUNT})
           </button>
           {TOOL_CATEGORIES.map((cat) => (
             <button
@@ -118,13 +119,13 @@ export function HomeDashboard() {
         </div>
 
         <div className="relative w-full md:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
+          <Search className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter tools..."
-            className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-xs text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
+            placeholder={getUiText(language, 'Filter tools...')}
+            className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] ps-9 pe-3 py-2 text-xs text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
           />
         </div>
       </section>
@@ -142,7 +143,7 @@ export function HomeDashboard() {
                   {t.categories[cat.labelKey]}
                 </h2>
                 <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
-                  {items.length} tools
+                  {items.length} {getUiText(language, 'tools')}
                 </span>
               </div>
 
@@ -155,7 +156,7 @@ export function HomeDashboard() {
                       key={tool.id}
                       type="button"
                       onClick={() => openTool(tool.id)}
-                      className="group win-card p-4 text-left hover:border-[var(--color-primary)] transition-colors cursor-pointer flex flex-col justify-between gap-3"
+                      className="group win-card p-4 text-start hover:border-[var(--color-primary)] transition-colors cursor-pointer flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-surface-muted)] text-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white transition-colors">
@@ -176,13 +177,13 @@ export function HomeDashboard() {
                         {tool.allowMultiple && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>Batch</span>
+                            <span>{getUiText(language, 'Batch')}</span>
                           </>
                         )}
                         {tool.requiresNetworkFirstUse && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>1st-use pack</span>
+                            <span>{getUiText(language, '1st-use pack')}</span>
                           </>
                         )}
                       </div>
@@ -197,7 +198,7 @@ export function HomeDashboard() {
         {filteredTools.length === 0 && (
           <div className="win-card p-10 text-center">
             <p className="text-sm text-[var(--color-text-muted)]">
-              No tools match "{query}".
+              {getUiText(language, 'No tools match')} &ldquo;{query}&rdquo;.
             </p>
           </div>
         )}
@@ -215,7 +216,7 @@ export function HomeDashboard() {
               onClick={() => setResultsOpen(true)}
               className="text-xs font-medium text-[var(--color-primary)] hover:underline cursor-pointer"
             >
-              View all ({results.length})
+              {getUiText(language, 'View all')} ({results.length})
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

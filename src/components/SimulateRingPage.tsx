@@ -12,6 +12,8 @@ import {
   type RingToolKey,
   resolveRingToolsForFiles,
 } from '../config/ringSettings';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 import { RadialDropRing } from './RadialDropRing';
 import { RingSettingsPanel } from './RingSettingsPanel';
 import { hitTestRingSegment } from './ringGeometry';
@@ -63,6 +65,8 @@ const SAMPLE_PRESETS: SamplePreset[] = [
 ];
 
 export function SimulateRingPage() {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('single-pdf');
   const [simState, dispatch] = useReducer(
@@ -126,10 +130,10 @@ export function SimulateRingPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold text-[var(--color-text)]">
-              Desktop Ring Simulator
+              {ui('Desktop Ring Simulator')}
             </h1>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-              Test customized ring layouts, sizes, presets, and file-type detection directly in your browser using the shared Ring state machine.
+              {ui('Test customized ring layouts, sizes, presets, and file-type detection directly in your browser using the shared Ring state machine.')}
             </p>
           </div>
           <button
@@ -141,7 +145,7 @@ export function SimulateRingPage() {
             className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>Open Ring at Center</span>
+            <span>{ui('Open Ring at Center')}</span>
           </button>
         </div>
 
@@ -205,7 +209,7 @@ export function SimulateRingPage() {
                 {activePreset.files.map((f) => f.name).join(' + ')}
               </p>
               <p className="text-[11px] text-[var(--color-text-muted)]">
-                Drag this card anywhere here to pop the customized ring
+                {ui('Drag this card anywhere here to pop the customized ring')}
               </p>
             </div>
           </div>

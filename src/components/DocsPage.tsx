@@ -18,6 +18,7 @@ import {
   getComponentToolLimitNote,
 } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SupportButton } from './SupportButton';
@@ -319,6 +320,7 @@ export function DocsPage({
 
   const t = getTranslations(language);
   const uiCopy = getComponentCopy(language);
+  const ui = (text: string) => getUiText(language, text);
   const headings = t.docsPage;
 
   const filteredTools = useMemo(() => {
@@ -566,57 +568,37 @@ export function DocsPage({
           {/* 3. Important Things to Know */}
           <section id="important" className="scroll-mt-20 win-card p-6 space-y-5">
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s3}</h2>
-            <ul className="list-disc pl-5 space-y-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            <ul className="list-disc ps-5 space-y-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
               <li>
-                <strong className="text-[var(--color-text)]">100% local &amp; originals untouched:</strong>{' '}
-                Your files never leave your computer or phone. Every tool saves a new output copy and never overwrites your original file.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("100% local & originals untouched:")}</strong>{' '} {ui("Your files never leave your computer or phone. Every tool saves a new output copy and never overwrites your original file.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Compress never enlarges:</strong>{' '}
-                If a PDF is already heavily compressed and re-encoding produces a larger file, DropPDF keeps the original copy automatically.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Compress never enlarges:")}</strong>{' '} {ui("If a PDF is already heavily compressed and re-encoding produces a larger file, DropPDF keeps the original copy automatically.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">OCR speed, offline packs, and quality:</strong>{' '}
-                English, Hindi, and Gujarati traineddata packs are bundled locally. Expect roughly 1–3 seconds per page (longer with multi-language mode). Crisp, upright scans yield much better text accuracy than skewed photos.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("OCR speed, offline packs, and quality:")}</strong>{' '} {ui("English, Hindi, and Gujarati traineddata packs are bundled locally. Expect roughly 1–3 seconds per page (longer with multi-language mode). Crisp, upright scans yield much better text accuracy than skewed photos.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Office to PDF is best-effort:</strong>{' '}
-                Complex Word formatting, embedded macros, custom fonts, and multi-tab Excel layouts may shift compared to Microsoft Office exports.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Office to PDF is best-effort:")}</strong>{' '} {ui("Complex Word formatting, embedded macros, custom fonts, and multi-tab Excel layouts may shift compared to Microsoft Office exports.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Passwords cannot be recovered:</strong>{' '}
-                Add Password uses AES-256 encryption via qpdf WASM. If you forget the password, DropPDF cannot recover or bypass it.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Passwords cannot be recovered:")}</strong>{' '} {ui("Add Password uses AES-256 encryption via qpdf WASM. If you forget the password, DropPDF cannot recover or bypass it.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Visual signature vs certified digital signature:</strong>{' '}
-                Sign &amp; Annotate places a visual signature image, text, or highlight—it is not a cryptographic DSC/eSign certificate.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Visual signature vs certified digital signature:")}</strong>{' '} {ui("Sign & Annotate places a visual signature image, text, or highlight—it is not a cryptographic DSC/eSign certificate.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Very large files depend on device memory:</strong>{' '}
-                Browser tabs and WebAssembly engines run entirely in RAM, so the largest PDF, scan, or image you can process smoothly depends on your device&rsquo;s available memory. Close unused tabs or split large PDFs first if a job runs slowly.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Very large files depend on device memory:")}</strong>{' '} {ui("Browser tabs and WebAssembly engines run entirely in RAM, so the largest PDF, scan, or image you can process smoothly depends on your device’s available memory. Close unused tabs or split large PDFs first if a job runs slowly.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Ring keyboard navigation:</strong>{' '}
-                When the radial ring is open, press number keys <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">8</kbd> or arrow keys to move across tools, <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Enter</kbd> to run the focused tool, and <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Esc</kbd> to close.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Ring keyboard navigation:")}</strong>{' '} {ui("When the radial ring is open, press number keys")} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">8</kbd> {ui("or arrow keys to move across tools,")} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Enter</kbd> {ui("to run the focused tool, and")} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Esc</kbd> {ui("to close.")} </li>
             </ul>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                Big-file rule-of-thumb table (desktop browser baseline)
-              </h3>
-              <p className="text-[11px] text-[var(--color-text-muted)]">
-                Generated directly from <code>src/config/fileLimits.ts</code>. Low-RAM devices (≤2 GB) scale thresholds to 0.5×, 4 GB devices to 0.75×, and mobile browsers without <code>deviceMemory</code> to 0.5×.
-              </p>
+              <h3 className="text-sm font-semibold text-[var(--color-text)]"> {ui("Big-file rule-of-thumb table (desktop browser baseline)")} </h3>
+              <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Generated directly from")} <code>src/config/fileLimits.ts</code>{ui(". Low-RAM devices (≤2 GB) scale thresholds to 0.5×, 4 GB devices to 0.75×, and mobile browsers without")} <code>deviceMemory</code> {ui("to 0.5×.")} </p>
               <div className="overflow-x-auto rounded-[10px] border border-[var(--color-border)]">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full text-start border-collapse text-xs">
                   <thead>
                     <tr className="bg-[var(--color-surface-muted)] text-[var(--color-text)]">
-                      <th className="px-3 py-2 font-semibold">Group</th>
-                      <th className="px-3 py-2 font-semibold">Comfortable</th>
-                      <th className="px-3 py-2 font-semibold">Strong Warning</th>
-                      <th className="px-3 py-2 font-semibold">Hard Limit</th>
-                      <th className="px-3 py-2 font-semibold">Notes</th>
+                      <th className="px-3 py-2 font-semibold">{ui("Group")}</th>
+                      <th className="px-3 py-2 font-semibold">{ui("Comfortable")}</th>
+                      <th className="px-3 py-2 font-semibold">{ui("Strong Warning")}</th>
+                      <th className="px-3 py-2 font-semibold">{ui("Hard Limit")}</th>
+                      <th className="px-3 py-2 font-semibold">{ui("Notes")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
@@ -638,43 +620,41 @@ export function DocsPage({
           {/* 4. Web vs Windows App */}
           <section id="web-vs-windows" className="scroll-mt-20 win-card p-6 space-y-4">
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s4}</h2>
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              Today, both the web app (PWA) and the Windows desktop app run the <strong>same local engines</strong> inside the browser/webview. Native desktop engines are planned for a future release. Even today, the Windows app is recommended for large files and daily use because it stays in your system tray and avoids losing work inside browser tabs.
-            </p>
+            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed"> {ui("Today, both the web app (PWA) and the Windows desktop app run the")} <strong>{ui("same local engines")}</strong> {ui("inside the browser/webview. Native desktop engines are planned for a future release. Even today, the Windows app is recommended for large files and daily use because it stays in your system tray and avoids losing work inside browser tabs.")} </p>
             <div className="overflow-x-auto rounded-[10px] border border-[var(--color-border)]">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-start border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--color-surface-muted)]">
-                    <th className="px-3 py-2 font-semibold">Feature</th>
-                    <th className="px-3 py-2 font-semibold">Web / PWA</th>
-                    <th className="px-3 py-2 font-semibold">Windows Desktop App</th>
+                    <th className="px-3 py-2 font-semibold">{ui("Feature")}</th>
+                    <th className="px-3 py-2 font-semibold">{ui("Web / PWA")}</th>
+                    <th className="px-3 py-2 font-semibold">{ui("Windows Desktop App")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border)] text-[var(--color-text-muted)]">
                   <tr>
-                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">Processing engines</td>
+                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">{ui("Processing engines")}</td>
                     <td className="px-3 py-2">pdf-lib, pdf.js, qpdf WASM, Tesseract WASM, ONNX</td>
-                    <td className="px-3 py-2">Same engines today (native engines planned)</td>
+                    <td className="px-3 py-2">{ui("Same engines today (native engines planned)")}</td>
                   </tr>
                   <tr>
-                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">System-wide drag ring</td>
-                    <td className="px-3 py-2">Inside browser window only</td>
-                    <td className="px-3 py-2">Yes — drag from File Explorer / Desktop into tray ring</td>
+                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">{ui("System-wide drag ring")}</td>
+                    <td className="px-3 py-2">{ui("Inside browser window only")}</td>
+                    <td className="px-3 py-2">{ui("Yes — drag from File Explorer / Desktop into tray ring")}</td>
                   </tr>
                   <tr>
-                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">Where outputs save</td>
-                    <td className="px-3 py-2">Browser Downloads folder + Recent Results</td>
-                    <td className="px-3 py-2">Saved next to original file with clean suffix</td>
+                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">{ui("Where outputs save")}</td>
+                    <td className="px-3 py-2">{ui("Browser Downloads folder + Recent Results")}</td>
+                    <td className="px-3 py-2">{ui("Saved next to original file with clean suffix")}</td>
                   </tr>
                   <tr>
-                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">Offline availability</td>
-                    <td className="px-3 py-2">Yes (after Service Worker caches bundles)</td>
-                    <td className="px-3 py-2">Yes — bundled directly inside the installer</td>
+                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">{ui("Offline availability")}</td>
+                    <td className="px-3 py-2">{ui("Yes (after Service Worker caches bundles)")}</td>
+                    <td className="px-3 py-2">{ui("Yes — bundled directly inside the installer")}</td>
                   </tr>
                   <tr>
-                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">Best fit</td>
-                    <td className="px-3 py-2">Occasional quick edits on any device</td>
-                    <td className="px-3 py-2">Recommended for large files and daily use</td>
+                    <td className="px-3 py-2 font-medium text-[var(--color-text)]">{ui("Best fit")}</td>
+                    <td className="px-3 py-2">{ui("Occasional quick edits on any device")}</td>
+                    <td className="px-3 py-2">{ui("Recommended for large files and daily use")}</td>
                   </tr>
                 </tbody>
               </table>
@@ -686,34 +666,24 @@ export function DocsPage({
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s5}</h2>
             <div className="space-y-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
               <div>
-                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1">
-                  Windows (Setup .exe / .msi)
-                </h3>
-                <ol className="list-decimal pl-5 space-y-1">
-                  <li>Download <code>DropPDF-Setup.exe</code> (or <code>DropPDF-Setup.msi</code>) from the <a href="/download" className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">Download page</a>.</li>
-                  <li>
-                    Because the installer is currently unsigned, Windows SmartScreen may show <em>&ldquo;Windows protected your PC&rdquo;</em>. Click <strong>More info</strong> → <strong>Run anyway</strong> to proceed.
-                  </li>
-                  <li>After install, DropPDF starts in the Windows system tray. To uninstall anytime, open Windows <strong>Settings → Apps → Installed apps → DropPDF → Uninstall</strong>.</li>
+                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1"> {ui("Windows (Setup .exe / .msi)")} </h3>
+                <ol className="list-decimal ps-5 space-y-1">
+                  <li>{ui("Download")} <code>DropPDF-Setup.exe</code> {ui("(or")} <code>DropPDF-Setup.msi</code>{ui(") from the")} <a href="/download" className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">{ui("Download page")}</a>.</li>
+                  <li> {ui("Because the installer is currently unsigned, Windows SmartScreen may show")} <em>{ui("“Windows protected your PC”")}</em>{ui(". Click")} <strong>{ui("More info")}</strong> → <strong>{ui("Run anyway")}</strong> {ui("to proceed.")} </li>
+                  <li>{ui("After install, DropPDF starts in the Windows system tray. To uninstall anytime, open Windows")} <strong>{ui("Settings → Apps → Installed apps → DropPDF → Uninstall")}</strong>.</li>
                 </ol>
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1">
-                  Linux (AppImage / .deb)
-                </h3>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li><strong>AppImage:</strong> Make executable (<code>chmod +x DropPDF.AppImage</code>) and run directly.</li>
-                  <li><strong>Debian / Ubuntu (.deb):</strong> Install via <code>sudo dpkg -i DropPDF.deb</code> (requires <code>libwebkit2gtk-4.1-0</code> and <code>libgtk-3-0</code>).</li>
-                  <li><strong>File-manager right-click:</strong> Linux file-manager right-click integration is not available yet—press <code>Ctrl+Shift+D</code> to open the Ring or drag and drop files directly onto the DropPDF window.</li>
+                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1"> {ui("Linux (AppImage / .deb)")} </h3>
+                <ul className="list-disc ps-5 space-y-1">
+                  <li><strong>AppImage:</strong> {ui("Make executable (")}<code>chmod +x DropPDF.AppImage</code>{ui(") and run directly.")}</li>
+                  <li><strong>Debian / Ubuntu (.deb):</strong> {ui("Install via")} <code>sudo dpkg -i DropPDF.deb</code> {ui("(requires")} <code>libwebkit2gtk-4.1-0</code> {ui("and")} <code>libgtk-3-0</code>).</li>
+                  <li><strong>{ui("File-manager right-click:")}</strong> {ui("Linux file-manager right-click integration is not available yet—press")} <code>Ctrl+Shift+D</code> {ui("to open the Ring or drag and drop files directly onto the DropPDF window.")}</li>
                 </ul>
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1">
-                  Progressive Web App (PWA)
-                </h3>
-                <p>
-                  Click <strong>Install App</strong> in the workspace header (or use your browser menu → <em>Install DropPDF</em> / <em>Add to Home Screen</em>) so DropPDF opens in its own standalone window and caches offline assets locally.
-                </p>
+                <h3 className="text-sm font-semibold text-[var(--color-text)] mb-1"> {ui("Progressive Web App (PWA)")} </h3>
+                <p> {ui("Click")} <strong>{ui("Install App")}</strong> {ui("in the workspace header (or use your browser menu →")} <em>{ui("Install DropPDF")}</em> / <em>{ui("Add to Home Screen")}</em>{ui(") so DropPDF opens in its own standalone window and caches offline assets locally.")} </p>
               </div>
             </div>
           </section>
@@ -723,24 +693,15 @@ export function DocsPage({
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s6}</h2>
             <ul className="space-y-3 text-xs leading-relaxed text-[var(--color-text-muted)]">
               <li>
-                <strong className="text-[var(--color-text)]">Page feels slow or freezes:</strong>{' '}
-                Close other heavy browser tabs, split large PDFs into smaller parts first, or lower DPI from 300 to 150 in PDF to Images.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Page feels slow or freezes:")}</strong>{' '} {ui("Close other heavy browser tabs, split large PDFs into smaller parts first, or lower DPI from 300 to 150 in PDF to Images.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Tab crashed or &ldquo;Not enough memory&rdquo; message:</strong>{' '}
-                Browsers limit memory per tab (especially on phones and 2–4 GB laptops). Reload, split the document into chunks, or try the Windows desktop app.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Tab crashed or “Not enough memory” message:")}</strong>{' '} {ui("Browsers limit memory per tab (especially on phones and 2–4 GB laptops). Reload, split the document into chunks, or try the Windows desktop app.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">OCR offline pack missing:</strong>{' '}
-                Open <strong>Settings → Offline Status</strong> in the app and click <strong>Pre-cache All Offline Assets</strong> while connected once so English, Hindi, and Gujarati traineddata files stay cached offline.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("OCR offline pack missing:")}</strong>{' '} {ui("Open")} <strong>{ui("Settings → Offline Status")}</strong> {ui("in the app and click")} <strong>{ui("Pre-cache All Offline Assets")}</strong> {ui("while connected once so English, Hindi, and Gujarati traineddata files stay cached offline.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Desktop drag ring does not appear:</strong>{' '}
-                Check the system tray icon (near the clock on Windows) to make sure DropPDF is running and Ring is enabled. Open <strong>Settings → Ring</strong> or <strong>About &amp; Safety → Diagnostics</strong> to inspect watcher status. On Linux, file-manager right-click is not available yet and Wayland restricts global drag detection—use the window drop zone or <code>Ctrl+Shift+D</code> instead.
-              </li>
+                <strong className="text-[var(--color-text)]">{ui("Desktop drag ring does not appear:")}</strong>{' '} {ui("Check the system tray icon (near the clock on Windows) to make sure DropPDF is running and Ring is enabled. Open")} <strong>{ui("Settings → Ring")}</strong> {ui("or")} <strong>{ui("About & Safety → Diagnostics")}</strong> {ui("to inspect watcher status. On Linux, file-manager right-click is not available yet and Wayland restricts global drag detection—use the window drop zone or")} <code>Ctrl+Shift+D</code> {ui("instead.")} </li>
               <li>
-                <strong className="text-[var(--color-text)]">Where are my saved output files?</strong>{' '}
-                On the web, check your browser&rsquo;s <strong>Downloads</strong> folder (or the <strong>Results</strong> drawer in the top bar). On Windows desktop, DropPDF writes each output file right next to the source file with a descriptive suffix (such as <code>_signed.pdf</code>).
+                <strong className="text-[var(--color-text)]">{ui("Where are my saved output files?")}</strong>{' '} {ui("On the web, check your browser’s")} <strong>{ui("Downloads")}</strong> {ui("folder (or the")} <strong>{ui("Results")}</strong> {ui("drawer in the top bar). On Windows desktop, DropPDF writes each output file right next to the source file with a descriptive suffix (such as")} <code>_signed.pdf</code>).
               </li>
             </ul>
           </section>
@@ -749,28 +710,18 @@ export function DocsPage({
           <section id="encode-website" className="scroll-mt-20 win-card p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.sEncode}</h2>
-              <span className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-text-muted)]">
-                Separate /encode page · Internet required to open
-              </span>
+              <span className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--color-text-muted)]"> {ui("Separate /encode page · Internet required to open")} </span>
             </div>
 
             <div className="space-y-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
-              <p>
-                All <strong className="text-[var(--color-text)]">{TOOL_COUNT} core DropPDF tools</strong> work 100% offline. To keep the offline bundle small, the Base64 Toolkit lives on a separate website page at <code>/encode</code> and requires an internet connection to open.
-              </p>
-              <ul className="list-disc pl-5 space-y-1">
+              <p> {ui("All")} <strong className="text-[var(--color-text)]">{TOOL_COUNT} {ui("core DropPDF tools")}</strong> {ui("work 100% offline. To keep the offline bundle small, the Base64 Toolkit lives on a separate website page at")} <code>/encode</code> {ui("and requires an internet connection to open.")} </p>
+              <ul className="list-disc ps-5 space-y-1">
                 <li>
-                  <strong className="text-[var(--color-text)]">Privacy:</strong>{' '}
-                  Every encoder, decoder, validator, repairer, detector, and converter runs locally inside your browser tab (with Web Worker support for files). Nothing is uploaded or stored on any server.
-                </li>
+                  <strong className="text-[var(--color-text)]">{ui("Privacy:")}</strong>{' '} {ui("Every encoder, decoder, validator, repairer, detector, and converter runs locally inside your browser tab (with Web Worker support for files). Nothing is uploaded or stored on any server.")} </li>
                 <li>
-                  <strong className="text-[var(--color-text)]">HTTP Request (optional):</strong>{' '}
-                  The optional <em>HTTP Request (Live)</em> tool sends a request directly from your browser to the URL you enter. Browser CORS rules apply; DropPDF never proxies or logs requests.
-                </li>
+                  <strong className="text-[var(--color-text)]">{ui("HTTP Request (optional):")}</strong>{' '} {ui("The optional")} <em>{ui("HTTP Request (Live)")}</em> {ui("tool sends a request directly from your browser to the URL you enter. Browser CORS rules apply; DropPDF never proxies or logs requests.")} </li>
                 <li>
-                  <strong className="text-[var(--color-text)]">Large-input warning:</strong>{' '}
-                  Base64 expands data by ~33%. Very large inputs (warnings at 20 MB and 50 MB) can slow down or freeze a browser tab, especially on mobile or low-memory devices.
-                </li>
+                  <strong className="text-[var(--color-text)]">{ui("Large-input warning:")}</strong>{' '} {ui("Base64 expands data by ~33%. Very large inputs (warnings at 20 MB and 50 MB) can slow down or freeze a browser tab, especially on mobile or low-memory devices.")} </li>
               </ul>
             </div>
 
@@ -784,12 +735,12 @@ export function DocsPage({
                         {group.label} ({items.length})
                       </h3>
                       <div className="overflow-x-auto rounded-[10px] border border-[var(--color-border)]">
-                        <table className="w-full text-left border-collapse text-xs">
+                        <table className="w-full text-start border-collapse text-xs">
                           <thead>
                             <tr className="bg-[var(--color-surface-muted)] text-[var(--color-text)]">
-                              <th className="px-3 py-2 font-semibold w-48">Sub-tool</th>
-                              <th className="px-3 py-2 font-semibold">What it does</th>
-                              <th className="px-3 py-2 font-semibold">Real use case</th>
+                              <th className="px-3 py-2 font-semibold w-48">{ui("Sub-tool")}</th>
+                              <th className="px-3 py-2 font-semibold">{ui("What it does")}</th>
+                              <th className="px-3 py-2 font-semibold">{ui("Real use case")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--color-border)] text-[var(--color-text-muted)]">
@@ -821,11 +772,8 @@ export function DocsPage({
           {/* 8. Privacy & Feedback */}
           <section id="privacy" className="scroll-mt-20 win-card p-6 space-y-3">
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s7}</h2>
-            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              DropPDF does <strong className="text-[var(--color-text)]">no tracking</strong>, uses <strong className="text-[var(--color-text)]">no cookies</strong>, requires <strong className="text-[var(--color-text)]">no account</strong>, and performs <strong className="text-[var(--color-text)]">zero file uploads</strong>. All PDF, OCR, Office, and image operations execute locally on your device.
-            </p>
-            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              Read the full{' '}
+            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]"> {ui("DropPDF does")} <strong className="text-[var(--color-text)]">{ui("no tracking")}</strong>{ui(", uses")} <strong className="text-[var(--color-text)]">{ui("no cookies")}</strong>{ui(", requires")} <strong className="text-[var(--color-text)]">{ui("no account")}</strong>{ui(", and performs")} <strong className="text-[var(--color-text)]">{ui("zero file uploads")}</strong>{ui(". All PDF, OCR, Office, and image operations execute locally on your device.")} </p>
+            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]"> {ui("Read the full")}{' '}
               <a
                 href="/privacy"
                 onClick={(e) => {
@@ -835,9 +783,7 @@ export function DocsPage({
                   }
                 }}
                 className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
-              >
-                Privacy Policy
-              </a>
+              > {ui("Privacy Policy")} </a>
               ,{' '}
               <a
                 href="/terms"
@@ -848,10 +794,7 @@ export function DocsPage({
                   }
                 }}
                 className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
-              >
-                Terms of Use
-              </a>
-              , or reach us on the{' '}
+              > {ui("Terms of Use")} </a> {ui(", or reach us on the")}{' '}
               <a
                 href="/contact"
                 onClick={(e) => {
@@ -861,13 +804,10 @@ export function DocsPage({
                   }
                 }}
                 className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
-              >
-                Contact page
-              </a>
+              > {ui("Contact page")} </a>
               {isEmailConfigured() ? (
                 <>
-                  {' '}
-                  (or email{' '}
+                  {' '} {ui("(or email")}{' '}
                   <a
                     href={buildContactMailto()}
                     className="underline underline-offset-2 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"
@@ -876,9 +816,7 @@ export function DocsPage({
                   </a>
                   )
                 </>
-              ) : null}{' '}
-              to report a bug or share feedback.
-            </p>
+              ) : null}{' '} {ui("to report a bug or share feedback.")} </p>
           </section>
         </main>
       </div>

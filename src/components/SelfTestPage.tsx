@@ -6,6 +6,8 @@ import * as XLSX from 'xlsx';
 import { getPdfEngine } from '../engine';
 import { TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { EngineFileInput, ToolId } from '../engine/types';
+import { getUiText } from '../i18n/uiText';
+import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import { PageThumbnailEditor } from './PageThumbnailEditor';
 
@@ -108,6 +110,8 @@ function makeSampleXlsx(): EngineFileInput {
 }
 
 export function SelfTestPage({ onBack }: { onBack: () => void }) {
+  const language = useAppStore((s) => s.language);
+  const ui = (text: string) => getUiText(language, text);
   const [rows, setRows] = useState<ToolTestRow[]>(() =>
     TOOLS_CATALOG.map((t) => ({
       toolId: t.id,
@@ -715,12 +719,11 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
               className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to App</span>
+              <span>{ui("Back to App")}</span>
             </button>
             <div>
-              <h1 className="text-xl font-semibold">DropPDF Dev Self-Test Suite ({TOOL_COUNT} Tools)</h1>
-              <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
-                PASS: {passCount} · BEST-EFFORT: {bestEffortCount} · FAIL: {failCount}
+              <h1 className="text-xl font-semibold">{ui('DropPDF Dev Self-Test Suite')} ({TOOL_COUNT} {ui('Tools')})</h1>
+              <p className="text-xs text-[var(--color-text-muted)] tabular-nums"> {ui("PASS:")} {passCount} {ui("· BEST-EFFORT:")} {bestEffortCount} {ui("· FAIL:")} {failCount}
               </p>
             </div>
           </div>
@@ -749,15 +752,15 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
 
         {/* All-Tools Results Table */}
         <div className="win-card overflow-hidden">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-start border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]">
                 <th className="py-2.5 px-4 font-semibold">#</th>
-                <th className="py-2.5 px-4 font-semibold">Tool</th>
-                <th className="py-2.5 px-4 font-semibold">Status</th>
-                <th className="py-2.5 px-4 font-semibold text-right">Time</th>
-                <th className="py-2.5 px-4 font-semibold text-right">Output</th>
-                <th className="py-2.5 px-4 font-semibold">Details / Error</th>
+                <th className="py-2.5 px-4 font-semibold">{ui("Tool")}</th>
+                <th className="py-2.5 px-4 font-semibold">{ui("Status")}</th>
+                <th className="py-2.5 px-4 font-semibold text-end">{ui("Time")}</th>
+                <th className="py-2.5 px-4 font-semibold text-end">{ui("Output")}</th>
+                <th className="py-2.5 px-4 font-semibold">{ui("Details / Error")}</th>
               </tr>
             </thead>
             <tbody>
@@ -782,10 +785,10 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
                       <span>{r.status}</span>
                     </span>
                   </td>
-                  <td className="py-2 px-4 text-right tabular-nums">
+                  <td className="py-2 px-4 text-end tabular-nums">
                     {r.durationMs ? `${r.durationMs} ms` : '—'}
                   </td>
-                  <td className="py-2 px-4 text-right tabular-nums">
+                  <td className="py-2 px-4 text-end tabular-nums">
                     {r.outputBytes ? formatBytes(r.outputBytes) : '—'}
                   </td>
                   <td className="py-2 px-4 text-[var(--color-text-muted)]">{r.message || '—'}</td>
@@ -799,7 +802,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
         {benchLog.length > 0 && (
           <div className="win-card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">150-Page PDF Worker &amp; Lazy Thumbnail Benchmark</h2>
+              <h2 className="text-sm font-semibold">{ui("150-Page PDF Worker & Lazy Thumbnail Benchmark")}</h2>
               {benchRunning && (
                 <button
                   type="button"
@@ -807,7 +810,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
                   className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  <span>Abort</span>
+                  <span>{ui("Abort")}</span>
                 </button>
               )}
             </div>
@@ -831,7 +834,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
         <div className="win-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-[var(--color-border)]">
             <div>
-              <h2 className="text-sm font-semibold">Encode Toolkit Self-Test (/encode — website only)</h2>
+              <h2 className="text-sm font-semibold">{ui("Encode Toolkit Self-Test (/encode — website only)")}</h2>
               <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
                 {encodeRows.length > 0
                   ? `PASS: ${encodeRows.filter((r) => r.status === 'PASS').length} · FAIL: ${encodeRows.filter((r) => r.status === 'FAIL').length} (of ${encodeRows.length})`
@@ -849,14 +852,14 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
             </button>
           </div>
           {encodeRows.length > 0 && (
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-start border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]">
-                  <th className="py-2 px-4 font-semibold">Group</th>
-                  <th className="py-2 px-4 font-semibold">Sub-tool</th>
-                  <th className="py-2 px-4 font-semibold">Status</th>
-                  <th className="py-2 px-4 font-semibold text-right">Time</th>
-                  <th className="py-2 px-4 font-semibold">Details</th>
+                  <th className="py-2 px-4 font-semibold">{ui("Group")}</th>
+                  <th className="py-2 px-4 font-semibold">{ui("Sub-tool")}</th>
+                  <th className="py-2 px-4 font-semibold">{ui("Status")}</th>
+                  <th className="py-2 px-4 font-semibold text-end">{ui("Time")}</th>
+                  <th className="py-2 px-4 font-semibold">{ui("Details")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -874,7 +877,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
                         <span>{r.status}</span>
                       </span>
                     </td>
-                    <td className="py-1.5 px-4 text-right tabular-nums">{r.durationMs} ms</td>
+                    <td className="py-1.5 px-4 text-end tabular-nums">{r.durationMs} {ui("ms")}</td>
                     <td className="py-1.5 px-4 text-[var(--color-text-muted)]">{r.message}</td>
                   </tr>
                 ))}

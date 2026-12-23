@@ -90,7 +90,7 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
               aria-label={t.searchPlaceholder}
-              className="w-full rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] pl-10 pr-4 py-2.5 text-sm text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]"
+              className="w-full rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] ps-10 pe-4 py-2.5 text-sm text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]"
             />
           </div>
 

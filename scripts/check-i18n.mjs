@@ -5,6 +5,7 @@ import { TOOL_PAGE_CONTENT, getToolPageContent } from '../src/content/toolPages.
 import { getEncodeTranslations } from '../src/encode/encodeLocalization.ts';
 import { TOOLS_CATALOG } from '../src/engine/toolsCatalog.ts';
 import { loadLanguagePack } from '../src/i18n/translations.ts';
+import { ALL_UI_TEXT } from '../src/i18n/uiText.ts';
 
 /**
  * Validates that all six supported UI languages (en, hi, zh, es, fr, ar)
@@ -45,6 +46,36 @@ const identicalAllowList = new Set([
   'Python',
   'PHP',
   'Java',
+  'px',
+  'pt',
+  'ms',
+  'MB',
+  'DPI',
+  'px²',
+  'US Letter',
+  'Web / PWA',
+  'Windows (Setup .exe / .msi)',
+  'Linux (AppImage / .deb)',
+  'Hindi (hin)',
+  'Gujarati (guj)',
+  'Hindi — हिन्दी (hin)',
+  'Gujarati — ગુજરાતી (guj)',
+  'Type',
+  'Angle',
+  'Position',
+  'Notes',
+  'Documents',
+  'Diagnostics',
+  'Signature / Image',
+  'PNG (Transparent)',
+  'WebP (Alpha)',
+  'segments ·',
+  'pages)',
+  'Guide',
+  'Options',
+  'Menu',
+  'Table',
+  'Action',
 ]);
 
 function collectKeys(obj, prefix = '', out = new Map()) {
@@ -145,6 +176,14 @@ for (const lang of expectedLanguages) {
     getEncodeTranslations(lang),
     lang,
   );
+  for (const [uiKey, uiEntry] of Object.entries(ALL_UI_TEXT)) {
+    const val = uiEntry?.[lang];
+    if (typeof val !== 'string' || val.trim().length === 0) {
+      errors.push(`[${lang}] Missing/empty uiText value for: ${JSON.stringify(uiKey)}`);
+    } else if (val === uiKey && !identicalAllowList.has(uiKey)) {
+      errors.push(`[${lang}] English-identical uiText value: ${JSON.stringify(uiKey)}`);
+    }
+  }
 }
 
 for (const [key, val] of baseKeys.entries()) {

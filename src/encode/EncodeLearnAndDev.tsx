@@ -1,6 +1,7 @@
 import { Check, Copy, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { UiLanguage } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getEncodeText } from './encodeLocalization';
 import {
   explainBase64DecodeSteps,
@@ -299,11 +300,11 @@ export function EncodeLearnView({
           value={asciiQuery}
           onChange={(e) => setAsciiQuery(e.target.value)}
           placeholder={tx('Search decimal, hex, char, or control...')}
-          className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-xs text-[var(--color-text)]"
+          className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] ps-9 pe-3 py-2 text-xs text-[var(--color-text)]"
         />
       </div>
       <div className="max-h-[460px] overflow-auto rounded-xl border border-[var(--color-border)]">
-        <table className="w-full text-left text-xs border-collapse">
+        <table className="w-full text-start text-xs border-collapse">
           <thead className="sticky top-0 bg-[var(--color-surface-muted)] text-[var(--color-text-muted)] border-b border-[var(--color-border)]">
             <tr>
               <th className="px-3 py-2 font-semibold">{tx('Dec')}</th>
@@ -341,7 +342,7 @@ export function EncodeDevView({ toolId, language }: { toolId: string; language: 
         <div className="space-y-2">
           <h2 className="text-xl font-bold text-[var(--color-text)]">{tx('Data URI Guide & Common Mistakes')}</h2>
           <p className="text-sm text-[var(--color-text-muted)]">
-            A Data URI embeds a small file directly inside a URL string using the syntax below:
+            {getUiText(language, 'A Data URI embeds a small file directly inside a URL string using the syntax below:')}
           </p>
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 font-mono text-xs text-[var(--color-text)]">
             {DATA_URI_GUIDE.syntax}
@@ -350,7 +351,7 @@ export function EncodeDevView({ toolId, language }: { toolId: string; language: 
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Common MIME types')}</h3>
           <div className="rounded-xl border border-[var(--color-border)] overflow-hidden">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-start text-xs border-collapse">
               <tbody className="divide-y divide-[var(--color-border)]/70">
                 {DATA_URI_GUIDE.mimeTypes.map((m) => (
                   <tr key={m.type} className="bg-[var(--color-surface)]">
@@ -364,7 +365,7 @@ export function EncodeDevView({ toolId, language }: { toolId: string; language: 
         </div>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Practical size limits')}</h3>
-          <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--color-text-muted)]">
+          <ul className="list-disc ps-5 space-y-1 text-xs text-[var(--color-text-muted)]">
             {DATA_URI_GUIDE.sizeLimits.map((s) => (
               <li key={s}>{s}</li>
             ))}
