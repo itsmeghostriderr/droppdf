@@ -41,15 +41,24 @@ export interface ReleaseAssetSizes {
   debBytes: number | null;
 }
 
+export interface ReleaseAssetDigests {
+  exeSha256: string | null;
+  msiSha256: string | null;
+  appImageSha256: string | null;
+  debSha256: string | null;
+}
+
 export interface LatestReleaseInfo {
   version: string;
   publishedAt: string;
   assets: ReleaseAssetSizes;
+  digests: ReleaseAssetDigests;
 }
 
 interface GitHubReleaseAssetApi {
   name?: string;
   size?: number;
+  digest?: string | null;
 }
 
 interface GitHubReleaseApiResponse {
@@ -116,16 +125,52 @@ export function matchReleaseAssets(assets: GitHubReleaseAssetApi[] = []): Releas
   };
 }
 
+export function normalizeSha256Digest(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return null;
+  const hex = trimmed.startsWith('sha256:') ? trimmed.slice('sha256:'.length).trim() : trimmed;
+  return /^[0-9a-f]{64}$/.test(hex) ? hex : null;
+}
+
+export function matchReleaseDigests(assets: GitHubReleaseAssetApi[] = []): ReleaseAssetDigests {
+  const findDigestByExt = (ext: string, preferredName?: string): string | null => {
+    const lowerExt = ext.toLowerCase();
+    if (preferredName) {
+      const exact = assets.find(
+        (a) => a.name?.toLowerCase() === preferredName.toLowerCase(),
+      );
+      if (exact) {
+        const parsed = normalizeSha256Digest(exact.digest);
+        if (parsed) return parsed;
+      }
+    }
+    const fallback = assets.find(
+      (a) => a.name?.toLowerCase().endsWith(lowerExt) && normalizeSha256Digest(a.digest) !== null,
+    );
+    return fallback ? normalizeSha256Digest(fallback.digest) : null;
+  };
+
+  return {
+    exeSha256: findDigestByExt('.exe', 'DropPDF-Setup.exe'),
+    msiSha256: findDigestByExt('.msi', 'DropPDF-Setup.msi'),
+    appImageSha256: findDigestByExt('.AppImage', 'DropPDF.AppImage'),
+    debSha256: findDigestByExt('.deb', 'DropPDF.deb'),
+  };
+}
+
 export function parseLatestReleasePayload(data: unknown): LatestReleaseInfo | null {
   if (!data || typeof data !== 'object') return null;
   const raw = data as GitHubReleaseApiResponse;
   const version = (raw.tag_name || raw.name || '').trim();
   if (!version) return null;
+  const assets = Array.isArray(raw.assets) ? raw.assets : [];
 
   return {
     version,
     publishedAt: raw.published_at || '',
-    assets: matchReleaseAssets(Array.isArray(raw.assets) ? raw.assets : []),
+    assets: matchReleaseAssets(assets),
+    digests: matchReleaseDigests(assets),
   };
 }
 

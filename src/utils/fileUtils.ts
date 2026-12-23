@@ -7,6 +7,11 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+export function stripExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
 export async function filesToEngineInputs(fileList: File[] | FileList): Promise<EngineFileInput[]> {
   const arr = Array.from(fileList);
   const results: EngineFileInput[] = [];

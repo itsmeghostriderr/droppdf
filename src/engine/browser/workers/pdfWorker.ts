@@ -1,3 +1,4 @@
+import { formatFriendlyWorkerError } from '../../../config/fileLimits';
 import type {
   AnnotateOptions,
   DeletePagesOptions,
@@ -143,7 +144,9 @@ self.onmessage = async (event: MessageEvent<WorkerInboundMessage>) => {
     self.postMessage(msg);
   } catch (err) {
     const isAbort = err instanceof DOMException && err.name === 'AbortError';
-    const message = err instanceof Error ? err.message : 'PDF operation failed.';
+    const message = isAbort
+      ? err.message
+      : formatFriendlyWorkerError(err);
     const msg: WorkerOutboundMessage = {
       type: 'error',
       jobId: data.jobId,

@@ -1,8 +1,8 @@
 import { Compass, Download, FolderUp, Search } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { TOOL_CATEGORIES, TOOLS_CATALOG } from '../engine/toolsCatalog';
+import { TOOL_CATEGORIES, TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolCategory } from '../engine/types';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { filesToEngineInputs, formatBytes } from '../utils/fileUtils';
@@ -14,7 +14,7 @@ export function HomeDashboard() {
   const results = useAppStore((s) => s.results);
   const setResultsOpen = useAppStore((s) => s.setResultsOpen);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
 
   const [selectedCat, setSelectedCat] = useState<'all' | ToolCategory>('all');
   const [query, setQuery] = useState('');
@@ -99,7 +99,7 @@ export function HomeDashboard() {
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            All (22)
+            All ({TOOL_COUNT})
           </button>
           {TOOL_CATEGORIES.map((cat) => (
             <button

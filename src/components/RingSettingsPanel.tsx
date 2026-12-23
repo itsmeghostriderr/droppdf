@@ -23,6 +23,7 @@ import {
   reorderRingTools,
   RING_MAX_SEGMENTS,
   RING_SIZE_RADII,
+  type ImageConvertTargetSetting,
   type RingDiagnostics,
   type RingFileGroup,
   type RingPresetId,
@@ -30,11 +31,21 @@ import {
   type RingSizePreset,
   type RingToolKey,
   type RingTriggerMode,
+  getEffectiveToolInputMode,
   toggleRingToolInGroup,
 } from '../config/ringSettings';
+import {
+  canRunToolWithDefaults,
+  MULTI_FILE_EXTRA_OPTIONS,
+  type MultiFileRuleKey,
+  type RingToolInputMode,
+} from '../config/ringTools';
 import { APP_VERSION } from '../config/releases';
+import { getTranslations } from '../i18n/translations';
+import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
+import { SupportButton } from './SupportModal';
 import { ToolIcon } from './ToolIcon';
 
 const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [
@@ -123,6 +134,8 @@ export function RingSettingsPanel({
   onSimulateRing?: (settings: RingSettings, group: RingFileGroup) => void;
 }) {
   const platform = getPlatform();
+  const language = useAppStore((s) => s.language);
+  const t = getTranslations(language);
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [activeGroup, setActiveGroup] = useState<RingFileGroup>('pdf');
@@ -562,6 +575,211 @@ export function RingSettingsPanel({
             ringSize={settings.ringSize}
           />
         </div>
+
+        {/* Image Convert Target settings (shown under Images tab) */}
+        {activeGroup === 'image' && (
+          <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-3.5 space-y-3">
+            <span className="block text-xs font-semibold text-[var(--color-text)]">
+              {t.ringExtra.convertImagesTo}
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: 'png', label: 'PNG' },
+                  { id: 'jpg', label: 'JPG' },
+                  { id: 'webp', label: 'WebP' },
+                  { id: 'ask', label: t.ringExtra.askEachTime },
+                ] as { id: ImageConvertTargetSetting; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => commitSettings({ ...settings, imageConvertTarget: opt.id })}
+                  className={`rounded-[8px] border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                    settings.imageConvertTarget === opt.id
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
+                  <span>{t.ringExtra.qualityLabel}</span>
+                  <span className="tabular-nums font-medium">{settings.imageConvertQuality}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={settings.imageConvertQuality}
+                  onChange={(e) =>
+                    commitSettings({ ...settings, imageConvertQuality: Number(e.target.value) })
+                  }
+                  className="w-full accent-[var(--color-primary)]"
+                />
+              </div>
+              <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text)]">
+                <span>{t.ringExtra.jpgBgLabel}</span>
+                <input
+                  type="color"
+                  value={settings.imageConvertJpgBg}
+                  onChange={(e) =>
+                    commitSettings({ ...settings, imageConvertJpgBg: e.target.value })
+                  }
+                  className="h-7 w-10 rounded border border-[var(--color-border)] bg-[var(--color-surface)] cursor-pointer"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Popover Behavior, Remember Last Options & Per-Tool Input Mode */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <span className="block text-xs font-semibold text-[var(--color-text)]">
+              {t.ringExtra.rememberLastOptions}
+            </span>
+            <span className="block text-[11px] text-[var(--color-text-muted)]">
+              {t.ringExtra.rememberNeverPasswords}
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.rememberLastOptions}
+            onChange={(e) =>
+              commitSettings({ ...settings, rememberLastOptions: e.target.checked })
+            }
+            className="h-4 w-4 accent-[var(--color-primary)] cursor-pointer"
+          />
+        </label>
+
+        <div className="pt-2 border-t border-[var(--color-border)] space-y-2">
+          <h3 className="text-xs font-semibold text-[var(--color-text)]">
+            {t.ringExtra.inputModeTitle}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(
+              [
+                'protect',
+                'unlock',
+                'split',
+                'deletePages',
+                'rotate',
+                'compress',
+                'watermark',
+                'imageResize',
+                'imageConvert',
+                'imageCompress',
+              ] as RingToolKey[]
+            ).map((tid) => {
+              const meta = getRingToolMeta(tid);
+              const mode = getEffectiveToolInputMode(settings, tid);
+              const allowDefaults = canRunToolWithDefaults(tid);
+              return (
+                <div
+                  key={tid}
+                  className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--color-border)] px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-medium text-[var(--color-text)] truncate">
+                    {meta?.name || tid}
+                  </span>
+                  <select
+                    value={mode}
+                    onChange={(e) =>
+                      commitSettings({
+                        ...settings,
+                        toolInputModes: {
+                          ...settings.toolInputModes,
+                          [tid]: e.target.value as RingToolInputMode,
+                        },
+                      })
+                    }
+                    className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 text-[11px] text-[var(--color-text)]"
+                  >
+                    <option value="quick">{t.ringExtra.modeQuick}</option>
+                    <option value="open-in-app">{t.ringExtra.modeOpenInApp}</option>
+                    {allowDefaults && (
+                      <option value="defaults">{t.ringExtra.modeDefaults}</option>
+                    )}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Multi-file Selection Rules */}
+      <div className="rounded-[12px] border border-[var(--color-border)] p-4 space-y-3">
+        <h3 className="text-xs font-semibold text-[var(--color-text)]">
+          {t.ringExtra.multiFileTitle}
+        </h3>
+        <div className="space-y-2.5">
+          {(
+            [
+              { key: 'pdfs', label: t.ringExtra.multiPdfs },
+              { key: 'images', label: t.ringExtra.multiImages },
+              { key: 'mixed', label: t.ringExtra.multiMixed },
+              { key: 'office', label: t.ringExtra.multiOffice },
+            ] as { key: MultiFileRuleKey; label: string }[]
+          ).map(({ key, label }) => {
+            const currentRule = settings.multiFileRules[key];
+            const options = MULTI_FILE_EXTRA_OPTIONS[key];
+            return (
+              <div
+                key={key}
+                className="rounded-[9px] border border-[var(--color-border)] p-2.5 space-y-1.5"
+              >
+                <span className="block text-[11px] font-semibold text-[var(--color-text)]">
+                  {label}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {options.map((tid) => {
+                    const checked = currentRule.includes(tid);
+                    const meta = getRingToolMeta(tid);
+                    return (
+                      <label
+                        key={tid}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] cursor-pointer ${
+                          checked
+                            ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10 text-[var(--color-text)] font-medium'
+                            : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? Array.from(new Set([...currentRule, tid]))
+                              : currentRule.filter((x) => x !== tid);
+                            if (next.length === 0) return;
+                            commitSettings({
+                              ...settings,
+                              multiFileRules: {
+                                ...settings.multiFileRules,
+                                [key]: next,
+                              },
+                            });
+                          }}
+                          className="h-3 w-3 accent-[var(--color-primary)]"
+                        />
+                        <span>{meta?.shortName || tid}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Output, Tray & Hotkey Preferences */}
@@ -764,6 +982,74 @@ export function RingSettingsPanel({
             <span className="font-semibold text-[var(--color-text)]">Input device note: </span>
             <span>{diagnostics?.inputDeviceNote || 'Not available'}</span>
           </div>
+          {diagnostics && (
+            <>
+              <div className="pt-1.5 mt-1.5 border-t border-[var(--color-border)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Drag enter: </span>
+                  {diagnostics.dragEnterCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Over: </span>
+                  {diagnostics.dragOverCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Leave: </span>
+                  {diagnostics.dragLeaveCount ?? 0}
+                </span>
+                <span>
+                  <span className="font-semibold text-[var(--color-text)]">Drop: </span>
+                  {diagnostics.dragDropCount ?? 0}
+                </span>
+              </div>
+              <div className="tabular-nums">
+                <span className="font-semibold text-[var(--color-text)]">Last raw / CSS pos: </span>
+                <span>
+                  {diagnostics.lastRawPos
+                    ? `${Math.round(diagnostics.lastRawPos[0])}, ${Math.round(diagnostics.lastRawPos[1])} px`
+                    : '—'}{' '}
+                  /{' '}
+                  {diagnostics.lastConvertedPos
+                    ? `${Math.round(diagnostics.lastConvertedPos[0])}, ${Math.round(diagnostics.lastConvertedPos[1])} css`
+                    : '—'}
+                  {diagnostics.lastScaleFactor ? ` (scale ${diagnostics.lastScaleFactor})` : ''}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-[var(--color-text)]">Last highlighted segment: </span>
+                <span>{diagnostics.lastHighlightedSegment || 'None'}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-[var(--color-text)]">Last dropped tool: </span>
+                <span>
+                  {diagnostics.lastDroppedTool || 'None'}
+                  {diagnostics.lastDropResult ? ` · ${diagnostics.lastDropResult}` : ''}
+                </span>
+              </div>
+              <div className="pt-1.5 mt-1.5 border-t border-[var(--color-border)] space-y-1">
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.popoverStateLabel}: </span>
+                  <span>{diagnostics.popoverState || 'idle'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.focusResultLabel}: </span>
+                  <span>{diagnostics.focusResult || '—'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.lastOptionNamesLabel}: </span>
+                  <span>
+                    {diagnostics.lastToolOptionNames && diagnostics.lastToolOptionNames.length > 0
+                      ? diagnostics.lastToolOptionNames.join(', ')
+                      : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-[var(--color-text)]">{t.ringExtra.lastOpenInAppLabel}: </span>
+                  <span>{diagnostics.lastOpenInApp || '—'}</span>
+                </div>
+              </div>
+            </>
+          )}
           {diagnostics?.lastError && (
             <div className="text-red-600 dark:text-red-400">
               <span className="font-semibold">Last error: </span>
@@ -805,22 +1091,25 @@ export function AboutSafetyPanel() {
           <span>About Windows SmartScreen &amp; Antivirus Notices</span>
         </div>
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-          DropPDF is open-source software and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
+          DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an &ldquo;Unknown publisher&rdquo; notice on first launch or flag global mouse drag hooks until signed.
         </p>
       </div>
 
-      <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex items-center justify-between text-xs">
+      <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
           <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)]" />
           <span>100% Offline • Local Processing</span>
         </span>
-        <div className="text-right">
-          <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
-          {isUpdateAvailable && (
-            <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-              New version v{latestVersion} available
-            </p>
-          )}
+        <div className="flex items-center gap-3">
+          <SupportButton variant="outline" />
+          <div className="text-right">
+            <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
+            {isUpdateAvailable && (
+              <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                New version v{latestVersion} available
+              </p>
+            )}
+          </div>
         </div>
       </div>
     </div>

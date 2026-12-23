@@ -18,8 +18,8 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        registerType: 'prompt',
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'offline.html'],
         manifest: {
           id: '/',
           name: 'DropPDF — Local PDF & Image Toolkit',
@@ -28,7 +28,7 @@ export default defineConfig(() => {
           theme_color: '#0F9D8A',
           background_color: '#F3F7F6',
           display: 'standalone',
-          start_url: '/',
+          start_url: '/app',
           scope: '/',
           icons: [
             {
@@ -53,7 +53,19 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,wasm,gz,json,pfb}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,wasm,gz,json,pfb,ttf}'],
+          globIgnores: ['**/encode*.js', '**/encode*.css', '**/Encode*.js', '**/Encode*.css', '**/404.html', '**/og-default.png'],
+          navigateFallbackAllowlist: [/^\/app(\/|$)/, /^\/selftest(\/|$)/, /^\/simulate-ring(\/|$)/],
+          navigateFallbackDenylist: [
+            /^\/encode(\/|$)/,
+            /^\/api(\/|$)/,
+            /^\/assets\//,
+            /^\/wasm\//,
+            /^\/tesseract\//,
+            /^\/bg-removal\//,
+            /^\/pdfjs\//,
+            /\/[^/?]+\.[^/]+$/,
+          ],
         },
         devOptions: {
           enabled: true,

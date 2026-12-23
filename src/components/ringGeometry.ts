@@ -109,3 +109,21 @@ export function isPointInRingCenterHub(
   const dist = Math.hypot(pointer.x - ringCenter.x, pointer.y - ringCenter.y);
   return dist <= RING_CENTER_HUB_RADIUS * scale;
 }
+
+/**
+ * Converts physical pixel coordinates (such as Tauri v2 DragDropEvent positions)
+ * into CSS/logical pixels using the window scale factor / devicePixelRatio.
+ */
+export function convertPhysicalToCssPoint(
+  raw: { x: number; y: number },
+  scaleFactor?: number,
+): { x: number; y: number } {
+  const safeScale =
+    typeof scaleFactor === 'number' && Number.isFinite(scaleFactor) && scaleFactor > 0
+      ? scaleFactor
+      : 1;
+  return {
+    x: raw.x / safeScale,
+    y: raw.y / safeScale,
+  };
+}

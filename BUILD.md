@@ -42,7 +42,7 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
 
 ---
 
-## 3. Manual Test Checklist (All 22 Tools)
+## 3. Manual Test Checklist (All 23 Tools)
 
 1. **Merge PDFs**: Drop 2+ PDFs, reorder with arrows, run -> verify combined page count.
 2. **Split PDF**: Test `Ranges` (`1-2`), `Select` (thumbnail clicks), and `Every Page` (ZIP download).
@@ -65,7 +65,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
 19. **Flatten PDF**: Drop fillable PDF -> verify fields are baked cleanly.
 20. **Sign & Annotate**: Draw or upload signature, add text stamp & highlight, click page to place -> verify baked PDF.
 21. **Image Utilities**: Test Resize, Compress, Convert (PNG/JPG/WebP), and EXIF/GPS strip.
-22. **Remove Background**: Drop photo -> verify transparent PNG output on checkerboard preview offline.
+22. **Remove Background**: Drop photo -> pick Fast/Balanced/High quality, test live mask sliders (threshold, feather, edge shift, fill holes, remove specks, defringe), Restore/Erase brushes + undo/redo + Before/After slider, export PNG/WebP/JPG.
+23. **Base64 Converter**: Encode any file to plain / data URI / wrapped 76-char / URL-safe Base64; decode plain/data URI/URL-safe back to binary and verify magic-byte MIME/extension detection & preview.
 
 ---
 
@@ -90,8 +91,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.8_x64_en-US.msi`
-   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.8_x64-setup.exe`
+   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.7_x64_en-US.msi`
+   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.7_x64-setup.exe`
 
 ### B. Linux (`.AppImage` and `.deb`)
 1. Install Rust:
@@ -111,8 +112,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.8_amd64.AppImage`
-   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.8_amd64.deb`
+   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.7_amd64.AppImage`
+   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.7_amd64.deb`
 
 ---
 
@@ -148,7 +149,7 @@ Run every step on a real Windows 10/11 desktop after installing `DropPDF-Setup.e
 2. In GitHub: **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Run:
    ```bash
-   git tag v0.1.8 && git push origin v0.1.8
+   git tag v0.1.7 && git push origin v0.1.7
    ```
 4. Wait for the Actions run to finish; the release is published automatically with `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 5. Host the website (Vercel recommended — see Section 9; or Cloudflare Pages / Netlify / GitHub Pages using `public/_redirects` and `public/404.html`).
@@ -167,14 +168,41 @@ DropPDF includes `vercel.json` at the repository root configured for the static 
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
    - **Node.js Version**: `22.x` (automatically selected from `package.json` `"engines": { "node": ">=22.13.0" }`)
-3. **Optional Environment Variable**: In **Project Settings -> Environment Variables**, add `VITE_GITHUB_REPO` (e.g. `itsmeghostriderr/droppdf`) if you fork or rename the repository and want to override `src/config/releases.ts` without editing code.
-4. Click **Deploy**.
-5. **Automatic Deployments**:
+3. **Domain configuration**: To change the domain, edit `siteUrl` in `src/config/site.json`, commit and push.
+4. **Optional Environment Variable**: In **Project Settings -> Environment Variables**, add `VITE_GITHUB_REPO` (e.g. `itsmeghostriderr/droppdf`) if you fork or rename the repository and want to override `src/config/releases.ts` without editing code.
+5. Click **Deploy**.
+6. **Automatic Deployments**:
    - Every push to `main` automatically deploys to **Production**.
    - Pushes to any other branch or pull request automatically create isolated **Preview** deployments.
    - `vercel.json` defines an `ignoreCommand` that skips redundant Vercel builds whenever a commit only edits `src-tauri/`, `.github/`, `BUILD.md`, `README.md`, or `LICENSE`.
-6. After deploy, verify:
-   - `/` loads the landing page and `/app`, `/simulate-ring`, `/selftest` survive hard refresh cleanly.
+7. After deploy, verify:
+   - `/` loads the landing page and `/tools/*`, `/docs`, `/download`, `/encode/*`, `/app`, `/simulate-ring`, `/selftest` survive hard refresh cleanly, and unknown paths return a real HTTP 404.
    - `/sw.js` serves with `Cache-Control: no-cache` and `Service-Worker-Allowed: /`, `/wasm/*.wasm` and `/assets/*.wasm` serve with `Content-Type: application/wasm`, and Settings -> Offline Status confirms precached assets work offline.
 
+---
 
+## 10. Deploying on Cloudflare (Workers static assets)
+
+DropPDF includes `wrangler.jsonc`, `public/_redirects`, and `public/_headers` for hosting on **Cloudflare Workers static assets** (no Rust, `cargo`, or Tauri required).
+
+- **Build command**: `npm install && npm run build`
+- **Deploy command**: `npx wrangler deploy`
+- **Environment variable**: `NODE_VERSION=22`
+- **Worker name**: The Worker name in Cloudflare must equal `"name"` in `wrangler.jsonc` (currently `"droppdf"`).
+- **Output folder**: Configured in `wrangler.jsonc` under `assets.directory` (`"./dist"`), with `not_found_handling: "404-page"`.
+- **Changing the site address**: Edit only `siteUrl` in `src/config/site.json`, then rebuild and redeploy.
+- **Worker & static serving rule**: `wrangler.jsonc` sets `"main": "worker/index.ts"`, `"assets.binding": "ASSETS"`, and `"run_worker_first": ["/api/*"]`. Only `/api/*` requests hit the Worker; all static pages, JS, CSS, WASM, OCR packs, and fonts continue bypassing the Worker and stay free and unlimited.
+- **Tamper-protected settings cookie (`SETTINGS_SECRET`)**:
+  - The Worker exposes `GET /api/settings` and `POST /api/settings`, storing theme, language, `autoDownload`, and `autoUseResultAsCurrent` in an HMAC-SHA256-signed `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=31536000` cookie (`droppdf_settings`).
+  - Set the secret once in Cloudflare before testing Save in Settings (minimum 16 chars; 32+ random bytes recommended):
+    ```bash
+    openssl rand -base64 32 | npx wrangler secret put SETTINGS_SECRET
+    ```
+  - Never commit or hardcode `SETTINGS_SECRET`. Without it, `GET /api/settings` returns default settings and `POST /api/settings` returns HTTP `503`.
+- **Hosting limits & project size guard**:
+  - Cloudflare's free plan limits are **25 MiB per file** and **20,000 files**.
+  - This project enforces a **24 MiB per file** safety limit (with warnings starting at **23 MiB** and **15,000 files**). Thresholds live in `scripts/dist-limits.json`.
+  - `scripts/check-dist.mjs` runs automatically before every build (`prebuild` checks `public/`) and after every build (`postbuild` checks `dist/`), and can be run manually with `npm run check:dist`.
+  - It prints the file count, total size, and the 10 largest files, warns on files between 23 MiB and 24 MiB or missing expected `dist` files (`index.html`, `404.html`, `robots.txt`, `sitemap.xml`, `ads.txt`, `_redirects`, `_headers`), and fails with exit code `1` if any file exceeds 24 MiB or if the total file count reaches 20,000.
+  - Because `src-tauri/tauri.conf.json` calls `npm run build` with no separate desktop build mode, the guard runs on every build.
+  - **When the size guard fails**, check the printed source hint and fix it by: using a smaller variant of that package, keeping the previous package version, splitting the file into chunks of 24 MiB or smaller, or serving it from separate storage.

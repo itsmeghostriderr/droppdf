@@ -9,14 +9,14 @@ Files never leave your device. Every operation runs locally inside Web Workers a
 
 ## Features
 
-- **Radial Drop Ring & `Ctrl+Shift+D`**: Drag any PDF, image, or Office document onto the window to summon a radial tool ring right at your pointer, or use the full 22-tool grid.
-- **22 Local Tools**:
+- **Radial Drop Ring & `Ctrl+Shift+D`**: Drag any PDF, image, or Office document onto the window to summon a radial tool ring right at your pointer, or use the full 23-tool grid.
+- **23 Local Tools**:
   - **Organize**: Merge, Split, Rotate, Reorder, Delete Pages, Compress (never inflates files)
-  - **Convert from PDF**: PDF to Images, Extract Text, OCR (Searchable PDF in English/Hindi/Gujarati), PDF to Word (`.docx`), PDF to Excel (`.xlsx`)
+  - **Convert from PDF**: PDF to Images, Extract Text, OCR (Searchable PDF in English/Hindi/Gujarati), PDF to Word (`.docx`), PDF to Excel (`.xlsx`), Base64 Converter (any file `<->` Base64 / data URI)
   - **Convert to PDF**: Images to PDF, Office to PDF (`.docx`/`.xlsx`/`.csv`/`.txt`)
   - **Edit & Secure**: Lossless AES-256 Add/Remove Password (`qpdf-wasm`), Watermark, Page Numbers, Metadata Editor, Flatten, Sign & Annotate
-  - **Images**: Resize/Compress/Convert/EXIF Strip, Local Background Removal (PNG cutout)
-- **Zero Telemetry**: No analytics, no cookies, no user accounts, no runtime CDNs.
+  - **Images**: Resize/Compress/Convert/EXIF Strip, Local Background Removal (quality presets, full-res mask controls, Restore/Erase brushes, PNG/WebP/JPG export)
+- **Zero Telemetry**: No analytics, no cookies, no user accounts, no runtime CDNs (optional larger background-removal models download only on demand).
 
 ---
 
@@ -28,7 +28,7 @@ Follow these steps to publish automated Windows & Linux installers and host the 
 2. On GitHub, open **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Create and push a release tag:
    ```bash
-   git tag v0.1.8 && git push origin v0.1.8
+   git tag v0.1.7 && git push origin v0.1.7
    ```
 4. Wait for the **Release Desktop Installers** Actions run to finish; the GitHub Release and stable installer downloads (`DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, `DropPDF.deb`) are published automatically.
 5. Host the website (Cloudflare Pages / Netlify / GitHub Pages):

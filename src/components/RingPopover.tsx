@@ -1,0 +1,733 @@
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Lock,
+  Unlock,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { RingToolKey } from '../config/ringSettings';
+import type { CompressionLevel, OcrLanguage } from '../engine/types';
+import { formatBytes } from '../utils/fileUtils';
+import {
+  computeResizeDimensions,
+  parsePageRangeSpec,
+  type ResizeMode,
+  validateProtectPasswords,
+  validateUnlockPassword,
+} from '../utils/ringHelpers';
+
+export interface RingPopoverValues {
+  // Protect / Unlock (never saved!)
+  password: string;
+  confirmPassword: string;
+  allowPrint: boolean;
+  allowCopy: boolean;
+  allowModify: boolean;
+  // Split / Delete / Rotate
+  splitRanges: string;
+  splitMode: 'ranges' | 'per-range' | 'every-page';
+  rotateAngle: 90 | 180 | 270;
+  rotatePages: string;
+  // Compress
+  compressLevel: CompressionLevel;
+  // Watermark
+  watermarkText: string;
+  watermarkOpacity: number;
+  // OCR
+  ocrLang: OcrLanguage;
+  // Image Convert / Compress
+  imgFormat: 'png' | 'jpg' | 'webp';
+  imgQuality: number;
+  // Image Resize
+  resizeMode: ResizeMode;
+  resizeValue: string;
+  resizeSecondaryValue: string;
+  keepAspectRatio: boolean;
+  allowEnlarge: boolean;
+  // Merge
+  mergePaths: string[];
+  mergeOutputName: string;
+}
+
+export interface RingPopoverProps {
+  toolId: RingToolKey;
+  title: string;
+  files: string[];
+  pdfPageCount: number | null;
+  imageMeta: { width: number; height: number; bytes: number; name: string } | null;
+  values: RingPopoverValues;
+  running: boolean;
+  progressText: string | null;
+  errorMsg: string | null;
+  onChange: (patch: Partial<RingPopoverValues>) => void;
+  onRun: (override?: Partial<RingPopoverValues>) => void;
+  onOpenInApp: () => void;
+  onClose: () => void;
+  onActivity: () => void;
+}
+
+function fileNameOf(p: string): string {
+  return p.split(/[\\/]/).pop() || p;
+}
+
+export function RingPopover({
+  toolId,
+  title,
+  files,
+  pdfPageCount,
+  imageMeta,
+  values,
+  running,
+  progressText,
+  errorMsg,
+  onChange,
+  onRun,
+  onOpenInApp,
+  onClose,
+  onActivity,
+}: RingPopoverProps) {
+  const [showPwd, setShowPwd] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+
+  const primaryName = files.length > 0 ? fileNameOf(files[0]) : '';
+  const displayFileLabel =
+    files.length > 1 ? `${files.length} files (${primaryName}, ...)` : primaryName;
+
+  const update = (patch: Partial<RingPopoverValues>) => {
+    onActivity();
+    onChange(patch);
+  };
+
+  const pwdValidation = useMemo(() => {
+    if (toolId === 'protect') {
+      return validateProtectPasswords(values.password, values.confirmPassword);
+    }
+    if (toolId === 'unlock') {
+      return validateUnlockPassword(values.password);
+    }
+    return { valid: true, error: null };
+  }, [toolId, values.password, values.confirmPassword]);
+
+  const pageValidation = useMemo(() => {
+    if (toolId === 'split' && values.splitMode === 'every-page') {
+      return { valid: true, error: null, normalized: '' };
+    }
+    if (toolId === 'split' || toolId === 'deletePages') {
+      return parsePageRangeSpec(values.splitRanges, pdfPageCount ?? undefined);
+    }
+    if (toolId === 'rotate') {
+      const rp = values.rotatePages.trim().toLowerCase();
+      if (!rp || rp === 'all') return { valid: true, error: null, normalized: 'all' };
+      return parsePageRangeSpec(values.rotatePages, pdfPageCount ?? undefined);
+    }
+    return { valid: true, error: null, normalized: '' };
+  }, [toolId, values.splitMode, values.splitRanges, values.rotatePages, pdfPageCount]);
+
+  const resizePreview = useMemo(() => {
+    if (toolId !== 'imageResize' || !imageMeta) return null;
+    return computeResizeDimensions({
+      origWidth: imageMeta.width,
+      origHeight: imageMeta.height,
+      mode: values.resizeMode,
+      valueRaw: values.resizeValue,
+      secondaryValueRaw: values.resizeSecondaryValue,
+      keepAspectRatio: values.keepAspectRatio,
+      allowEnlarge: values.allowEnlarge,
+      origBytes: imageMeta.bytes,
+      fileName: imageMeta.name,
+    });
+  }, [toolId, imageMeta, values.resizeMode, values.resizeValue, values.resizeSecondaryValue, values.keepAspectRatio, values.allowEnlarge]);
+
+  const canRun = useMemo(() => {
+    if (running) return false;
+    if (toolId === 'protect' || toolId === 'unlock') return pwdValidation.valid;
+    if (toolId === 'split' || toolId === 'deletePages' || toolId === 'rotate') {
+      return pageValidation.valid;
+    }
+    if (toolId === 'imageResize') {
+      if (!values.resizeValue.trim()) return false;
+      if (resizePreview && (!resizePreview.valid || resizePreview.isSameSize)) return false;
+    }
+    if (toolId === 'watermark' && !values.watermarkText.trim()) return false;
+    return true;
+  }, [running, toolId, pwdValidation.valid, pageValidation.valid, values.resizeValue, values.watermarkText, resizePreview]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    onActivity();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === 'Enter' && !e.shiftKey && canRun) {
+      e.preventDefault();
+      onRun();
+    }
+  };
+
+  const moveMergeItem = (from: number, to: number) => {
+    const list = [...values.mergePaths];
+    if (from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return;
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item);
+    update({ mergePaths: list });
+  };
+
+  return (
+    <div
+      className="win-card win-glass w-full max-w-[360px] p-4 shadow-2xl space-y-3 border border-[var(--color-border)]"
+      onKeyDown={handleKeyDown}
+      onMouseMove={onActivity}
+      role="dialog"
+      aria-label={title}
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{title}</h3>
+          {displayFileLabel && (
+            <p className="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
+              {displayFileLabel}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer shrink-0"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Protect PDF */}
+      {toolId === 'protect' && (
+        <div className="space-y-2.5">
+          <div className="relative">
+            <input
+              type={showPwd ? 'text' : 'password'}
+              autoFocus
+              value={values.password}
+              onChange={(e) => update({ password: e.target.value })}
+              placeholder="New password"
+              autoComplete="new-password"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pr-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPwd((s) => !s)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+              aria-label={showPwd ? 'Hide password' : 'Show password'}
+            >
+              {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+          <input
+            type={showPwd ? 'text' : 'password'}
+            value={values.confirmPassword}
+            onChange={(e) => update({ confirmPassword: e.target.value })}
+            placeholder="Confirm password"
+            autoComplete="new-password"
+            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+          />
+          {!pwdValidation.valid && (values.password || values.confirmPassword) && (
+            <p className="text-[11px] text-red-600 dark:text-red-400">{pwdValidation.error}</p>
+          )}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((m) => !m)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+          >
+            {moreOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            <span>More options (AES-256 permissions)</span>
+          </button>
+          {moreOpen && (
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-2.5 space-y-1.5 text-[11px] text-[var(--color-text)]">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={values.allowPrint}
+                  onChange={(e) => update({ allowPrint: e.target.checked })}
+                  className="accent-[var(--color-primary)]"
+                />
+                <span>Allow printing</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={values.allowCopy}
+                  onChange={(e) => update({ allowCopy: e.target.checked })}
+                  className="accent-[var(--color-primary)]"
+                />
+                <span>Allow copying text &amp; images</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={values.allowModify}
+                  onChange={(e) => update({ allowModify: e.target.checked })}
+                  className="accent-[var(--color-primary)]"
+                />
+                <span>Allow modifying pages</span>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Remove Password */}
+      {toolId === 'unlock' && (
+        <div className="space-y-2">
+          <div className="relative">
+            <input
+              type={showPwd ? 'text' : 'password'}
+              autoFocus
+              value={values.password}
+              onChange={(e) => update({ password: e.target.value })}
+              placeholder="Enter PDF password"
+              autoComplete="off"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pr-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPwd((s) => !s)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+              aria-label={showPwd ? 'Hide password' : 'Show password'}
+            >
+              {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Split & Delete Pages */}
+      {(toolId === 'split' || toolId === 'deletePages') && (
+        <div className="space-y-2.5">
+          {toolId === 'split' && (
+            <div className="space-y-1.5">
+              {(
+                [
+                  { id: 'ranges', label: 'Extract these pages as one file' },
+                  { id: 'per-range', label: 'One file per range' },
+                  { id: 'every-page', label: 'Every page' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => update({ splitMode: m.id })}
+                  className={`w-full text-left rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition ${
+                    values.splitMode === m.id
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                      : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!(toolId === 'split' && values.splitMode === 'every-page') && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
+                <span>Pages</span>
+                {pdfPageCount !== null && (
+                  <span className="tabular-nums font-medium">({pdfPageCount} pages)</span>
+                )}
+              </div>
+              <input
+                type="text"
+                autoFocus
+                value={values.splitRanges}
+                onChange={(e) => update({ splitRanges: e.target.value })}
+                placeholder="e.g. 1-2 or 1,3,5-7"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+              {!pageValidation.valid && (
+                <p className="text-[11px] text-red-600 dark:text-red-400">{pageValidation.error}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Rotate */}
+      {toolId === 'rotate' && (
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            {([90, 180, 270] as const).map((deg) => (
+              <button
+                key={deg}
+                type="button"
+                disabled={running}
+                onClick={() => {
+                  const isAll = !values.rotatePages.trim() || values.rotatePages.trim().toLowerCase() === 'all';
+                  update({ rotateAngle: deg });
+                  if (isAll) onRun({ rotateAngle: deg });
+                }}
+                className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer transition ${
+                  values.rotateAngle === deg
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                    : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]'
+                }`}
+              >
+                {deg}°
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
+              <span>Pages (default: all)</span>
+              {pdfPageCount !== null && <span className="tabular-nums">({pdfPageCount} pages)</span>}
+            </div>
+            <input
+              type="text"
+              value={values.rotatePages}
+              onChange={(e) => update({ rotatePages: e.target.value })}
+              placeholder="all (or e.g. 1-2, 4)"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+            />
+            {!pageValidation.valid && (
+              <p className="text-[11px] text-red-600 dark:text-red-400">{pageValidation.error}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Compress PDF (click chip runs immediately) */}
+      {toolId === 'compress' && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {(['low', 'medium', 'high'] as CompressionLevel[]).map((lvl) => (
+            <button
+              key={lvl}
+              type="button"
+              disabled={running}
+              onClick={() => {
+                update({ compressLevel: lvl });
+                onRun({ compressLevel: lvl });
+              }}
+              className={`rounded-lg border py-2 text-xs font-semibold capitalize cursor-pointer transition ${
+                values.compressLevel === lvl
+                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                  : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]'
+              }`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Watermark */}
+      {toolId === 'watermark' && (
+        <div className="space-y-2.5">
+          <input
+            type="text"
+            autoFocus
+            value={values.watermarkText}
+            onChange={(e) => update({ watermarkText: e.target.value })}
+            placeholder="Watermark text"
+            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
+          />
+          <div className="space-y-1">
+            <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
+              <span>Opacity</span>
+              <span className="tabular-nums">{Math.round(values.watermarkOpacity * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.05}
+              max={1}
+              step={0.05}
+              value={values.watermarkOpacity}
+              onChange={(e) => update({ watermarkOpacity: Number(e.target.value) })}
+              className="w-full accent-[var(--color-primary)]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* OCR Language */}
+      {toolId === 'ocr' && (
+        <select
+          autoFocus
+          value={values.ocrLang}
+          onChange={(e) => update({ ocrLang: e.target.value as OcrLanguage })}
+          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
+        >
+          <option value="eng">English (eng)</option>
+          <option value="hin">Hindi (hin)</option>
+          <option value="guj">Gujarati (guj)</option>
+          <option value="eng+hin">English + Hindi</option>
+          <option value="eng+guj">English + Gujarati</option>
+        </select>
+      )}
+
+      {/* Convert Image (one click converts) */}
+      {toolId === 'imageConvert' && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {(['png', 'jpg', 'webp'] as const).map((fmt) => (
+            <button
+              key={fmt}
+              type="button"
+              disabled={running}
+              onClick={() => {
+                update({ imgFormat: fmt });
+                onRun({ imgFormat: fmt });
+              }}
+              className={`rounded-lg border py-2 text-xs font-semibold uppercase cursor-pointer transition ${
+                values.imgFormat === fmt
+                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                  : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]'
+              }`}
+            >
+              {fmt}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Compress Image */}
+      {toolId === 'imageCompress' && (
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] text-[var(--color-text-muted)]">
+            <span>Quality</span>
+            <span className="tabular-nums">{Math.round(values.imgQuality * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min={0.2}
+            max={0.95}
+            step={0.05}
+            value={values.imgQuality}
+            onChange={(e) => update({ imgQuality: Number(e.target.value) })}
+            className="w-full accent-[var(--color-primary)]"
+          />
+        </div>
+      )}
+
+      {/* Resize Image */}
+      {toolId === 'imageResize' && (
+        <div className="space-y-2.5">
+          {imageMeta && (
+            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+              Current: <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} px</strong> · {formatBytes(imageMeta.bytes)}
+            </p>
+          )}
+          <div className="grid grid-cols-4 gap-1">
+            {(
+              [
+                { id: 'percent', label: '%' },
+                { id: 'width', label: 'Width' },
+                { id: 'height', label: 'Height' },
+                { id: 'longest', label: 'Longest' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => update({ resizeMode: m.id })}
+                className={`rounded-md border py-1 text-[10px] font-semibold cursor-pointer ${
+                  values.resizeMode === m.id
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                    : 'border-[var(--color-border)] text-[var(--color-text)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {values.resizeMode === 'percent' && (
+            <div className="grid grid-cols-3 gap-1.5">
+              {['25', '50', '75'].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => update({ resizeValue: pct })}
+                  className={`rounded-md border py-1 text-[11px] font-semibold cursor-pointer ${
+                    values.resizeValue === pct
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                      : 'border-[var(--color-border)] text-[var(--color-text)]'
+                  }`}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              autoFocus
+              min={1}
+              value={values.resizeValue}
+              onChange={(e) => update({ resizeValue: e.target.value })}
+              placeholder={values.resizeMode === 'percent' ? 'Percent (e.g. 50)' : 'Pixels (e.g. 1920)'}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
+            />
+            {(values.resizeMode === 'width' || values.resizeMode === 'height') && (
+              <button
+                type="button"
+                onClick={() => update({ keepAspectRatio: !values.keepAspectRatio })}
+                title="Keep aspect ratio"
+                className={`rounded-lg border p-1.5 cursor-pointer shrink-0 ${
+                  values.keepAspectRatio
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                    : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                }`}
+              >
+                {values.keepAspectRatio ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </div>
+
+          {!values.keepAspectRatio && (values.resizeMode === 'width' || values.resizeMode === 'height') && (
+            <input
+              type="number"
+              min={1}
+              value={values.resizeSecondaryValue}
+              onChange={(e) => update({ resizeSecondaryValue: e.target.value })}
+              placeholder={values.resizeMode === 'width' ? 'Height (px)' : 'Width (px)'}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
+            />
+          )}
+
+          <label className="flex items-center gap-2 text-[11px] text-[var(--color-text)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={values.allowEnlarge}
+              onChange={(e) => update({ allowEnlarge: e.target.checked })}
+              className="accent-[var(--color-primary)]"
+            />
+            <span>Allow enlarging beyond original size</span>
+          </label>
+
+          {resizePreview && imageMeta && (
+            <div className="rounded-lg bg-[var(--color-surface-muted)] px-2.5 py-2 text-[11px] space-y-1">
+              {resizePreview.valid ? (
+                <>
+                  <p className="font-semibold text-[var(--color-text)] tabular-nums">
+                    {imageMeta.width} × {imageMeta.height} → {resizePreview.width} × {resizePreview.height}
+                    {resizePreview.estimatedBytes ? ` (~${formatBytes(resizePreview.estimatedBytes)})` : ''}
+                  </p>
+                  {resizePreview.upscaleBlocked && (
+                    <p className="text-amber-700 dark:text-amber-300">
+                      Capped at original size. Tick &ldquo;Allow enlarging&rdquo; to upscale.
+                    </p>
+                  )}
+                  {resizePreview.isSameSize && (
+                    <p className="text-amber-700 dark:text-amber-300">
+                      Requested size matches original — no copy will be written.
+                    </p>
+                  )}
+                  {resizePreview.memoryWarning && (
+                    <p className="flex items-start gap-1 text-amber-700 dark:text-amber-300">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{resizePreview.memoryWarning.message}</span>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-red-600 dark:text-red-400">{resizePreview.error}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Merge List with drag reorder */}
+      {toolId === 'merge' && (
+        <div className="space-y-2">
+          <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+            {values.mergePaths.map((p, idx) => (
+              <div
+                key={`${p}_${idx}`}
+                draggable
+                onDragStart={() => setDragIdx(idx)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragIdx !== null && dragIdx !== idx) moveMergeItem(dragIdx, idx);
+                  setDragIdx(null);
+                }}
+                onDragEnd={() => setDragIdx(null)}
+                className={`flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] bg-[var(--color-surface)] ${
+                  dragIdx === idx ? 'border-[var(--color-primary)] opacity-60' : 'border-[var(--color-border)]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <GripVertical className="w-3 h-3 text-[var(--color-text-muted)] shrink-0 cursor-grab" />
+                  <span className="truncate text-[var(--color-text)]">{idx + 1}. {fileNameOf(p)}</span>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveMergeItem(idx, idx - 1)}
+                    className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                    aria-label="Move up"
+                  >
+                    <ArrowUp className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === values.mergePaths.length - 1}
+                    onClick={() => moveMergeItem(idx, idx + 1)}
+                    className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                    aria-label="Move down"
+                  >
+                    <ArrowDown className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <input
+            type="text"
+            value={values.mergeOutputName}
+            onChange={(e) => update({ mergeOutputName: e.target.value })}
+            placeholder="Output filename (e.g. combined_merged.pdf)"
+            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+          />
+        </div>
+      )}
+
+      {progressText && running && (
+        <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] font-medium">
+          {progressText}
+        </p>
+      )}
+
+      {errorMsg && (
+        <p className="text-[11px] text-red-600 dark:text-red-400 break-words">{errorMsg}</p>
+      )}
+
+      {/* Footer Actions */}
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onOpenInApp}
+          className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline cursor-pointer"
+        >
+          Open in app instead
+        </button>
+        <button
+          type="button"
+          disabled={!canRun}
+          onClick={() => onRun()}
+          className="rounded-lg bg-[#FFB020] hover:bg-[#e89f15] disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-slate-950 cursor-pointer transition"
+        >
+          {running ? 'Running...' : 'Run'}
+        </button>
+      </div>
+    </div>
+  );
+}

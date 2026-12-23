@@ -3,8 +3,10 @@ mod sidecars;
 
 use os::diagnostics::{DiagnosticsSnapshot, SharedDiagnostics};
 use os::overlay_window::{
-    create_overlay_window_once, hide_ring, set_overlay_focusable, show_ring_at,
-    OverlayRuntimeFlags,
+    create_overlay_window_once, get_overlay_extra_diagnostics, hide_ring,
+    record_overlay_open_in_app, record_overlay_tool_option_names, record_popover_activity,
+    set_overlay_dropping, set_overlay_focusable, set_overlay_state, show_ring_at,
+    OverlayExtraDiagnostics, OverlayRuntimeFlags,
 };
 use os::ring_state::{classify_selection, FileGroup, RingHideReason};
 use os::settings_store::{load_settings, save_settings, DesktopRingSettings};
@@ -27,6 +29,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 pub struct LaunchRequestDto {
     pub paths: Vec<String>,
     pub tool_id: Option<String>,
+    pub options: Option<Value>,
 }
 
 #[derive(Default)]
@@ -72,6 +75,23 @@ struct MainOpenRequestPayload {
     tool_id: Option<String>,
     paths: Vec<String>,
     open_settings_ring: bool,
+    options: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenToolWithFilesEventPayload {
+    tool_id: String,
+    paths: Vec<String>,
+    options: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct FullDiagnosticsSnapshot {
+    #[serde(flatten)]
+    base: DiagnosticsSnapshot,
+    #[serde(flatten)]
+    extra: OverlayExtraDiagnostics,
 }
 
 #[derive(Debug, Clone)]
@@ -203,11 +223,22 @@ fn show_main_window_with_request(
     tool_id: Option<String>,
     paths: Vec<String>,
     open_settings_ring: bool,
+    options: Option<Value>,
 ) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        if let Some(ref tid) = tool_id {
+            let _ = win.emit(
+                "open-tool-with-files",
+                OpenToolWithFilesEventPayload {
+                    tool_id: tid.clone(),
+                    paths: paths.clone(),
+                    options: options.clone(),
+                },
+            );
+        }
         if tool_id.is_some() || !paths.is_empty() || open_settings_ring {
             let _ = win.emit(
                 "droppdf://main-open-request",
@@ -215,6 +246,7 @@ fn show_main_window_with_request(
                     tool_id,
                     paths,
                     open_settings_ring,
+                    options,
                 },
             );
         }
@@ -243,13 +275,13 @@ fn handle_incoming_launch_args(app: &AppHandle, parsed: ParsedArgs) {
                 false,
             );
         } else {
-            show_main_window_with_request(app, parsed.tool_id, parsed.paths, false);
+            show_main_window_with_request(app, parsed.tool_id, parsed.paths, false, None);
         }
         return;
     }
 
     if !parsed.tray_only {
-        show_main_window_with_request(app, parsed.tool_id, Vec::new(), false);
+        show_main_window_with_request(app, parsed.tool_id, Vec::new(), false, None);
     }
 }
 
@@ -361,11 +393,7 @@ fn platform_save_output_beside(
         .or_else(|| src.extension().and_then(|e| e.to_str()))
         .unwrap_or("pdf");
 
-    let clean_suffix = if suffix.is_empty() {
-        "_output"
-    } else {
-        suffix.as_str()
-    };
+    let clean_suffix = suffix.as_str();
 
     let mut candidate = target_dir.join(format!("{src_stem}{clean_suffix}.{out_ext}"));
     let mut counter = 1u32;
@@ -468,9 +496,17 @@ fn platform_save_ring_settings(
 fn platform_get_ring_diagnostics(
     app: AppHandle,
     diagnostics: State<'_, SharedDiagnostics>,
-) -> DiagnosticsSnapshot {
+) -> FullDiagnosticsSnapshot {
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
-    diagnostics.snapshot(autostart_enabled)
+    FullDiagnosticsSnapshot {
+        base: diagnostics.snapshot(autostart_enabled),
+        extra: get_overlay_extra_diagnostics(&app),
+    }
+}
+
+#[tauri::command]
+fn platform_file_exists(path: String) -> bool {
+    !path.trim().is_empty() && Path::new(&path).is_file()
 }
 
 #[tauri::command]
@@ -553,15 +589,22 @@ fn platform_open_main_window(
     tool_id: Option<String>,
     paths: Vec<String>,
     open_settings_ring: bool,
+    options: Option<Value>,
 ) {
-    show_main_window_with_request(&app, tool_id, paths, open_settings_ring);
+    show_main_window_with_request(&app, tool_id, paths, open_settings_ring, options);
 }
 
 #[tauri::command]
 fn platform_hide_overlay_window(app: AppHandle, reason: Option<String>) {
     let reason = match reason.as_deref() {
         Some("escape") => RingHideReason::Escape,
+        Some("outside-click") => RingHideReason::OutsideClick,
+        Some("cancel") => RingHideReason::Cancel,
+        Some("result-timeout") => RingHideReason::ResultTimeout,
+        Some("popover-inactivity-timeout") => RingHideReason::PopoverInactivityTimeout,
+        Some("focus-failed-fallback") => RingHideReason::FocusFailedFallback,
         Some("drop-on-segment") => RingHideReason::DropOnSegment,
+        Some("drop-on-center") => RingHideReason::DropOnCenter,
         Some("drop-outside") => RingHideReason::DropOutside,
         _ => RingHideReason::FrontendClose,
     };
@@ -569,8 +612,50 @@ fn platform_hide_overlay_window(app: AppHandle, reason: Option<String>) {
 }
 
 #[tauri::command]
-fn platform_set_overlay_focusable(app: AppHandle, focusable: bool) {
-    set_overlay_focusable(&app, focusable);
+fn platform_set_overlay_focusable(app: AppHandle, focusable: bool) -> Result<bool, String> {
+    set_overlay_focusable(&app, focusable)
+}
+
+#[tauri::command]
+fn platform_set_overlay_dropping(app: AppHandle, dropping: bool) {
+    set_overlay_dropping(&app, dropping);
+}
+
+#[tauri::command]
+fn platform_set_overlay_state(app: AppHandle, state: String, result_hovered: Option<bool>) {
+    set_overlay_state(&app, &state, result_hovered.unwrap_or(false));
+}
+
+#[tauri::command]
+fn platform_record_popover_activity(app: AppHandle) {
+    record_popover_activity(&app);
+}
+
+#[tauri::command]
+fn platform_record_open_in_app(app: AppHandle, tool_id: String, option_names: Vec<String>) {
+    record_overlay_open_in_app(&app, tool_id, option_names);
+}
+
+#[tauri::command]
+fn platform_record_ring_highlight(
+    diagnostics: State<'_, SharedDiagnostics>,
+    segment: Option<String>,
+) {
+    diagnostics.record_highlighted_segment(segment.as_deref());
+}
+
+#[tauri::command]
+fn platform_record_ring_drop_result(
+    app: AppHandle,
+    diagnostics: State<'_, SharedDiagnostics>,
+    tool: Option<String>,
+    result: String,
+    option_names: Option<Vec<String>>,
+) {
+    if let Some(names) = option_names {
+        record_overlay_tool_option_names(&app, names);
+    }
+    diagnostics.record_drop_outcome(tool.as_deref(), &result);
 }
 
 macro_rules! define_engine_cmd {
@@ -613,6 +698,7 @@ pub fn run() {
     let initial_req = LaunchRequestDto {
         paths: parsed_initial.paths.clone(),
         tool_id: parsed_initial.tool_id.clone(),
+        options: None,
     };
 
     let mut builder = tauri::Builder::default();
@@ -700,8 +786,8 @@ pub fn run() {
                     let settings_state = app.state::<AppSettingsState>();
                     let data_dir = app_data_dir_or_cwd(app);
                     match event.id.as_ref() {
-                        "open_app" => show_main_window_with_request(app, None, Vec::new(), false),
-                        "open_settings" => show_main_window_with_request(app, None, Vec::new(), true),
+                        "open_app" => show_main_window_with_request(app, None, Vec::new(), false, None),
+                        "open_settings" => show_main_window_with_request(app, None, Vec::new(), true, None),
                         "hide_ring" => hide_ring(app, RingHideReason::TrayHide),
                         "toggle_ring" => {
                             if let Ok(mut guard) = settings_state.0.lock() {
@@ -846,7 +932,14 @@ pub fn run() {
             platform_update_global_hotkey,
             platform_open_main_window,
             platform_hide_overlay_window,
+            platform_file_exists,
             platform_set_overlay_focusable,
+            platform_set_overlay_dropping,
+            platform_set_overlay_state,
+            platform_record_popover_activity,
+            platform_record_open_in_app,
+            platform_record_ring_highlight,
+            platform_record_ring_drop_result,
             engine_merge,
             engine_split,
             engine_rotate,

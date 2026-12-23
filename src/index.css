@@ -1,6 +1,22 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  src: url('/fonts/NotoSansDevanagari-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  src: url('/fonts/NotoSansDevanagari-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --color-primary: #0F9D8A;
   --color-primary-dark: #0B6E62;
@@ -11,13 +27,30 @@
   --color-border: #D9E4E1;
   --color-text: #1B2A2A;
   --color-text-muted: #526767;
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont,
+    'Noto Sans Devanagari', 'Noto Sans Arabic', 'SF Arabic', 'Geeza Pro', 'Segoe UI Arabic',
+    'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:lang(hi) {
+  --font-sans: 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', 'Mangal', system-ui, sans-serif;
+}
+
+:lang(zh-Hans),
+:lang(zh) {
+  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Noto Sans SC', 'WenQuanYi Micro Hei', system-ui, sans-serif;
+}
+
+:lang(ar) {
+  --font-sans: 'Noto Sans Arabic', 'SF Arabic', 'Geeza Pro', 'Segoe UI Arabic', 'Tahoma',
+    'Arial', system-ui, sans-serif;
 }
 
 .dark {
   --color-primary: #14B8A2;
-  --color-primary-dark: #0F9D8A;
+  --color-primary-dark: #0B6E62;
   --color-accent: #FFB020;
   --color-bg: #0D1414;
   --color-surface: #152121;
@@ -33,6 +66,7 @@
     background-color: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -42,6 +76,47 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+
+  pre {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+  }
+
+  .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: var(--color-primary);
+  }
+}
+
+.skip-to-content {
+  position: fixed;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background-color: var(--color-primary-dark);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform 140ms ease;
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  transform: translateY(0);
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabular-nums {
@@ -105,6 +180,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
   .animate-ring-in {
     transform: translate(-50%, -50%) scale(var(--ring-scale, 1));
     animation: fadeOnlyIn 100ms ease-out forwards;

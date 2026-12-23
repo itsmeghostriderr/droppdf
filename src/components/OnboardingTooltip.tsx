@@ -1,12 +1,12 @@
 import { ChevronRight, X } from 'lucide-react';
-import { TRANSLATIONS } from '../i18n/translations';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 
 export function OnboardingTooltip() {
   const step = useAppStore((s) => s.onboardingStep);
   const setStep = useAppStore((s) => s.setOnboardingStep);
   const language = useAppStore((s) => s.language);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
 
   if (step === null) return null;
 

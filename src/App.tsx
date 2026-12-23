@@ -1,18 +1,31 @@
 import { ArrowLeft, Moon, ShieldCheck, Sun, UploadCloud } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { FirstRunAutostartDialog } from './components/FirstRunAutostartDialog';
 import { OnboardingTooltip } from './components/OnboardingTooltip';
-import { OfflineStatusNotice, PWAInstallButton } from './components/PWAInstallButton';
-import { RadialDropRing } from './components/RadialDropRing';
-import { ResultsDrawer } from './components/ResultsDrawer';
-import { SettingsModal } from './components/SettingsModal';
+import { OfflineStatusNotice, PWAInstallButton, PWAUpdateNotice } from './components/PWAInstallButton';
+import { SiteFooter } from './components/SiteFooter';
+import { SupportButton, SupportModal } from './components/SupportModal';
 import { toRingToolDefinition } from './config/ringSettings';
+import {
+  getEncodeRouteBySlug,
+  getToolRouteById,
+  getToolRouteBySlug,
+  PAGE_ROUTES,
+  resolveLegacyEncodeHashRedirect,
+  type ToolRouteEntry,
+} from './config/routes';
+import { absoluteUrl, encodeUrl, SITE_NAME } from './config/site';
 import { isTauriRuntime } from './engine/native';
 import type { ToolId } from './engine/types';
-import { TRANSLATIONS } from './i18n/translations';
+import { getLanguageMeta, getTranslations } from './i18n/translations';
 import { getPlatform } from './platform';
 import { useAppStore } from './store/useAppStore';
+import {
+  createWorkFileFromDesktopPath,
+  createWorkFileFromFile,
+  useWorkspaceStore,
+} from './store/useWorkspaceStore';
 import { filesToEngineInputs } from './utils/fileUtils';
+import { applyPageMeta } from './utils/seo';
 
 const LazyLandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
@@ -29,11 +42,66 @@ const LazyHomeDashboard = lazy(() =>
 const LazyToolWorkspace = lazy(() =>
   import('./components/ToolWorkspace').then((m) => ({ default: m.ToolWorkspace })),
 );
+const LazyPublicToolPage = lazy(() =>
+  import('./components/PublicToolPage').then((m) => ({ default: m.PublicToolPage })),
+);
+const LazyDownloadPage = lazy(() =>
+  import('./components/DownloadPage').then((m) => ({ default: m.DownloadPage })),
+);
+const LazyNotFoundPage = lazy(() =>
+  import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
 const LazySelfTestPage = lazy(() =>
   import('./components/SelfTestPage').then((m) => ({ default: m.SelfTestPage })),
 );
+const LazyDocsPage = lazy(() =>
+  import('./components/DocsPage').then((m) => ({ default: m.DocsPage })),
+);
+const LazyPrivacyPage = lazy(() =>
+  import('./components/TrustPages').then((m) => ({ default: m.PrivacyPage })),
+);
+const LazyTermsPage = lazy(() =>
+  import('./components/TrustPages').then((m) => ({ default: m.TermsPage })),
+);
+const LazyAboutPage = lazy(() =>
+  import('./components/TrustPages').then((m) => ({ default: m.AboutPage })),
+);
+const LazyContactPage = lazy(() =>
+  import('./components/TrustPages').then((m) => ({ default: m.ContactPage })),
+);
+const LazyEncodeRoute = lazy(() =>
+  import('./encode/EncodeRoute').then((m) => ({ default: m.EncodeRoute })),
+);
+const LazyRadialDropRing = lazy(() =>
+  import('./components/RadialDropRing').then((m) => ({ default: m.RadialDropRing })),
+);
+const LazySettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const LazyResultsDrawer = lazy(() =>
+  import('./components/ResultsDrawer').then((m) => ({ default: m.ResultsDrawer })),
+);
+const LazyFirstRunAutostartDialog = lazy(() =>
+  import('./components/FirstRunAutostartDialog').then((m) => ({ default: m.FirstRunAutostartDialog })),
+);
+const LazyEncodeExternalDialog = lazy(() =>
+  import('./encode/EncodeExternalDialog').then((m) => ({ default: m.EncodeExternalDialog })),
+);
 
-type AppRoute = '/' | '/app' | '/simulate-ring' | '/selftest';
+type ResolvedRoute =
+  | { kind: 'home' }
+  | { kind: 'app'; tool?: ToolRouteEntry }
+  | { kind: 'tool'; tool: ToolRouteEntry }
+  | { kind: 'docs' }
+  | { kind: 'download' }
+  | { kind: 'privacy' }
+  | { kind: 'terms' }
+  | { kind: 'about' }
+  | { kind: 'contact' }
+  | { kind: 'encode'; slug?: string }
+  | { kind: 'simulate-ring' }
+  | { kind: 'selftest' }
+  | { kind: 'not-found' };
 
 function isStandaloneOrDesktop(): boolean {
   if (typeof window === 'undefined') return false;
@@ -45,18 +113,48 @@ function isStandaloneOrDesktop(): boolean {
   return navStandalone || displayStandalone;
 }
 
-function resolveRoute(pathname: string): AppRoute {
-  if (import.meta.env.DEV && pathname === '/selftest') return '/selftest';
-  if (pathname === '/simulate-ring') return '/simulate-ring';
-  if (pathname === '/app') return '/app';
-  if (pathname === '/' && isStandaloneOrDesktop()) return '/app';
-  return '/';
+function normalizePath(raw: string): string {
+  const clean = raw.split('?')[0].split('#')[0].replace(/\/+$/, '');
+  return clean || '/';
 }
 
-function RouteFallback() {
+function resolveRoute(pathname: string): ResolvedRoute {
+  const p = normalizePath(pathname);
+  if (import.meta.env.DEV && p === '/selftest') return { kind: 'selftest' };
+  if (p === '/docs') return { kind: 'docs' };
+  if (p === '/download') return { kind: 'download' };
+  if (p === '/privacy') return { kind: 'privacy' };
+  if (p === '/terms') return { kind: 'terms' };
+  if (p === '/about') return { kind: 'about' };
+  if (p === '/contact') return { kind: 'contact' };
+  if (p === '/simulate-ring') return { kind: 'simulate-ring' };
+  if (p === '/encode') return { kind: 'encode' };
+  if (p.startsWith('/encode/')) {
+    const slug = p.slice('/encode/'.length);
+    const match = getEncodeRouteBySlug(slug);
+    return match ? { kind: 'encode', slug: match.slug } : { kind: 'not-found' };
+  }
+  if (p.startsWith('/tools/')) {
+    const slug = p.slice('/tools/'.length);
+    const match = getToolRouteBySlug(slug);
+    return match ? { kind: 'tool', tool: match } : { kind: 'not-found' };
+  }
+  if (p === '/app') return { kind: 'app' };
+  if (p.startsWith('/app/')) {
+    const slug = p.slice('/app/'.length);
+    const match = getToolRouteBySlug(slug);
+    return match ? { kind: 'app', tool: match } : { kind: 'not-found' };
+  }
+  if (p === '/') {
+    return isStandaloneOrDesktop() ? { kind: 'app' } : { kind: 'home' };
+  }
+  return { kind: 'not-found' };
+}
+
+function RouteFallback({ label }: { label?: string }) {
   return (
     <div className="min-h-[60vh] flex items-center justify-center text-sm text-[var(--color-text-muted)]">
-      Loading local workspace...
+      {label || 'Loading local workspace...'}
     </div>
   );
 }
@@ -72,7 +170,10 @@ export default function App() {
   const addStagedFiles = useAppStore((s) => s.addStagedFiles);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
   const setResultsOpen = useAppStore((s) => s.setResultsOpen);
+  const resultsOpen = useAppStore((s) => s.resultsOpen);
+  const ringOpen = useAppStore((s) => s.ring.open);
   const setOnboardingStep = useAppStore((s) => s.setOnboardingStep);
   const resultsCount = useAppStore((s) => s.results.length);
 
@@ -80,49 +181,243 @@ export default function App() {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('window') === 'ring-overlay';
 
-  const [route, setRoute] = useState<AppRoute>(() =>
-    typeof window !== 'undefined' ? resolveRoute(window.location.pathname) : '/',
+  const [route, setRoute] = useState<ResolvedRoute>(() =>
+    typeof window !== 'undefined' ? resolveRoute(window.location.pathname) : { kind: 'home' },
   );
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
+  const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
+  const hydrateSettingsFromServer = useAppStore((s) => s.hydrateSettingsFromServer);
   const dragCounter = useRef(0);
-  const t = TRANSLATIONS[language];
+  const t = getTranslations(language);
+  const langMeta = getLanguageMeta(language);
 
-  const navigateTo = useCallback((nextPath: AppRoute, replace = false) => {
+  const navigateTo = useCallback((nextPath: string, replace = false) => {
+    const clean = normalizePath(nextPath);
     if (typeof window !== 'undefined') {
-      if (replace) window.history.replaceState({}, '', nextPath);
-      else if (window.location.pathname !== nextPath) window.history.pushState({}, '', nextPath);
+      if (replace) window.history.replaceState({}, '', clean);
+      else if (normalizePath(window.location.pathname) !== clean) {
+        window.history.pushState({}, '', clean);
+      }
     }
-    setRoute(nextPath);
+    const resolved = resolveRoute(clean);
+    setRoute(resolved);
+    if (resolved.kind === 'app') {
+      if (resolved.tool) {
+        if (useAppStore.getState().activeToolId !== resolved.tool.id) {
+          useAppStore.getState().openTool(resolved.tool.id);
+        }
+      } else {
+        useAppStore.getState().goHome();
+      }
+    }
   }, []);
 
-  // Redirect standalone PWA / Tauri root '/' directly to '/app' and restore static 404 SPA redirects
+  // Desktop (Tauri) opens Encode externally via dialog; installed PWA & normal web open /encode inside app.
+  const handleOpenEncode = useCallback(() => {
+    if (isTauriRuntime()) {
+      setEncodeDialogOpen(true);
+      return;
+    }
+    navigateTo('/encode');
+  }, [navigateTo]);
+
+  // One-time legacy /encode#/slug redirect + standalone root '/' -> '/app' + sync /app/<slug> initial tool
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const pendingRedirect = sessionStorage.getItem('droppdf:spa-redirect');
-      if (pendingRedirect) {
-        sessionStorage.removeItem('droppdf:spa-redirect');
-        const nextRoute = resolveRoute(pendingRedirect.split('?')[0].split('#')[0]);
-        navigateTo(nextRoute, true);
-        return;
-      }
-    } catch {
-      // ignore sessionStorage failures
+    const legacyEncode = resolveLegacyEncodeHashRedirect(window.location.pathname, window.location.hash);
+    if (legacyEncode) {
+      navigateTo(legacyEncode, true);
+      return;
     }
+    const initial = resolveRoute(window.location.pathname);
     if (window.location.pathname === '/' && isStandaloneOrDesktop()) {
       navigateTo('/app', true);
+      return;
+    }
+    if (initial.kind === 'app' && initial.tool) {
+      if (useAppStore.getState().activeToolId !== initial.tool.id) {
+        useAppStore.getState().openTool(initial.tool.id);
+      }
     }
   }, [navigateTo]);
+
+  // Keep /app/<slug> URL in sync when opening or closing tools inside /app
+  useEffect(() => {
+    if (typeof window === 'undefined' || isOverlayWindow) return;
+    if (route.kind !== 'app') return;
+    const targetPath = activeToolId ? getToolRouteById(activeToolId).appPath : '/app';
+    if (normalizePath(window.location.pathname) !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+      setRoute(resolveRoute(targetPath));
+    }
+  }, [activeToolId, route.kind, isOverlayWindow]);
 
   // Listen for browser back/forward history changes
   useEffect(() => {
     const onPopState = () => {
-      setRoute(resolveRoute(window.location.pathname));
+      const next = resolveRoute(window.location.pathname);
+      setRoute(next);
+      if (next.kind === 'app') {
+        if (next.tool) {
+          useAppStore.getState().openTool(next.tool.id);
+        } else {
+          useAppStore.getState().goHome();
+        }
+      } else if (next.kind === 'tool') {
+        useAppStore.getState().openTool(next.tool.id);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Hydrate verified settings from Worker signed HttpOnly cookie on initial load
+  useEffect(() => {
+    void hydrateSettingsFromServer();
+  }, [hydrateSettingsFromServer]);
+
+  // Sync <html lang="..." dir="..."> whenever language changes (Arabic uses dir="rtl")
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = langMeta.htmlLang;
+    document.documentElement.dir = langMeta.dir;
+  }, [langMeta.htmlLang, langMeta.dir]);
+
+  // Update per-page SEO head tags
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    switch (route.kind) {
+      case 'home':
+        applyPageMeta({
+          title: t.meta.homeTitle,
+          description: t.meta.homeDesc,
+          path: '/',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'WebApplication',
+            name: SITE_NAME,
+            url: absoluteUrl('/'),
+            applicationCategory: 'UtilitiesApplication',
+            operatingSystem: 'All',
+            description: t.meta.homeDesc,
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          },
+        });
+        break;
+      case 'tool': {
+        const toolEntry = route.tool;
+        const localizedTool = t.tools[toolEntry.id];
+        const localizedTitle =
+          language === 'en' ? toolEntry.title : `${localizedTool?.name || toolEntry.name} | ${SITE_NAME}`;
+        const localizedDesc =
+          language === 'en' ? toolEntry.description : (localizedTool?.description || toolEntry.description);
+        applyPageMeta({
+          title: localizedTitle,
+          description: localizedDesc,
+          path: toolEntry.path,
+        });
+        import('./content/toolPages')
+          .then(({ buildToolJsonLd }) => {
+            applyPageMeta({
+              title: localizedTitle,
+              description: localizedDesc,
+              path: toolEntry.path,
+              jsonLd: buildToolJsonLd(toolEntry),
+            });
+          })
+          .catch(() => {
+            // metadata without JSON-LD is already applied
+          });
+        break;
+      }
+      case 'docs':
+        applyPageMeta({
+          title: t.meta.docsTitle,
+          description: t.meta.docsDesc,
+          path: PAGE_ROUTES.docs.path,
+        });
+        break;
+      case 'download':
+        applyPageMeta({
+          title: t.meta.downloadTitle,
+          description: t.meta.downloadDesc,
+          path: PAGE_ROUTES.download.path,
+        });
+        break;
+      case 'privacy':
+        applyPageMeta({
+          title: t.meta.privacyTitle,
+          description: t.meta.privacyDesc,
+          path: PAGE_ROUTES.privacy.path,
+        });
+        break;
+      case 'terms':
+        applyPageMeta({
+          title: t.meta.termsTitle,
+          description: t.meta.termsDesc,
+          path: PAGE_ROUTES.terms.path,
+        });
+        break;
+      case 'about':
+        applyPageMeta({
+          title: t.meta.aboutTitle,
+          description: t.meta.aboutDesc,
+          path: PAGE_ROUTES.about.path,
+        });
+        break;
+      case 'contact':
+        applyPageMeta({
+          title: t.meta.contactTitle,
+          description: t.meta.contactDesc,
+          path: PAGE_ROUTES.contact.path,
+        });
+        break;
+      case 'encode': {
+        const sub = route.slug ? getEncodeRouteBySlug(route.slug) : undefined;
+        applyPageMeta({
+          title: sub ? sub.title : t.meta.encodeTitle,
+          description: sub ? sub.description : t.meta.encodeDesc,
+          path: sub ? sub.path : PAGE_ROUTES.encode.path,
+          canonicalUrl: encodeUrl(sub?.slug),
+        });
+        break;
+      }
+      case 'app': {
+        const localizedToolName = route.tool ? (t.tools[route.tool.id]?.name || route.tool.name) : null;
+        applyPageMeta({
+          title: localizedToolName ? `${localizedToolName} — ${t.meta.workspaceTitle}` : t.meta.workspaceTitle,
+          description: t.meta.homeDesc,
+          path: route.tool ? route.tool.appPath : '/app',
+          noindex: true,
+        });
+        break;
+      }
+      case 'simulate-ring':
+        applyPageMeta({
+          title: t.meta.simulateRingTitle,
+          description: t.meta.simulateRingDesc,
+          path: '/simulate-ring',
+          noindex: true,
+        });
+        break;
+      case 'selftest':
+        applyPageMeta({
+          title: t.meta.selftestTitle,
+          description: t.meta.selftestDesc,
+          path: '/selftest',
+          noindex: true,
+        });
+        break;
+      case 'not-found':
+        applyPageMeta({
+          title: t.meta.notFoundTitle,
+          description: t.meta.notFoundDesc,
+          noindex: true,
+        });
+        break;
+    }
+  }, [route, isOverlayWindow, t, language]);
 
   // Sync light/dark theme class on <html>
   useEffect(() => {
@@ -145,37 +440,78 @@ export default function App() {
       openRing(window.innerWidth / 2, window.innerHeight / 2, []);
     });
 
-    const handleLaunchPaths = async (paths: string[], toolKey?: string | null) => {
-      if (paths.length > 0 && platform.readFilesFromPaths) {
-        const files = await platform.readFilesFromPaths(paths);
-        if (files.length > 0) {
-          const inputs = await filesToEngineInputs(files);
-          navigateTo('/app', true);
-          if (toolKey) {
-            const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
-            openTool(def.id, inputs);
-          } else {
-            openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
-          }
-          return;
+    const handleLaunchPaths = async (
+      paths: string[],
+      toolKey?: string | null,
+      options?: Record<string, unknown>,
+    ) => {
+      const wsStore = useWorkspaceStore.getState();
+      let resolvedToolId: ToolId | null = null;
+      if (toolKey) {
+        resolvedToolId = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]).id;
+        if (options && Object.keys(options).length > 0) {
+          wsStore.setPendingToolOptions(resolvedToolId, options);
         }
       }
-      if (toolKey) {
-        const def = toRingToolDefinition(toolKey as Parameters<typeof toRingToolDefinition>[0]);
-        navigateTo('/app', true);
-        openTool(def.id);
+
+      if (paths.length > 0) {
+        const workFiles = paths.map((p) => createWorkFileFromDesktopPath(p));
+        const byKind = new Map<typeof workFiles[number]['kind'], typeof workFiles>();
+        for (const wf of workFiles) {
+          const arr = byKind.get(wf.kind) || [];
+          arr.push(wf);
+          byKind.set(wf.kind, arr);
+        }
+        for (const [kind, list] of byKind.entries()) {
+          wsStore.setCurrent(kind, list);
+        }
+
+        if (platform.readFilesFromPaths) {
+          try {
+            const files = await platform.readFilesFromPaths(paths);
+            if (files.length > 0) {
+              const inputs = await filesToEngineInputs(files);
+              if (resolvedToolId) {
+                openTool(resolvedToolId, inputs);
+                navigateTo(getToolRouteById(resolvedToolId).appPath, true);
+              } else {
+                navigateTo('/app', true);
+                openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
+              }
+              return;
+            }
+          } catch {
+            // Fall through and still open the tool so workspace card can show "File not found"
+          }
+        }
+      }
+
+      if (resolvedToolId) {
+        openTool(resolvedToolId, []);
+        navigateTo(getToolRouteById(resolvedToolId).appPath, true);
       }
     };
 
     if (platform.getInitialLaunchRequest) {
       platform.getInitialLaunchRequest().then((req) => {
         if (req.paths.length > 0 || req.toolId) {
-          handleLaunchPaths(req.paths, req.toolId);
+          handleLaunchPaths(req.paths, req.toolId, req.options);
         }
       });
     } else {
       platform.getInitialLaunchFiles().then(async (files) => {
         if (files.length > 0) {
+          const wsStore = useWorkspaceStore.getState();
+          const wfList = files.map((f) => createWorkFileFromFile(f));
+          const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
+          for (const wf of wfList) {
+            const arr = byKind.get(wf.kind) || [];
+            arr.push(wf);
+            byKind.set(wf.kind, arr);
+          }
+          for (const [kind, list] of byKind.entries()) {
+            wsStore.setCurrent(kind, list);
+          }
           const inputs = await filesToEngineInputs(files);
           navigateTo('/app', true);
           openRing(window.innerWidth / 2, window.innerHeight / 2, inputs);
@@ -190,7 +526,11 @@ export default function App() {
         setSettingsOpen(true);
         return;
       }
-      await handleLaunchPaths(payload.paths || [], payload.toolId);
+      await handleLaunchPaths(payload.paths || [], payload.toolId, payload.options);
+    });
+
+    const unlistenOpenTool = platform.listenOpenToolWithFiles?.(async (payload) => {
+      await handleLaunchPaths(payload.paths || [], payload.toolId, payload.options);
     });
 
     if (isTauriRuntime()) {
@@ -204,6 +544,7 @@ export default function App() {
     return () => {
       unregisterHotkey();
       unlistenOpen?.();
+      unlistenOpenTool?.();
     };
   }, [isOverlayWindow, openRing, openTool, navigateTo, setSettingsOpen, setSettingsTab]);
 
@@ -236,8 +577,27 @@ export default function App() {
       e.preventDefault();
       dragCounter.current = 0;
       setIsDraggingOver(false);
-      const inputs = await filesToEngineInputs(e.dataTransfer.files);
-      if (route === '/app' && activeToolId) {
+      const rawFiles = Array.from(e.dataTransfer.files);
+      const wsStore = useWorkspaceStore.getState();
+      const wfList = rawFiles.map((f) => createWorkFileFromFile(f));
+      const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
+      for (const wf of wfList) {
+        const arr = byKind.get(wf.kind) || [];
+        arr.push(wf);
+        byKind.set(wf.kind, arr);
+      }
+      const isMultiRoute =
+        (route.kind === 'app' || route.kind === 'tool') &&
+        (activeToolId === 'merge' || activeToolId === 'imagesToPdf');
+      for (const [kind, list] of byKind.entries()) {
+        if (isMultiRoute && (kind === 'pdf' || kind === 'image')) {
+          wsStore.addToCurrent(kind, list);
+        } else {
+          wsStore.setCurrent(kind, list);
+        }
+      }
+      const inputs = await filesToEngineInputs(rawFiles);
+      if ((route.kind === 'app' || route.kind === 'tool') && activeToolId) {
         addStagedFiles(inputs);
       } else {
         openRing(e.clientX, e.clientY, inputs);
@@ -254,7 +614,7 @@ export default function App() {
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, [route, activeToolId, addStagedFiles, openRing]);
+  }, [route.kind, activeToolId, addStagedFiles, openRing]);
 
   const toggleQuickTheme = () => {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
@@ -263,8 +623,9 @@ export default function App() {
 
   const handleOpenToolFromLanding = useCallback(
     (toolId: ToolId) => {
+      const target = getToolRouteById(toolId);
       openTool(toolId);
-      navigateTo('/app');
+      navigateTo(target.path);
     },
     [openTool, navigateTo],
   );
@@ -272,13 +633,17 @@ export default function App() {
   const handleSelectRingTool = useCallback(
     (toolId: ToolId) => {
       const files = useAppStore.getState().ring.files;
+      const target = getToolRouteById(toolId);
       openTool(toolId, files.length ? files : undefined);
-      if (route !== '/app') {
-        navigateTo('/app');
-      }
+      navigateTo(target.appPath);
     },
-    [openTool, route, navigateTo],
+    [openTool, navigateTo],
   );
+
+  const handleGoHomeWorkspace = useCallback(() => {
+    goHome();
+    navigateTo('/app');
+  }, [goHome, navigateTo]);
 
   if (isOverlayWindow) {
     return (
@@ -288,7 +653,7 @@ export default function App() {
     );
   }
 
-  if (route === '/selftest') {
+  if (route.kind === 'selftest') {
     return (
       <Suspense fallback={<RouteFallback />}>
         <LazySelfTestPage onBack={() => navigateTo('/app')} />
@@ -296,9 +661,20 @@ export default function App() {
     );
   }
 
+  if (route.kind === 'encode') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyEncodeRoute
+          initialSlug={route.slug}
+          onBackToApp={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <>
-      {route === '/' && (
+      {route.kind === 'home' && (
         <Suspense fallback={<RouteFallback />}>
           <LazyLandingPage
             onOpenApp={() => {
@@ -306,13 +682,81 @@ export default function App() {
               navigateTo('/app');
             }}
             onOpenTool={handleOpenToolFromLanding}
+            onOpenDocs={() => navigateTo('/docs')}
+            onOpenEncode={handleOpenEncode}
+            onOpenDownload={() => navigateTo('/download')}
+            onNavigate={navigateTo}
           />
         </Suspense>
       )}
 
-      {route === '/simulate-ring' && (
+      {route.kind === 'tool' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyPublicToolPage
+            routeEntry={route.tool}
+            onNavigate={navigateTo}
+            onOpenEncode={handleOpenEncode}
+          />
+        </Suspense>
+      )}
+
+      {route.kind === 'download' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyDownloadPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'privacy' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyPrivacyPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'terms' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyTermsPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'about' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyAboutPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'contact' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyContactPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'not-found' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyNotFoundPage onNavigate={navigateTo} onOpenEncode={handleOpenEncode} />
+        </Suspense>
+      )}
+
+      {route.kind === 'docs' && (
+        <Suspense fallback={<RouteFallback />}>
+          <LazyDocsPage
+            onBackHome={() => navigateTo(isStandaloneOrDesktop() ? '/app' : '/')}
+            onOpenApp={() => {
+              goHome();
+              navigateTo('/app');
+            }}
+            onOpenTool={handleOpenToolFromLanding}
+            onNavigate={navigateTo}
+            onOpenEncode={handleOpenEncode}
+          />
+        </Suspense>
+      )}
+
+      {route.kind === 'simulate-ring' && (
         <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
           <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
+            <a href="#main-content" className="skip-to-content">
+              {t.a11y.skipToContent}
+            </a>
             <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <button
@@ -321,15 +765,15 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Overview</span>
+                  <span>{t.common.overview}</span>
                 </button>
-                <span className="text-base font-bold tracking-tight">DropPDF Ring Simulator</span>
+                <span className="text-base font-bold tracking-tight">{t.common.ringSimulator}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
-                  aria-label="Toggle light or dark theme"
+                  aria-label={t.common.toggleTheme}
                   className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
                 >
                   <Sun className="w-4 h-4 hidden dark:block" />
@@ -343,38 +787,39 @@ export default function App() {
                   }}
                   className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
-                  Open Workspace
+                  {t.common.openWorkspace}
                 </button>
               </div>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1040px] px-4 sm:px-6 py-8">
-            <Suspense fallback={<RouteFallback />}>
+          <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1040px] px-4 sm:px-6 py-8">
+            <Suspense fallback={<RouteFallback label={t.common.loadingWorkspace} />}>
               <LazySimulateRingPage />
             </Suspense>
           </main>
         </div>
       )}
 
-      {route === '/app' && (
+      {route.kind === 'app' && (
         <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
           {/* Three-Zone Top Bar */}
           <header className="sticky top-0 z-30 border-b border-[var(--color-border)] win-glass">
+            <a href="#main-content" className="skip-to-content">
+              {t.a11y.skipToContent}
+            </a>
             <div className="mx-auto max-w-[1320px] px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
-              {/* Zone 1: Single text element wordmark */}
               <button
                 type="button"
-                onClick={goHome}
+                onClick={handleGoHomeWorkspace}
                 className="text-lg font-bold tracking-tight text-[var(--color-text)] hover:text-[var(--color-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 DropPDF
               </button>
 
-              {/* Zone 2: Concise single-line navigation links */}
               <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--color-text-muted)]">
                 <button
                   type="button"
-                  onClick={goHome}
+                  onClick={handleGoHomeWorkspace}
                   className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {t.navTools}
@@ -395,6 +840,20 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => navigateTo('/docs')}
+                  className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.navDocs}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenEncode}
+                  className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.encode.navLabel}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOnboardingStep(0)}
                   className="hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -402,12 +861,12 @@ export default function App() {
                 </button>
               </nav>
 
-              {/* Zone 3: Primary action + theme toggle */}
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <SupportButton variant="ghost" className="hidden sm:inline-flex" />
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
-                  aria-label="Toggle light or dark theme"
+                  aria-label={t.common.toggleTheme}
                   className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer"
                 >
                   <Sun className="w-4 h-4 hidden dark:block" />
@@ -418,7 +877,6 @@ export default function App() {
             </div>
           </header>
 
-          {/* Always-visible Privacy Bar + Mobile Quick Links */}
           <div className="border-b border-[var(--color-border)]/70 bg-[var(--color-surface)]/70">
             <div className="mx-auto max-w-[1320px] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="inline-flex items-center gap-2 font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
@@ -427,7 +885,7 @@ export default function App() {
               </div>
 
               <div className="flex md:hidden items-center gap-4 text-xs font-medium text-[var(--color-text-muted)]">
-                <button type="button" onClick={goHome} className="hover:text-[var(--color-text)] cursor-pointer">
+                <button type="button" onClick={handleGoHomeWorkspace} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navTools}
                 </button>
                 <button type="button" onClick={() => setResultsOpen(true)} className="hover:text-[var(--color-text)] cursor-pointer">
@@ -436,16 +894,27 @@ export default function App() {
                 <button type="button" onClick={() => setSettingsOpen(true)} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navSettings}
                 </button>
+                <button type="button" onClick={() => navigateTo('/docs')} className="hover:text-[var(--color-text)] cursor-pointer">
+                  {t.navDocs}
+                </button>
+                <button type="button" onClick={handleOpenEncode} className="hover:text-[var(--color-text)] cursor-pointer">
+                  {t.encode.navLabel}
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Main Content Viewport */}
-          <main className="flex-1 mx-auto w-full max-w-[1320px] px-4 sm:px-6 py-6 sm:py-8">
+          <main id="main-content" tabIndex={-1} className="flex-1 mx-auto w-full max-w-[1320px] px-4 sm:px-6 py-6 sm:py-8">
             <Suspense fallback={<RouteFallback />}>
               {activeToolId ? <LazyToolWorkspace /> : <LazyHomeDashboard />}
             </Suspense>
           </main>
+
+          <SiteFooter
+            maxWidthClass="max-w-[1320px]"
+            onNavigate={navigateTo}
+            onOpenEncode={handleOpenEncode}
+          />
 
           <OnboardingTooltip />
         </div>
@@ -457,9 +926,9 @@ export default function App() {
           <div className="win-card win-glass px-8 py-6 text-center shadow-2xl">
             <UploadCloud className="w-10 h-10 mx-auto text-[var(--color-accent)]" />
             <p className="mt-2 text-base font-semibold text-[var(--color-text)]">
-              {route === '/app' && activeToolId
-                ? 'Drop to add files to current tool'
-                : 'Drop anywhere to open the Tool Ring'}
+              {(route.kind === 'app' || route.kind === 'tool') && activeToolId
+                ? t.common.dropAddFiles
+                : t.common.dropOpenRing}
             </p>
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
               {t.privacyBadge}
@@ -468,15 +937,41 @@ export default function App() {
         </div>
       )}
 
-      {/* Global Overlays & Modals */}
-      <RadialDropRing onSelectAppTool={handleSelectRingTool} />
-      <SettingsModal />
-      <FirstRunAutostartDialog
-        open={showFirstRunAutostart}
-        onDone={() => setShowFirstRunAutostart(false)}
-      />
-      <ResultsDrawer />
+      {/* Global Overlays & Modals (lazy-loaded on open to keep initial JS lean) */}
+      {ringOpen && (
+        <Suspense fallback={null}>
+          <LazyRadialDropRing onSelectAppTool={handleSelectRingTool} />
+        </Suspense>
+      )}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <LazySettingsModal onOpenDocs={() => navigateTo('/docs')} />
+        </Suspense>
+      )}
+      <SupportModal />
+      {showFirstRunAutostart && (
+        <Suspense fallback={null}>
+          <LazyFirstRunAutostartDialog
+            open={showFirstRunAutostart}
+            onDone={() => setShowFirstRunAutostart(false)}
+          />
+        </Suspense>
+      )}
+      {resultsOpen && (
+        <Suspense fallback={null}>
+          <LazyResultsDrawer />
+        </Suspense>
+      )}
       <OfflineStatusNotice />
+      <PWAUpdateNotice />
+      {encodeDialogOpen && (
+        <Suspense fallback={null}>
+          <LazyEncodeExternalDialog
+            open={encodeDialogOpen}
+            onClose={() => setEncodeDialogOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

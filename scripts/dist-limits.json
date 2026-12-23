@@ -1,0 +1,6 @@
+{
+  "maxFileBytes": 25165824,
+  "warnFileBytes": 24117248,
+  "maxFiles": 20000,
+  "warnFiles": 15000
+}

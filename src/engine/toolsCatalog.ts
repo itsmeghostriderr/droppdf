@@ -13,7 +13,14 @@ export interface ToolDefinition {
   ringOrder: number;
 }
 
-export const TOOL_CATEGORIES: { id: ToolCategory; labelKey: string }[] = [
+export type ToolCategoryLabelKey =
+  | 'cat.organize'
+  | 'cat.convertToPdf'
+  | 'cat.convertFromPdf'
+  | 'cat.editSecure'
+  | 'cat.images';
+
+export const TOOL_CATEGORIES: { id: ToolCategory; labelKey: ToolCategoryLabelKey }[] = [
   { id: 'organize', labelKey: 'cat.organize' },
   { id: 'convert-to-pdf', labelKey: 'cat.convertToPdf' },
   { id: 'convert-from-pdf', labelKey: 'cat.convertFromPdf' },
@@ -258,13 +265,15 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     category: 'images',
     name: 'Remove Background',
     shortName: 'Remove BG',
-    description: 'Cut out subjects locally into a transparent PNG.',
+    description: 'Cut out subjects locally with quality presets, mask controls, and touch-up brushes.',
     accepts: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',
     acceptKinds: ['image'],
     allowMultiple: true,
     ringOrder: 3,
   },
 ];
+
+export const TOOL_COUNT = TOOLS_CATALOG.length;
 
 export function getToolById(id: ToolId): ToolDefinition {
   const found = TOOLS_CATALOG.find((t) => t.id === id);

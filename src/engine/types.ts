@@ -1,3 +1,5 @@
+import type { FidelityReport, OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpers';
+
 export type ToolId =
   | 'merge'
   | 'split'
@@ -57,6 +59,7 @@ export interface EngineResult {
   stats?: EngineStats;
   warnings?: string[];
   textPreview?: string;
+  fidelityReport?: FidelityReport;
 }
 
 export interface EngineContext {
@@ -70,7 +73,7 @@ export interface MergeOptions {
 }
 
 export interface SplitOptions {
-  mode: 'ranges' | 'every-page' | 'selected';
+  mode: 'ranges' | 'per-range' | 'every-page' | 'selected';
   ranges?: string; // e.g. "1-3, 5, 7-9"
   selectedPages?: number[]; // 1-based page numbers
   bundleAsZip?: boolean;
@@ -180,16 +183,28 @@ export interface AnnotationPlacement {
   id: string;
   pageNumber: number; // 1-based
   kind: 'signature' | 'text' | 'highlight';
-  // Normalized 0..1 coordinates from top-left of the page
+  // Normalized 0..1 coordinates from top-left of the *visually displayed* (post-rotation) page
   xNorm: number;
   yNorm: number;
   wNorm: number;
   hNorm: number;
   imageDataUrl?: string;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  aspectRatioLocked?: boolean;
   text?: string;
   colorHex?: string;
   opacity?: number;
+  /** Font size in PDF points (computed as previewFontSizePx / previewScale). */
   fontSize?: number;
+  /** Last preview font size in CSS px for accurate live display when reopening/editing. */
+  fontSizePx?: number;
+  fontFamily?: 'Helvetica' | 'Times' | 'Courier';
+  bold?: boolean;
+  /** Clockwise rotation angle in degrees around the element center in the UI. */
+  rotationDeg?: number;
+  /** Rendered px per PDF point at the time the item was sized. */
+  previewScale?: number;
 }
 
 export interface AnnotateOptions {
@@ -210,6 +225,11 @@ export interface ExtractTextOptions {
 
 export interface PdfToWordOptions {
   preserveHeadings: boolean;
+  mode?: PdfToWordMode;
+  perPageModes?: Record<number, PdfToWordMode>;
+  keepImagesSeparate?: boolean;
+  keepScanImage?: boolean;
+  runVisualCheck?: boolean;
 }
 
 export interface PdfToExcelOptions {
@@ -219,6 +239,15 @@ export interface PdfToExcelOptions {
 export interface OfficeToPdfOptions {
   pageSize: 'a4' | 'letter';
   fontSizePt?: number;
+  mode?: OfficeToPdfMode;
+  dpi?: 150 | 200;
+  addSearchableOcr?: boolean;
+  fitToPageWidth?: boolean;
+  repeatHeaderRow?: boolean;
+  showGridlines?: boolean;
+  selectedSheets?: string[];
+  orientation?: 'auto' | 'portrait' | 'landscape';
+  runVisualCheck?: boolean;
 }
 
 export interface ImageResizeOptions {
@@ -226,6 +255,10 @@ export interface ImageResizeOptions {
   height?: number;
   maintainAspectRatio: boolean;
   stripExif: boolean;
+  quality?: number; // 0.1 - 1.0 for JPG/WebP
+  allowEnlarge?: boolean;
+  preserveFormat?: boolean;
+  jpgBackgroundColor?: string;
 }
 
 export interface ImageCompressOptions {
@@ -241,10 +274,14 @@ export interface ImageConvertOptions {
   targetFormat: TargetImageFormat;
   quality: number; // 0.1 - 1.0
   stripExif: boolean;
+  backgroundColor?: string; // default '#FFFFFF' for transparent -> JPG
 }
 
 export interface RemoveBackgroundOptions {
   model?: 'isnet_quint8' | 'isnet_fp16' | 'isnet';
+  preserveOriginalResolution?: boolean;
+  outputFormat?: 'png' | 'webp' | 'jpg';
+  quality?: number;
 }
 
 export interface PdfEngine {

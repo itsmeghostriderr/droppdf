@@ -1,3 +1,4 @@
+import { formatFriendlyWorkerError } from '../../config/fileLimits';
 import type {
   AnnotateOptions,
   CompressOptions,
@@ -28,19 +29,6 @@ import type {
   UnlockOptions,
   WatermarkOptions,
 } from '../types';
-import {
-  compressPdfOp,
-  extractTextOp,
-  imageCompressOp,
-  imageConvertOp,
-  imageResizeOp,
-  ocrOp,
-  officeToPdfOp,
-  pdfToExcelOp,
-  pdfToImagesOp,
-  pdfToWordOp,
-  removeBackgroundOp,
-} from './advancedOps';
 import { ensurePdfLibCompatibleImage } from './pdfjsHelper';
 import {
   annotatePdfOp,
@@ -55,7 +43,6 @@ import {
   splitPdfOp,
   watermarkPdfOp,
 } from './pdfLibOps';
-import { protectPdfQpdfOp, unlockPdfQpdfOp } from './qpdfOps';
 import type {
   WorkerInboundMessage,
   WorkerOpName,
@@ -97,10 +84,14 @@ async function runInPdfWorker(
         return deletePagesOp(files[0], options as DeletePagesOptions, ctx);
       case 'imagesToPdf':
         return imagesToPdfOp(files, options as ImagesToPdfOptions, ctx);
-      case 'protect':
+      case 'protect': {
+        const { protectPdfQpdfOp } = await import('./qpdfOps');
         return protectPdfQpdfOp(files[0], options as ProtectOptions, ctx);
-      case 'unlock':
+      }
+      case 'unlock': {
+        const { unlockPdfQpdfOp } = await import('./qpdfOps');
         return unlockPdfQpdfOp(files[0], options as UnlockOptions, ctx);
+      }
       case 'watermark':
         return watermarkPdfOp(files[0], options as WatermarkOptions, ctx);
       case 'pageNumbers':
@@ -142,14 +133,21 @@ async function runInPdfWorker(
         if (msg.aborted) {
           reject(new DOMException(msg.message, 'AbortError'));
         } else {
-          reject(new Error(msg.message));
+          reject(new Error(formatFriendlyWorkerError(msg.message)));
         }
       }
     };
 
     const onError = (err: ErrorEvent) => {
       cleanup();
-      reject(new Error(err.message || 'Background PDF worker error.'));
+      // Terminate and drop crashed worker so the next job starts fresh
+      try {
+        worker.terminate();
+      } catch {
+        // ignore
+      }
+      if (sharedWorker === worker) sharedWorker = null;
+      reject(new Error(formatFriendlyWorkerError(err.message || 'Background PDF worker error.')));
     };
 
     if (ctx?.signal?.aborted) {
@@ -189,7 +187,8 @@ export class BrowserPdfEngine implements PdfEngine {
     return runInPdfWorker('deletePages', [file], options, ctx);
   }
 
-  compress(file: EngineFileInput, options: CompressOptions, ctx?: EngineContext) {
+  async compress(file: EngineFileInput, options: CompressOptions, ctx?: EngineContext) {
+    const { compressPdfOp } = await import('./advancedOps');
     return compressPdfOp(file, options, ctx);
   }
 
@@ -203,7 +202,8 @@ export class BrowserPdfEngine implements PdfEngine {
     return runInPdfWorker('imagesToPdf', normalized, options, ctx);
   }
 
-  pdfToImages(file: EngineFileInput, options: PdfToImagesOptions, ctx?: EngineContext) {
+  async pdfToImages(file: EngineFileInput, options: PdfToImagesOptions, ctx?: EngineContext) {
+    const { pdfToImagesOp } = await import('./advancedOps');
     return pdfToImagesOp(file, options, ctx);
   }
 
@@ -235,39 +235,48 @@ export class BrowserPdfEngine implements PdfEngine {
     return runInPdfWorker('annotate', [file], options, ctx);
   }
 
-  ocr(file: EngineFileInput, options: OcrOptions, ctx?: EngineContext) {
+  async ocr(file: EngineFileInput, options: OcrOptions, ctx?: EngineContext) {
+    const { ocrOp } = await import('./advancedOps');
     return ocrOp(file, options, ctx);
   }
 
-  extractText(file: EngineFileInput, options: ExtractTextOptions, ctx?: EngineContext) {
+  async extractText(file: EngineFileInput, options: ExtractTextOptions, ctx?: EngineContext) {
+    const { extractTextOp } = await import('./advancedOps');
     return extractTextOp(file, options, ctx);
   }
 
-  pdfToWord(file: EngineFileInput, options: PdfToWordOptions, ctx?: EngineContext) {
+  async pdfToWord(file: EngineFileInput, options: PdfToWordOptions, ctx?: EngineContext) {
+    const { pdfToWordOp } = await import('./advancedOps');
     return pdfToWordOp(file, options, ctx);
   }
 
-  pdfToExcel(file: EngineFileInput, options: PdfToExcelOptions, ctx?: EngineContext) {
+  async pdfToExcel(file: EngineFileInput, options: PdfToExcelOptions, ctx?: EngineContext) {
+    const { pdfToExcelOp } = await import('./advancedOps');
     return pdfToExcelOp(file, options, ctx);
   }
 
-  officeToPdf(file: EngineFileInput, options: OfficeToPdfOptions, ctx?: EngineContext) {
+  async officeToPdf(file: EngineFileInput, options: OfficeToPdfOptions, ctx?: EngineContext) {
+    const { officeToPdfOp } = await import('./advancedOps');
     return officeToPdfOp(file, options, ctx);
   }
 
-  imageResize(file: EngineFileInput, options: ImageResizeOptions, ctx?: EngineContext) {
+  async imageResize(file: EngineFileInput, options: ImageResizeOptions, ctx?: EngineContext) {
+    const { imageResizeOp } = await import('./advancedOps');
     return imageResizeOp(file, options, ctx);
   }
 
-  imageCompress(file: EngineFileInput, options: ImageCompressOptions, ctx?: EngineContext) {
+  async imageCompress(file: EngineFileInput, options: ImageCompressOptions, ctx?: EngineContext) {
+    const { imageCompressOp } = await import('./advancedOps');
     return imageCompressOp(file, options, ctx);
   }
 
-  imageConvert(file: EngineFileInput, options: ImageConvertOptions, ctx?: EngineContext) {
+  async imageConvert(file: EngineFileInput, options: ImageConvertOptions, ctx?: EngineContext) {
+    const { imageConvertOp } = await import('./advancedOps');
     return imageConvertOp(file, options, ctx);
   }
 
-  removeBackground(file: EngineFileInput, options: RemoveBackgroundOptions, ctx?: EngineContext) {
+  async removeBackground(file: EngineFileInput, options: RemoveBackgroundOptions, ctx?: EngineContext) {
+    const { removeBackgroundOp } = await import('./advancedOps');
     return removeBackgroundOp(file, options, ctx);
   }
 }

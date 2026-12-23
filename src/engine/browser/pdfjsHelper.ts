@@ -159,7 +159,7 @@ export async function decodeImageToCanvas(
 ): Promise<HTMLCanvasElement> {
   const blob = new Blob([new Uint8Array(bytes)], { type: mimeType || 'image/png' });
   try {
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;

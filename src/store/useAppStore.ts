@@ -1,8 +1,34 @@
 import { create } from 'zustand';
+import { isTauriRuntime } from '../engine/native';
 import type { EngineFileInput, EngineResult, ToolId } from '../engine/types';
-import type { UiLanguage } from '../i18n/translations';
+import {
+  DEFAULT_LANGUAGE,
+  isUiLanguage,
+  type UiLanguage,
+} from '../i18n/languages';
+import { isLanguagePackLoaded, loadLanguagePack } from '../i18n/translations';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+
+export interface UserSettings {
+  themeMode: ThemeMode;
+  language: UiLanguage;
+  autoDownload: boolean;
+  autoUseResultAsCurrent: boolean;
+}
+
+export const DEFAULT_USER_SETTINGS: UserSettings = {
+  themeMode: 'system',
+  language: DEFAULT_LANGUAGE,
+  autoDownload: false,
+  autoUseResultAsCurrent: false,
+};
+
+export interface SaveSettingsResult {
+  ok: boolean;
+  error?: 'network' | 'not_configured' | 'invalid' | 'unknown';
+  settings?: UserSettings;
+}
 
 export interface ResultHistoryItem {
   id: string;
@@ -30,6 +56,8 @@ interface AppState {
   themeMode: ThemeMode;
   language: UiLanguage;
   autoDownload: boolean;
+  autoUseResultAsCurrent: boolean;
+  settingsHydrated: boolean;
   onboardingStep: number | null;
   activeToolId: ToolId | null;
   stagedFiles: EngineFileInput[];
@@ -38,13 +66,17 @@ interface AppState {
   results: ResultHistoryItem[];
   settingsOpen: boolean;
   resultsOpen: boolean;
+  supportOpen: boolean;
   settingsTab: 'general' | 'ring' | 'about';
   previewResultId: string | null;
   cachedOcrPacks: Record<'eng' | 'hin' | 'guj', boolean>;
 
+  hydrateSettingsFromServer: () => Promise<void>;
+  saveSettings: (next: UserSettings) => Promise<SaveSettingsResult>;
   setThemeMode: (mode: ThemeMode) => void;
   setLanguage: (lang: UiLanguage) => void;
   setAutoDownload: (val: boolean) => void;
+  setAutoUseResultAsCurrent: (val: boolean) => void;
   setOnboardingStep: (step: number | null) => void;
   openTool: (toolId: ToolId, files?: EngineFileInput[]) => void;
   goHome: () => void;
@@ -59,39 +91,70 @@ interface AppState {
   setSettingsOpen: (open: boolean) => void;
   setSettingsTab: (tab: 'general' | 'ring' | 'about') => void;
   setResultsOpen: (open: boolean) => void;
+  setSupportOpen: (open: boolean) => void;
   setPreviewResultId: (id: string | null) => void;
   markOcrPackCached: (lang: 'eng' | 'hin' | 'guj') => void;
 }
 
-const STORAGE_KEYS = {
-  theme: 'droppdf.theme',
-  lang: 'droppdf.lang',
-  autoDl: 'droppdf.autoDownload',
+/**
+ * Legacy localStorage setting keys removed in favor of the HMAC-signed HttpOnly cookie.
+ */
+export const LEGACY_SETTINGS_STORAGE_KEYS = [
+  'droppdf.theme',
+  'droppdf.lang',
+  'droppdf.autoDownload',
+  'droppdf.autoUseResultAsCurrent',
+] as const;
+
+const NON_SETTING_STORAGE_KEYS = {
   onboarded: 'droppdf.onboarded',
   ocrPacks: 'droppdf.ocrPacks',
 };
 
-function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'system';
-  const saved = window.localStorage.getItem(STORAGE_KEYS.theme);
-  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+export function purgeLegacySettingsStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    for (const key of LEGACY_SETTINGS_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage access issues
+  }
 }
 
-function readInitialLanguage(): UiLanguage {
-  if (typeof window === 'undefined') return 'en';
-  const saved = window.localStorage.getItem(STORAGE_KEYS.lang);
-  return saved === 'gu' || saved === 'hi' || saved === 'en' ? saved : 'en';
+function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'system' || value === 'light' || value === 'dark';
+}
+
+function sanitizeServerSettings(input: unknown): UserSettings {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return DEFAULT_USER_SETTINGS;
+  }
+  const obj = input as Record<string, unknown>;
+  return {
+    themeMode: isThemeMode(obj.themeMode) ? obj.themeMode : DEFAULT_USER_SETTINGS.themeMode,
+    language: isUiLanguage(obj.language) ? obj.language : DEFAULT_USER_SETTINGS.language,
+    autoDownload: typeof obj.autoDownload === 'boolean' ? obj.autoDownload : DEFAULT_USER_SETTINGS.autoDownload,
+    autoUseResultAsCurrent:
+      typeof obj.autoUseResultAsCurrent === 'boolean'
+        ? obj.autoUseResultAsCurrent
+        : DEFAULT_USER_SETTINGS.autoUseResultAsCurrent,
+  };
 }
 
 function readInitialOnboarding(): number | null {
   if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(STORAGE_KEYS.onboarded) === '1' ? null : 0;
+  try {
+    return window.localStorage.getItem(NON_SETTING_STORAGE_KEYS.onboarded) === '1' ? null : 0;
+  } catch {
+    return null;
+  }
 }
 
 function readInitialOcrPacks(): Record<'eng' | 'hin' | 'guj', boolean> {
   if (typeof window === 'undefined') return { eng: false, hin: false, guj: false };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.ocrPacks);
+    const raw = window.localStorage.getItem(NON_SETTING_STORAGE_KEYS.ocrPacks);
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
@@ -99,11 +162,47 @@ function readInitialOcrPacks(): Record<'eng' | 'hin' | 'guj', boolean> {
   return { eng: false, hin: false, guj: false };
 }
 
-export const useAppStore = create<AppState>((set) => ({
-  themeMode: readInitialTheme(),
-  language: readInitialLanguage(),
-  autoDownload:
-    typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEYS.autoDl) === '1',
+// Immediately purge any legacy setting keys on module load in browser.
+purgeLegacySettingsStorage();
+
+async function postSettingsToWorker(next: UserSettings): Promise<SaveSettingsResult> {
+  if (typeof window === 'undefined') {
+    return { ok: true, settings: next };
+  }
+  if (isTauriRuntime()) {
+    return { ok: true, settings: next };
+  }
+  try {
+    const resp = await fetch('/api/settings', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(next),
+    });
+    if (resp.status === 503) {
+      return { ok: false, error: 'not_configured' };
+    }
+    if (resp.status === 400 || resp.status === 403 || resp.status === 413) {
+      return { ok: false, error: 'invalid' };
+    }
+    if (!resp.ok) {
+      return { ok: false, error: 'network' };
+    }
+    const data = (await resp.json()) as { settings?: unknown };
+    return { ok: true, settings: sanitizeServerSettings(data.settings ?? next) };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  themeMode: DEFAULT_USER_SETTINGS.themeMode,
+  language: DEFAULT_USER_SETTINGS.language,
+  autoDownload: DEFAULT_USER_SETTINGS.autoDownload,
+  autoUseResultAsCurrent: DEFAULT_USER_SETTINGS.autoUseResultAsCurrent,
+  settingsHydrated: false,
   onboardingStep: readInitialOnboarding(),
   activeToolId: null,
   stagedFiles: [],
@@ -112,27 +211,121 @@ export const useAppStore = create<AppState>((set) => ({
   results: [],
   settingsOpen: false,
   resultsOpen: false,
+  supportOpen: false,
   settingsTab: 'general',
   previewResultId: null,
   cachedOcrPacks: readInitialOcrPacks(),
 
-  setThemeMode: (themeMode) => {
-    if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEYS.theme, themeMode);
-    set({ themeMode });
-  },
-  setLanguage: (language) => {
-    if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEYS.lang, language);
-    set({ language });
-  },
-  setAutoDownload: (autoDownload) => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEYS.autoDl, autoDownload ? '1' : '0');
+  hydrateSettingsFromServer: async () => {
+    purgeLegacySettingsStorage();
+    if (typeof window === 'undefined' || isTauriRuntime()) {
+      set({ settingsHydrated: true });
+      return;
     }
-    set({ autoDownload });
+    try {
+      const resp = await fetch('/api/settings', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { settings?: unknown };
+        const verified = sanitizeServerSettings(data.settings);
+        await loadLanguagePack(verified.language);
+        set({
+          themeMode: verified.themeMode,
+          language: verified.language,
+          autoDownload: verified.autoDownload,
+          autoUseResultAsCurrent: verified.autoUseResultAsCurrent,
+          settingsHydrated: true,
+        });
+        return;
+      }
+    } catch {
+      // Offline or local dev without Worker: keep safe defaults.
+    }
+    set({ settingsHydrated: true });
   },
+
+  saveSettings: async (next) => {
+    const clean = sanitizeServerSettings(next);
+    const result = await postSettingsToWorker(clean);
+    if (result.ok) {
+      const applied = result.settings ?? clean;
+      await loadLanguagePack(applied.language);
+      set({
+        themeMode: applied.themeMode,
+        language: applied.language,
+        autoDownload: applied.autoDownload,
+        autoUseResultAsCurrent: applied.autoUseResultAsCurrent,
+      });
+      return { ok: true, settings: applied };
+    }
+    return result;
+  },
+
+  setThemeMode: (themeMode) => {
+    const state = get();
+    const next: UserSettings = {
+      themeMode,
+      language: state.language,
+      autoDownload: state.autoDownload,
+      autoUseResultAsCurrent: state.autoUseResultAsCurrent,
+    };
+    set({ themeMode });
+    void postSettingsToWorker(next);
+  },
+
+  setLanguage: (language) => {
+    if (!isUiLanguage(language)) return;
+    const state = get();
+    const next: UserSettings = {
+      themeMode: state.themeMode,
+      language,
+      autoDownload: state.autoDownload,
+      autoUseResultAsCurrent: state.autoUseResultAsCurrent,
+    };
+    if (isLanguagePackLoaded(language)) {
+      set({ language });
+    } else {
+      void loadLanguagePack(language).then(() => {
+        set({ language });
+      });
+    }
+    void postSettingsToWorker(next);
+  },
+
+  setAutoDownload: (autoDownload) => {
+    const state = get();
+    const next: UserSettings = {
+      themeMode: state.themeMode,
+      language: state.language,
+      autoDownload,
+      autoUseResultAsCurrent: state.autoUseResultAsCurrent,
+    };
+    set({ autoDownload });
+    void postSettingsToWorker(next);
+  },
+
+  setAutoUseResultAsCurrent: (autoUseResultAsCurrent) => {
+    const state = get();
+    const next: UserSettings = {
+      themeMode: state.themeMode,
+      language: state.language,
+      autoDownload: state.autoDownload,
+      autoUseResultAsCurrent,
+    };
+    set({ autoUseResultAsCurrent });
+    void postSettingsToWorker(next);
+  },
+
   setOnboardingStep: (onboardingStep) => {
     if (onboardingStep === null && typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEYS.onboarded, '1');
+      try {
+        window.localStorage.setItem(NON_SETTING_STORAGE_KEYS.onboarded, '1');
+      } catch {
+        // ignore
+      }
     }
     set({ onboardingStep });
   },
@@ -159,12 +352,17 @@ export const useAppStore = create<AppState>((set) => ({
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
   setResultsOpen: (resultsOpen) => set({ resultsOpen }),
+  setSupportOpen: (supportOpen) => set({ supportOpen }),
   setPreviewResultId: (previewResultId) => set({ previewResultId }),
   markOcrPackCached: (lang) =>
     set((s) => {
       const next = { ...s.cachedOcrPacks, [lang]: true };
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(STORAGE_KEYS.ocrPacks, JSON.stringify(next));
+        try {
+          window.localStorage.setItem(NON_SETTING_STORAGE_KEYS.ocrPacks, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
       }
       return { cachedOcrPacks: next };
     }),
