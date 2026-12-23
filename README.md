@@ -1,43 +1,100 @@
 # DropPDF
 
 **Drop it. Don't upload it.**  
-100% offline, local-first PDF and image toolkit for Windows, Linux, and the browser.
+100% offline, local-first PDF, image, and Base64/Encode toolkit for Windows, Linux, and the browser.
 
 Files never leave your device. Every operation runs locally inside Web Workers and bundled WebAssembly (`pdf-lib`, `pdfjs-dist`, `qpdf-wasm`, Tesseract OCR with `eng`/`hin`/`guj` packs, and on-device ONNX background removal) or via the Tauri v2 desktop wrapper.
+
+- **Current repo version**: `0.1.8`
+- **Latest published release**: `v0.1.7`
 
 ---
 
 ## Features
 
-- **Radial Drop Ring & `Ctrl+Shift+D`**: Drag any PDF, image, or Office document onto the window to summon a radial tool ring right at your pointer, or use the full 23-tool grid.
-- **23 Local Tools**:
-  - **Organize**: Merge, Split, Rotate, Reorder, Delete Pages, Compress (never inflates files)
-  - **Convert from PDF**: PDF to Images, Extract Text, OCR (Searchable PDF in English/Hindi/Gujarati), PDF to Word (`.docx`), PDF to Excel (`.xlsx`), Base64 Converter (any file `<->` Base64 / data URI)
-  - **Convert to PDF**: Images to PDF, Office to PDF (`.docx`/`.xlsx`/`.csv`/`.txt`)
-  - **Edit & Secure**: Lossless AES-256 Add/Remove Password (`qpdf-wasm`), Watermark, Page Numbers, Metadata Editor, Flatten, Sign & Annotate
-  - **Images**: Resize/Compress/Convert/EXIF Strip, Local Background Removal (quality presets, full-res mask controls, Restore/Erase brushes, PNG/WebP/JPG export)
-- **Zero Telemetry**: No analytics, no cookies, no user accounts, no runtime CDNs (optional larger background-removal models download only on demand).
+- **Radial Drop Ring & `Ctrl+Shift+D`**: Drag any PDF, image, or Office document onto the window (or use the desktop drag ring / global shortcut) to summon a radial tool ring right at your pointer, with customizable slots, trigger modes, and diagnostics.
+- **22 PDF & Image Tools** (`src/engine/toolsCatalog.ts`):
+  - **Organize (6)**: Merge PDFs, Split PDF, Rotate Pages, Reorder Pages, Delete Pages, Compress PDF
+  - **Convert to PDF (2)**: Images to PDF, Office to PDF (`.docx`/`.xlsx`/`.xls`/`.csv`/`.txt`/`.md`)
+  - **Convert from PDF (5)**: PDF to Images, Extract Text, OCR (Searchable PDF), PDF to Word (`.docx`), PDF to Excel (`.xlsx`)
+  - **Edit & Secure (7)**: Add Password (AES-256 via `qpdf-wasm`), Remove Password, Watermark, Page Numbers, Metadata Editor, Flatten PDF, Sign & Annotate
+  - **Images (2)**: Image Utilities (Resize, Compress, Convert PNG/JPG/WebP, EXIF/GPS strip), Remove Background (local ONNX with quality presets, mask sliders, Restore/Erase brushes, PNG/WebP/JPG export)
+- **41 Encode & Base64 Tools** (`/encode`, `src/encode/encodeCatalog.ts`):
+  - **Decoders (9)**, **Encoders (10)**, **Tools (11)**, **Learn (4)**, **Developers (7)** — including text, ASCII, hex, file, image, PDF, audio, video, and code-snippet workflows.
+- **Zero File Uploads / Offline-First**: PWA with precached local WASM, OCR traineddata, PDF.js standard fonts, and background-removal assets. Optional settings persistence uses a signed cookie Worker API (`/api/*`).
 
 ---
 
-## Publishing Desktop Releases & Hosting the Website
+## Languages & OCR
 
-Follow these steps to publish automated Windows & Linux installers and host the web app:
+- **6 Interface Languages** (`src/i18n/languages.ts`): English (`en`), Hindi (`hi`), Chinese Simplified (`zh` / `zh-Hans`), Spanish (`es`), French (`fr`), and Arabic (`ar`, with full **RTL** layout).
+- **OCR Languages** (`public/tesseract/lang/`): English (`eng`), Hindi (`hin`), and Gujarati (`guj`). *Gujarati is an OCR recognition language only — not an interface language.*
 
-1. Put your GitHub repository in `src/config/releases.ts` (or set `VITE_GITHUB_REPO` in your hosting environment).
-2. On GitHub, open **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
-3. Create and push a release tag:
+---
+
+## Platforms (Web & Desktop)
+
+- **Browser / PWA**: Works on modern desktop and mobile browsers, installable as an offline PWA.
+- **Windows (Tauri v2)**: NSIS installer (`DropPDF-Setup.exe`) and MSI (`DropPDF-Setup.msi`), explorer drag ring, tray icon, context menu, and optional autostart.
+- **Linux (Tauri v2)**: `DropPDF.AppImage` and `DropPDF.deb` (`libwebkit2gtk-4.1-0`, `libgtk-3-0`).
+
+---
+
+## Setup, Run, Test & Build
+
+Requires **Node.js >= 22.13.0** and **npm**.
+
+```bash
+# Install dependencies
+npm install
+
+# Run development server (http://localhost:3000)
+npm run dev
+
+# Localization & hardcoded UI checks
+npm run check:i18n
+
+# TypeScript type-check
+npm run lint
+
+# Run unit, routing, worker, and i18n tests
+npm test
+
+# Production build (SEO pre/post + Vite + 24 MiB dist guard)
+npm run build
+
+# Verify localized routes in dist/
+npm run check:localized-routes
+
+# Standalone dist size/file-count guard
+npm run check:dist
+
+# Preview production build
+npm run preview
+```
+
+For Tauri desktop compilation and manual offline checklists (including `/selftest`), see [BUILD.md](./BUILD.md).
+
+---
+
+## Deploy & Release
+
+### Hosting the Website
+- **Cloudflare Workers + Static Assets** (`wrangler.jsonc`, `worker/index.ts`):
+  - Serves `dist/` with `404-page` handling and runs `worker/index.ts` for `/api/*`.
+  - Every file in the repo and `dist/` must be **24 MiB (25,165,824 bytes) or smaller** (enforced by `npm run check:dist`).
+- **Vercel** (`vercel.json`):
+  - Build command: `npm run build`, output directory: `dist`.
+- **Other static hosts**: SPA/route fallback files are included (`public/_redirects`, `public/404.html`, `public/_headers`).
+
+### Publishing Desktop Releases
+1. Confirm the GitHub repository in `src/config/releases.ts` (or set `VITE_GITHUB_REPO`).
+2. In GitHub: **Repo Settings → Actions → General → Workflow permissions → Read and write**.
+3. Create and push a release tag (e.g. for the next release after `v0.1.7`):
    ```bash
-   git tag v0.1.7 && git push origin v0.1.7
+   git tag v0.1.8 && git push origin v0.1.8
    ```
-4. Wait for the **Release Desktop Installers** Actions run to finish; the GitHub Release and stable installer downloads (`DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, `DropPDF.deb`) are published automatically.
-5. Host the website (Cloudflare Pages / Netlify / GitHub Pages):
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - SPA fallback is already included (`public/_redirects` and `public/404.html`).
-6. Test the **Download for Windows** button and secondary installer links on the live site.
-
-See [BUILD.md](./BUILD.md) for local development commands, self-testing (`/selftest`), and manual Tauri desktop compilation details.
+4. The **Release Desktop Installers** GitHub Actions workflow builds and publishes `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 
 ---
 

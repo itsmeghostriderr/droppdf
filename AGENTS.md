@@ -1,5 +1,45 @@
 # Repository Rules
 
+## Summary
+DropPDF (`v0.1.8`) is a 100% offline, local-first PDF, image, and Base64/Encode toolkit for the browser (PWA) and desktop (Tauri v2 for Windows & Linux). All file processing runs client-side in Web Workers / WASM with zero file uploads.
+
+## Stack
+- **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS 4, Zustand, `vite-plugin-pwa`
+- **Local Engines**: `pdf-lib`, `pdfjs-dist`, `@neslinesli93/qpdf-wasm`, `tesseract.js` (`eng`/`hin`/`guj`), `@imgly/background-removal`, `docx`, `mammoth`, `xlsx`, `jspdf`, `jszip`, `browser-image-compression`, `qrcode`
+- **Desktop**: Tauri v2 (Rust) — Windows (NSIS `.exe`, `.msi`) and Linux (`.AppImage`, `.deb`)
+- **Edge/Hosting**: Cloudflare Workers + static assets (`wrangler.jsonc`, `worker/index.ts`), Vercel (`vercel.json`)
+- **Tests**: Node/TSX test runner (`tsx --test`)
+
+## Folder Map
+- `src/` — React app (`components/`, `config/`, `content/`, `encode/`, `engine/`, `hooks/`, `i18n/`, `platform/`, `store/`, `utils/`)
+- `src-tauri/` — Tauri v2 Rust wrapper (`Cargo.toml`, `tauri.conf.json`, `src/os/`, `capabilities/`, `nsis/`)
+- `worker/` — Cloudflare Worker for signed settings cookie API (`/api/*`)
+- `public/` — Static & offline WASM/OCR/BG-removal/font assets, `_headers`, `_redirects`, `robots.txt`, `sitemap.xml`
+- `scripts/` — Build & verification scripts (`build-seo.ts`, `check-dist.mjs`, `check-i18n.mjs`, `check-hardcoded-ui.mjs`, `check-localized-routes.mjs`, `check-contrast.ts`)
+- `tests/` — Unit, routing, localization, worker, and dist-guard tests
+- `.github/workflows/` — `ci.yml`, `rust-check.yml`, `release.yml`
+
+## Real Commands
+- `npm run dev` — Start Vite dev server on port 3000
+- `npm run lint` — TypeScript check (`tsc --noEmit`)
+- `npm test` — Run all unit/integration tests via `tsx --test`
+- `npm run build` — SEO pre/post build + Vite production build + `check:dist`
+- `npm run preview` — Preview `dist/`
+- `npm run check:i18n` — Run `check-i18n.mjs` and `check-hardcoded-ui.mjs`
+- `npm run check:localized-routes` — Verify localized route outputs
+- `npm run check:dist` — Enforce file-size and file-count limits on `dist/`
+- `npm run clean` — Remove `dist` and `server.js`
+
+## Agent Rules
+- Read `PROGRESS.md` and run `git status` first before starting work.
+- Update `PROGRESS.md` after each completed step.
+- Preserve existing work, commits, and uncommitted changes; never reset, revert, or discard.
+- Ask before making architecture changes.
+- Never commit, tag, push, merge, deploy, publish, or release without explicit permission.
+- Never introduce or expose secrets.
+- Verify changes with the relevant checks before claiming done.
+- Keep all 6 UI languages (`en`, `hi`, `zh`, `es`, `fr`, `ar`), Arabic RTL, Gujarati OCR (OCR-only, not a UI language), all 41 Encode tools, and localization tests intact.
+
 ## 24 MiB Maximum File Size Rule (Permanent)
 - Every file in the repository and in the build output (`dist`) must be **24 MiB (25,165,824 bytes) or smaller**. Cloudflare's hosting limit is 25 MiB, so this leaves a small safety margin.
 - Existing files of 24 MiB or smaller are fine. Do not replace, split, or downgrade them just to make them smaller.
