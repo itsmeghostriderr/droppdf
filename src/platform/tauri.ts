@@ -8,6 +8,7 @@ import {
   type RingSettings,
   type RingToolKey,
 } from '../config/ringSettings';
+import { matchesHotkey } from '../config/hotkeys';
 import type { OutputFile } from '../engine/types';
 import { stripPasswordsFromObject } from '../utils/ringHelpers';
 import type {
@@ -91,9 +92,9 @@ export class TauriPlatformBridge implements PlatformBridge {
     }
   }
 
-  registerHotkey(_combo: string, handler: () => void): () => void {
+  registerHotkey(combo: string, handler: () => void): () => void {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+      if (matchesHotkey(e, combo)) {
         e.preventDefault();
         handler();
       }

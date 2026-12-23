@@ -438,9 +438,7 @@ export function normalizeRingSettings(raw: unknown): RingSettings {
         ? obj.animationsEnabled
         : DEFAULT_RING_SETTINGS.animationsEnabled,
     hotkey:
-      typeof obj.hotkey === 'string' && obj.hotkey.trim().length > 0
-        ? obj.hotkey.trim()
-        : DEFAULT_RING_SETTINGS.hotkey,
+      typeof obj.hotkey === 'string' ? obj.hotkey.trim() : DEFAULT_RING_SETTINGS.hotkey,
     startWithWindows:
       typeof obj.startWithWindows === 'boolean'
         ? obj.startWithWindows

@@ -736,7 +736,6 @@ export function DesktopRingOverlay() {
         await platform.setOverlayState?.('popover-open', false).catch(() => {});
         setErrorMsg(msg);
       } finally {
-        runningRef.current = false;
         setRunning(false);
         setStatusMessage(null);
       }
@@ -1049,7 +1048,8 @@ export function DesktopRingOverlay() {
                 Close
               </button>
             </div>
-        </DraggableModal>
+          </div>
+        </div>
       )}
 
       {popoverToolId && !toast && (
@@ -1149,7 +1149,7 @@ export function DesktopRingOverlay() {
               </button>
             </div>
           </div>
-        </DraggableModal>
+        </div>
       )}
     </div>
   );

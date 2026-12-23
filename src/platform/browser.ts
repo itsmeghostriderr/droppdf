@@ -6,6 +6,7 @@ import {
   readBrowserRingSettings,
   writeBrowserRingSettings,
 } from '../config/ringSettings';
+import { matchesHotkey } from '../config/hotkeys';
 import { APP_VERSION } from '../config/releases';
 import type { OutputFile } from '../engine/types';
 import type { OverlayStateKind, PlatformBridge } from './types';
@@ -23,14 +24,8 @@ export class BrowserPlatformBridge implements PlatformBridge {
   }
 
   registerHotkey(combo: string, handler: () => void): () => void {
-    const normalized = combo.toLowerCase();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        normalized === 'ctrl+shift+d' &&
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === 'd'
-      ) {
+      if (matchesHotkey(e, combo)) {
         e.preventDefault();
         handler();
       }

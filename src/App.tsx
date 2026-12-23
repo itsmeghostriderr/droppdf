@@ -4,7 +4,7 @@ import { OnboardingTooltip } from './components/OnboardingTooltip';
 import { OfflineStatusNotice, PWAInstallButton, PWAUpdateNotice } from './components/PWAInstallButton';
 import { SiteFooter } from './components/SiteFooter';
 import { SupportButton, SupportModal } from './components/SupportModal';
-import { toRingToolDefinition } from './config/ringSettings';
+import { DEFAULT_RING_SETTINGS, toRingToolDefinition } from './config/ringSettings';
 import {
   getEncodeRouteBySlug,
   getToolRouteById,
@@ -187,6 +187,7 @@ export default function App() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
   const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
+  const [globalHotkey, setGlobalHotkey] = useState(DEFAULT_RING_SETTINGS.hotkey);
   const hydrateSettingsFromServer = useAppStore((s) => s.hydrateSettingsFromServer);
   const dragCounter = useRef(0);
   const t = getTranslations(language);
@@ -432,13 +433,34 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [themeMode]);
 
-  // Register global Ctrl+Shift+D shortcut, desktop launch arguments, first-run prompt, and tray open requests
   useEffect(() => {
     if (isOverlayWindow) return;
     const platform = getPlatform();
-    const unregisterHotkey = platform.registerHotkey('Ctrl+Shift+D', () => {
+    let active = true;
+    const unlistenSettings = platform.listenRingSettingsChanged?.((settings) => {
+      setGlobalHotkey(settings.hotkey);
+    });
+    platform.getRingSettings().then((settings) => {
+      if (active) setGlobalHotkey(settings.hotkey);
+    });
+    return () => {
+      active = false;
+      unlistenSettings?.();
+    };
+  }, [isOverlayWindow]);
+
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    const platform = getPlatform();
+    return platform.registerHotkey(globalHotkey, () => {
       openRing(window.innerWidth / 2, window.innerHeight / 2, []);
     });
+  }, [globalHotkey, isOverlayWindow, openRing]);
+
+  // Register desktop launch arguments, first-run prompt, and tray open requests
+  useEffect(() => {
+    if (isOverlayWindow) return;
+    const platform = getPlatform();
 
     const handleLaunchPaths = async (
       paths: string[],
@@ -542,7 +564,6 @@ export default function App() {
     }
 
     return () => {
-      unregisterHotkey();
       unlistenOpen?.();
       unlistenOpenTool?.();
     };

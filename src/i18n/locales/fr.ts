@@ -16,6 +16,7 @@ export const fr: TranslationPack = {
   dropHubShortcut: 'Appuyez sur Ctrl+Shift+D pour l’anneau rapide',
   ringHint: 'Choisissez un outil pour les fichiers déposés',
   ringCancel: 'Fermer (Esc)',
+  mergeReorderHint: 'Faites glisser les fichiers ci-dessus pour définir l’ordre du PDF fusionné.',
   ringAllTools: `Les ${TOOL_COUNT} outils`,
   recentResults: 'Résultats récents',
   emptyResults: 'Les fichiers traités apparaissent ici pour aperçu et téléchargement.',
@@ -499,6 +500,24 @@ export const fr: TranslationPack = {
     faqTitle: 'Questions fréquentes',
     ringPromoTitle: 'Utilisation fréquente ? Essayez l’app de bureau Ring : clic droit, outil choisi, terminé.',
     relatedTitle: 'Autres outils dans cette catégorie',
+  },
+  ringHotkey: {
+    label: 'Raccourci global',
+    defaultOption: 'Par défaut',
+    noneOption: 'Aucun',
+    customOption: 'Personnalisé',
+    pressKeys: 'Appuyez sur une combinaison de touches',
+    save: 'Enregistrer le raccourci',
+    saved: 'Raccourci enregistré.',
+    invalid: 'Appuyez sur au moins une touche modificatrice et une touche prise en charge.',
+    conflictWarning:
+      'Une autre application peut déjà utiliser cette combinaison. L’enregistrement tente de l’activer ; si le système la refuse, le raccourci actuel est conservé et l’erreur affichée.',
+    waylandShortcut:
+      'Wayland peut empêcher l’enregistrement des raccourcis globaux. En cas de refus, ce raccourci fonctionne dans la fenêtre DropPDF lorsqu’elle est active.',
+    x11Drag:
+      'Cette version ne peut pas lire les données d’un glisser-déposer global X11 avec une API commune aux gestionnaires de fichiers. Utilisez le raccourci configuré ou déposez les fichiers dans la fenêtre.',
+    waylandDrag:
+      'Wayland empêche cette application d’observer le glisser-déposer global et les fichiers sélectionnés dans une autre application. Utilisez le raccourci configuré ou déposez les fichiers dans la fenêtre.',
   },
   support: {
     buttonLabel: 'Soutenir DropPDF',

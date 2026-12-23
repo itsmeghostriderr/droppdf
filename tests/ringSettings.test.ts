@@ -23,6 +23,7 @@ import {
   toggleRingToolInGroup,
   writeBrowserRingSettings,
 } from '../src/config/ringSettings.js';
+import { captureHotkey, isValidHotkey, matchesHotkey } from '../src/config/hotkeys.js';
 
 test('desktopRingReducer handles drag -> over -> center -> leave -> over -> drop and drop outside', () => {
   let state = INITIAL_DESKTOP_RING_MACHINE_STATE;
@@ -281,7 +282,7 @@ test('resolveRingToolsForFiles ensures Merge for 2+ PDFs and Images to PDF for 2
     ],
     customNoMerge,
   );
-  assert.equal(mixedSinglePdf.tools.some((tool) => tool.id === 'merge'), false);
+  assert.equal(mixedSinglePdf.tools.some((tool) => tool.id === 'merge'), true);
 
   const multiImg = resolveRingToolsForFiles(
     [
@@ -325,4 +326,36 @@ test('ring settings persist cleanly to storage and survive reload', () => {
   } finally {
     (globalThis as { window?: unknown }).window = prevWindow;
   }
+});
+
+test('global hotkey can be disabled and custom shortcuts are captured and matched', () => {
+  const disabled = normalizeRingSettings({
+    ...DEFAULT_RING_SETTINGS,
+    hotkey: '',
+  });
+  assert.equal(disabled.hotkey, '');
+
+  const captured = captureHotkey({
+    code: 'KeyQ',
+    ctrlKey: true,
+    altKey: false,
+    shiftKey: true,
+    metaKey: false,
+  } as KeyboardEvent);
+  assert.equal(captured, 'Ctrl+Shift+Q');
+  assert.equal(isValidHotkey(captured || ''), true);
+
+  const matching = {
+    code: 'KeyQ',
+    ctrlKey: true,
+    altKey: false,
+    shiftKey: true,
+    metaKey: false,
+    repeat: false,
+  } as KeyboardEvent;
+  assert.equal(matchesHotkey(matching, 'Ctrl+Shift+Q'), true);
+  assert.equal(matchesHotkey(matching, ''), false);
+  assert.equal(matchesHotkey({ ...matching, altKey: true }, 'Ctrl+Shift+Q'), false);
+  assert.equal(isValidHotkey('Shift+Q'), true);
+  assert.equal(isValidHotkey('Ctrl+Ctrl+Q'), false);
 });

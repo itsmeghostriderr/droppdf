@@ -1,6 +1,6 @@
 //! Linux session detection & honest Wayland/X11 watcher diagnostics.
-//! Requirement 7: on Wayland show a clear note ("System-wide drag ring is not supported on Wayland")
-//! and keep tray, hotkey, and file-manager actions as fallback. Never fake support.
+//! Linux does not have a portable file-manager-independent API for reading global drag payloads.
+//! Report the X11/Wayland limitation and keep the configured shortcut as a fallback.
 
 use crate::os::diagnostics::SharedDiagnostics;
 
@@ -16,7 +16,7 @@ pub fn init_linux_drag_diagnostics(diagnostics: &SharedDiagnostics) {
             false,
             "linux-wayland",
             Some(
-                "System-wide drag ring is not supported on Wayland. Use the system tray, global hotkey (Ctrl+Shift+D), or file-manager actions instead."
+                "Wayland does not allow this app to observe another app's global drag or selected-file payload. Use the app window drop zone or the configured shortcut instead."
                     .to_string(),
             ),
             None,
@@ -27,7 +27,7 @@ pub fn init_linux_drag_diagnostics(diagnostics: &SharedDiagnostics) {
             false,
             "linux-x11",
             Some(
-                "Linux desktop uses tray menu, global hotkey (Ctrl+Shift+D), and Nautilus/KDE/desktop file-manager actions; passive X11 background drag hooks are not enabled in this build."
+                "This build cannot read global drag payloads on X11: file selection access is file-manager-specific and no portable watcher is configured. Use the app window drop zone or the configured shortcut instead."
                     .to_string(),
             ),
             None,

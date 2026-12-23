@@ -19,6 +19,7 @@ export interface TranslationPack {
   dropHubShortcut: string;
   ringHint: string;
   ringCancel: string;
+  mergeReorderHint: string;
   ringAllTools: string;
   recentResults: string;
   emptyResults: string;
@@ -396,6 +397,20 @@ export interface TranslationPack {
     faqTitle: string;
     ringPromoTitle: string;
     relatedTitle: string;
+  };
+  ringHotkey: {
+    label: string;
+    defaultOption: string;
+    noneOption: string;
+    customOption: string;
+    pressKeys: string;
+    save: string;
+    saved: string;
+    invalid: string;
+    conflictWarning: string;
+    waylandShortcut: string;
+    x11Drag: string;
+    waylandDrag: string;
   };
   support: {
     buttonLabel: string;

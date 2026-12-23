@@ -22,7 +22,7 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -150,71 +150,84 @@ fn sync_tray_items(app: &AppHandle, settings: &DesktopRingSettings) {
     }
 }
 
-fn parse_shortcut_or_default(hotkey: &str) -> Shortcut {
+fn parse_shortcut(hotkey: &str) -> Result<Shortcut, String> {
     let normalized = hotkey.replace("Ctrl+", "CommandOrControl+");
-    Shortcut::from_str(&normalized).unwrap_or_else(|_| {
-        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD)
-    })
+    Shortcut::from_str(&normalized)
+        .map_err(|error| format!("Invalid global hotkey '{hotkey}': {error}"))
 }
 
 fn register_active_hotkey(app: &AppHandle, hotkey_str: &str) -> Result<(), String> {
-    let sc = parse_shortcut_or_default(hotkey_str);
+    let next = if hotkey_str.trim().is_empty() {
+        None
+    } else {
+        Some(parse_shortcut(hotkey_str)?)
+    };
     let state = app.state::<RegisteredHotkeyState>();
     let mut prev_guard = state.0.lock().map_err(|_| "Hotkey mutex poisoned".to_string())?;
-    if let Some(prev) = prev_guard.take() {
-        let _ = app.global_shortcut().unregister(prev);
+    if prev_guard.as_ref() == next.as_ref() {
+        return Ok(());
     }
 
-    let handle = app.clone();
-    app.global_shortcut()
-        .on_shortcut(sc, move |_app, _shortcut, event| {
-            if event.state() != ShortcutState::Pressed {
-                return;
-            }
-            if handle
-                .state::<OverlayRuntimeFlags>()
-                .visible
-                .load(std::sync::atomic::Ordering::SeqCst)
-            {
-                hide_ring(&handle, RingHideReason::HotkeyToggle);
-                return;
-            }
-            let selected = os::windows_drag_watcher::get_foreground_explorer_selection();
-            let (cx, cy) = os::windows_drag_watcher::get_cursor_position();
-            let current_settings = handle
-                .state::<AppSettingsState>()
-                .0
-                .lock()
-                .map(|g| g.clone())
-                .unwrap_or_default();
+    if let Some(shortcut) = next.as_ref() {
+        let handle = app.clone();
+        app.global_shortcut()
+            .on_shortcut(shortcut.clone(), move |_app, _shortcut, event| {
+                if event.state() != ShortcutState::Pressed {
+                    return;
+                }
+                if handle
+                    .state::<OverlayRuntimeFlags>()
+                    .visible
+                    .load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    hide_ring(&handle, RingHideReason::HotkeyToggle);
+                    return;
+                }
+                let selected = os::windows_drag_watcher::get_foreground_explorer_selection();
+                let (cx, cy) = os::windows_drag_watcher::get_cursor_position();
+                let current_settings = handle
+                    .state::<AppSettingsState>()
+                    .0
+                    .lock()
+                    .map(|g| g.clone())
+                    .unwrap_or_default();
 
-            if let Some((group, valid_paths)) = classify_selection(&selected) {
-                let _ = show_ring_at(
-                    &handle,
-                    cx,
-                    cy,
-                    valid_paths,
-                    group,
-                    current_settings,
-                    None,
-                    false,
-                );
-            } else {
-                let _ = show_ring_at(
-                    &handle,
-                    cx,
-                    cy,
-                    Vec::new(),
-                    FileGroup::Pdf,
-                    current_settings,
-                    None,
-                    false,
-                );
-            }
-        })
-        .map_err(|e| format!("Failed registering global hotkey '{hotkey_str}': {e}"))?;
+                if let Some((group, valid_paths)) = classify_selection(&selected) {
+                    let _ = show_ring_at(
+                        &handle,
+                        cx,
+                        cy,
+                        valid_paths,
+                        group,
+                        current_settings,
+                        None,
+                        false,
+                    );
+                } else {
+                    let _ = show_ring_at(
+                        &handle,
+                        cx,
+                        cy,
+                        Vec::new(),
+                        FileGroup::Pdf,
+                        current_settings,
+                        None,
+                        false,
+                    );
+                }
+            })
+            .map_err(|e| format!("Failed registering global hotkey '{hotkey_str}': {e}"))?;
+    }
 
-    *prev_guard = Some(sc);
+    if let Some(previous) = prev_guard.as_ref() {
+        if let Err(error) = app.global_shortcut().unregister(previous.clone()) {
+            if let Some(shortcut) = next.as_ref() {
+                let _ = app.global_shortcut().unregister(shortcut.clone());
+            }
+            return Err(format!("Failed unregistering previous global hotkey: {error}"));
+        }
+    }
+    *prev_guard = next;
     Ok(())
 }
 
@@ -463,20 +476,30 @@ fn platform_save_ring_settings(
     let prev_hotkey = state
         .0
         .lock()
-        .map(|g| g.hotkey.clone())
-        .unwrap_or_else(|_| "Ctrl+Shift+D".to_string());
+        .map_err(|_| "Settings mutex poisoned".to_string())?
+        .hotkey
+        .clone();
 
     let data_dir = app_data_dir_or_cwd(&app);
-    save_settings(&data_dir, &settings)?;
+    if prev_hotkey != settings.hotkey {
+        if let Err(error) = register_active_hotkey(&app, &settings.hotkey) {
+            diagnostics.record_error(&error);
+            return Err(error);
+        }
+    }
+    if let Err(error) = save_settings(&data_dir, &settings) {
+        if prev_hotkey != settings.hotkey {
+            if let Err(restore_error) = register_active_hotkey(&app, &prev_hotkey) {
+                diagnostics.record_error(&format!(
+                    "Could not restore the prior global hotkey after settings save failed: {restore_error}"
+                ));
+            }
+        }
+        return Err(error);
+    }
 
     if let Ok(mut guard) = state.0.lock() {
         *guard = settings.clone();
-    }
-
-    if prev_hotkey != settings.hotkey {
-        if let Err(err) = register_active_hotkey(&app, &settings.hotkey) {
-            diagnostics.record_error(&err);
-        }
     }
 
     // Sync autostart setting cleanly

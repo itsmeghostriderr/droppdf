@@ -16,6 +16,7 @@ export const zh: TranslationPack = {
   dropHubShortcut: '按 Ctrl+Shift+D 快速打开工具环',
   ringHint: '为拖入的文件选择工具',
   ringCancel: '关闭 (Esc)',
+  mergeReorderHint: '拖动上方文件以设置合并 PDF 的顺序。',
   ringAllTools: `全部 ${TOOL_COUNT} 个工具`,
   recentResults: '最近结果',
   emptyResults: '处理后的文件会显示在这里，方便预览和下载。',
@@ -484,6 +485,24 @@ export const zh: TranslationPack = {
     faqTitle: '常见问题',
     ringPromoTitle: '经常使用？获取桌面工具环应用：右键点击文件、选择工具，即刻完成。',
     relatedTitle: '同类别更多工具',
+  },
+  ringHotkey: {
+    label: '全局快捷键',
+    defaultOption: '默认',
+    noneOption: '无',
+    customOption: '自定义',
+    pressKeys: '按下快捷键组合',
+    save: '保存快捷键',
+    saved: '快捷键已保存。',
+    invalid: '请按下至少一个修饰键和一个支持的按键。',
+    conflictWarning:
+      '其他应用可能已占用自定义组合键。保存时会尝试注册；如果系统拒绝注册，当前快捷键将保留并显示错误。',
+    waylandShortcut:
+      'Wayland 可能会阻止注册全局快捷键。如果注册失败，DropPDF 窗口获得焦点时仍可使用此应用内快捷键。',
+    x11Drag:
+      '此版本无法通过适用于所有文件管理器的通用方式读取 X11 全局拖放数据。请使用已配置的快捷键，或将文件拖入应用窗口。',
+    waylandDrag:
+      'Wayland 不允许此应用观察其他应用的全局拖放及所选文件数据。请使用已配置的快捷键，或将文件拖入应用窗口。',
   },
   support: {
     buttonLabel: '支持 DropPDF',

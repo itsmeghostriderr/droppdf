@@ -16,6 +16,7 @@ export const en: TranslationPack = {
   dropHubShortcut: 'Press Ctrl+Shift+D for quick ring',
   ringHint: 'Pick a tool for dropped files',
   ringCancel: 'Close (Esc)',
+  mergeReorderHint: 'Drag the files above to set the order for your merged PDF.',
   ringAllTools: `All ${TOOL_COUNT} Tools`,
   recentResults: 'Recent Results',
   emptyResults: 'Processed files appear here for preview and download.',
@@ -504,6 +505,24 @@ export const en: TranslationPack = {
     faqTitle: 'Common questions',
     ringPromoTitle: 'Do this often? Get the desktop Ring app: right-click any file, pick a tool, done.',
     relatedTitle: 'More tools in this category',
+  },
+  ringHotkey: {
+    label: 'Global Hotkey',
+    defaultOption: 'Default',
+    noneOption: 'None',
+    customOption: 'Custom',
+    pressKeys: 'Press a key combination',
+    save: 'Save shortcut',
+    saved: 'Shortcut saved.',
+    invalid: 'Press at least one modifier and a supported key.',
+    conflictWarning:
+      'Other apps may already use a custom combination. Save tries to register it; if the system refuses, the current shortcut stays active and the error is shown.',
+    waylandShortcut:
+      'Wayland may block global shortcut registration. If registration is refused, this app-window shortcut still works while DropPDF has focus.',
+    x11Drag:
+      'X11 has no file-manager-independent way for this build to read a global drag payload. Use the configured shortcut or drop files onto the app window.',
+    waylandDrag:
+      'Wayland prevents this app from observing another app’s global drag and selected-file payload. Use the configured shortcut or drop files onto the app window.',
   },
   support: {
     buttonLabel: 'Support DropPDF',

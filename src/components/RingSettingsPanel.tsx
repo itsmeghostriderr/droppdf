@@ -41,6 +41,7 @@ import {
   type RingToolInputMode,
 } from '../config/ringTools';
 import { APP_VERSION } from '../config/releases';
+import { captureHotkey, isValidHotkey } from '../config/hotkeys';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
@@ -54,12 +55,12 @@ const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [
   { id: 'office', label: 'Word / Excel files' },
 ];
 
-const HOTKEY_OPTIONS = [
-  'Ctrl+Shift+D',
-  'Ctrl+Shift+R',
-  'Alt+Shift+D',
-  'Alt+Shift+R',
-];
+type HotkeyChoice = 'default' | 'none' | 'custom';
+
+function getHotkeyChoice(hotkey: string): HotkeyChoice {
+  if (!hotkey) return 'none';
+  return hotkey === DEFAULT_RING_SETTINGS.hotkey ? 'default' : 'custom';
+}
 
 function RingLivePreview({
   group,
@@ -144,6 +145,19 @@ export function RingSettingsPanel({
   const [diagnostics, setDiagnostics] = useState<RingDiagnostics | null>(null);
   const [copiedDiag, setCopiedDiag] = useState(false);
   const [testingRing, setTestingRing] = useState(false);
+  const [hotkeyChoice, setHotkeyChoice] = useState<HotkeyChoice>('default');
+  const [customHotkey, setCustomHotkey] = useState('');
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null);
+  const [savingHotkey, setSavingHotkey] = useState(false);
+  const [hotkeySaved, setHotkeySaved] = useState(false);
+
+  const syncHotkeyDraft = (hotkey: string) => {
+    const choice = getHotkeyChoice(hotkey);
+    setHotkeyChoice(choice);
+    setCustomHotkey(choice === 'custom' ? hotkey : '');
+    setHotkeyError(null);
+    setHotkeySaved(false);
+  };
 
   const loadData = useCallback(async () => {
     const [loadedSettings, diag] = await Promise.all([
@@ -151,6 +165,7 @@ export function RingSettingsPanel({
       platform.getRingDiagnostics(),
     ]);
     setSettings(loadedSettings);
+    syncHotkeyDraft(loadedSettings.hotkey);
     setDiagnostics(diag);
     setLoaded(true);
     onSettingsChange?.(loadedSettings);
@@ -160,6 +175,7 @@ export function RingSettingsPanel({
     loadData();
     const unlisten = platform.listenRingSettingsChanged?.((next) => {
       setSettings(next);
+      syncHotkeyDraft(next.hotkey);
       onSettingsChange?.(next);
     });
     return () => unlisten?.();
@@ -232,9 +248,33 @@ export function RingSettingsPanel({
     setDiagnostics(refreshed);
   };
 
-  const handleHotkeyChange = async (nextHotkey: string) => {
-    await platform.updateGlobalHotkey(nextHotkey);
-    await commitSettings({ ...settings, hotkey: nextHotkey });
+  const handleSaveHotkey = async () => {
+    const nextHotkey =
+      hotkeyChoice === 'default'
+        ? DEFAULT_RING_SETTINGS.hotkey
+        : hotkeyChoice === 'none'
+          ? ''
+          : customHotkey;
+    if (hotkeyChoice === 'custom' && !isValidHotkey(nextHotkey)) {
+      setHotkeyError(t.ringHotkey.invalid);
+      setHotkeySaved(false);
+      return;
+    }
+
+    setSavingHotkey(true);
+    setHotkeyError(null);
+    setHotkeySaved(false);
+    try {
+      const saved = await platform.saveRingSettings({ ...settings, hotkey: nextHotkey });
+      setSettings(saved);
+      syncHotkeyDraft(saved.hotkey);
+      onSettingsChange?.(saved);
+      setHotkeySaved(true);
+    } catch (error) {
+      setHotkeyError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSavingHotkey(false);
+    }
   };
 
   const handleBrowseFolder = async () => {
@@ -304,10 +344,16 @@ export function RingSettingsPanel({
   return (
     <div className="space-y-6">
       {/* Wayland / Hook failure notice */}
-      {diagnostics?.platformNote && (
+      {(diagnostics?.platformNote || diagnostics?.platform === 'linux-wayland' || diagnostics?.platform === 'linux-x11') && (
         <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs text-[var(--color-text)]">
           <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <span>{diagnostics.platformNote}</span>
+          <span>
+            {diagnostics.platform === 'linux-wayland'
+              ? t.ringHotkey.waylandDrag
+              : diagnostics.platform === 'linux-x11'
+                ? t.ringHotkey.x11Drag
+                : diagnostics.platformNote}
+          </span>
         </div>
       )}
 
@@ -827,19 +873,85 @@ export function RingSettingsPanel({
             />
           </label>
 
-          <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2 text-xs">
-            <span className="font-medium text-[var(--color-text)]">Global Hotkey</span>
-            <select
-              value={settings.hotkey}
-              onChange={(e) => handleHotkeyChange(e.target.value)}
-              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs text-[var(--color-text)]"
-            >
-              {HOTKEY_OPTIONS.map((hk) => (
-                <option key={hk} value={hk}>
-                  {hk}
-                </option>
-              ))}
-            </select>
+          <div className="rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs space-y-2">
+            <label htmlFor="ring-hotkey-choice" className="block font-medium text-[var(--color-text)]">
+              Global Hotkey
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                id="ring-hotkey-choice"
+                value={hotkeyChoice}
+                onChange={(event) => {
+                  setHotkeyChoice(event.target.value as HotkeyChoice);
+                  setHotkeyError(null);
+                  setHotkeySaved(false);
+                }}
+                className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs text-[var(--color-text)]"
+              >
+                <option value="default">{t.ringHotkey.defaultOption} ({DEFAULT_RING_SETTINGS.hotkey})</option>
+                <option value="none">{t.ringHotkey.noneOption}</option>
+                <option value="custom">{t.ringHotkey.customOption}</option>
+              </select>
+              {hotkeyChoice === 'custom' && (
+                <input
+                  aria-label={t.ringHotkey.label}
+                  readOnly
+                  value={customHotkey}
+                  placeholder={t.ringHotkey.pressKeys}
+                  onKeyDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (event.key === 'Escape') {
+                      event.currentTarget.blur();
+                      return;
+                    }
+                    const captured = captureHotkey(event.nativeEvent);
+                    if (captured) {
+                      setCustomHotkey(captured);
+                      setHotkeyError(null);
+                      setHotkeySaved(false);
+                    }
+                  }}
+                  className="min-w-40 flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs text-[var(--color-text)]"
+                />
+              )}
+              <button
+                type="button"
+                onClick={handleSaveHotkey}
+                disabled={
+                  savingHotkey ||
+                  (hotkeyChoice === 'custom' && !isValidHotkey(customHotkey)) ||
+                  (hotkeyChoice === getHotkeyChoice(settings.hotkey) &&
+                    (hotkeyChoice !== 'custom' || customHotkey === settings.hotkey))
+                }
+                className="rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {savingHotkey ? t.common.saving : t.ringHotkey.save}
+              </button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+              {t.ringHotkey.conflictWarning}
+            </p>
+            {diagnostics?.platform === 'linux-wayland' && (
+              <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                {t.ringHotkey.waylandShortcut}
+              </p>
+            )}
+            {diagnostics?.lastError && (
+              <p className="text-[11px] leading-relaxed text-red-700 dark:text-red-300">
+                {diagnostics.lastError}
+              </p>
+            )}
+            {hotkeyError && (
+              <p role="alert" className="text-[11px] leading-relaxed text-red-700 dark:text-red-300">
+                {hotkeyError}
+              </p>
+            )}
+            {hotkeySaved && (
+              <p role="status" className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                {t.ringHotkey.saved}
+              </p>
+            )}
           </div>
         </div>
 

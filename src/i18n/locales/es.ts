@@ -16,6 +16,7 @@ export const es: TranslationPack = {
   dropHubShortcut: 'Pulsa Ctrl+Shift+D para el anillo rápido',
   ringHint: 'Elige una herramienta para los archivos',
   ringCancel: 'Cerrar (Esc)',
+  mergeReorderHint: 'Arrastra los archivos de arriba para definir el orden del PDF combinado.',
   ringAllTools: `Las ${TOOL_COUNT} herramientas`,
   recentResults: 'Resultados recientes',
   emptyResults: 'Los archivos procesados aparecerán aquí para vista previa y descarga.',
@@ -499,6 +500,24 @@ export const es: TranslationPack = {
     faqTitle: 'Preguntas frecuentes',
     ringPromoTitle: '¿Lo usas a menudo? Prueba la app de escritorio Ring: clic derecho, elige herramienta y listo.',
     relatedTitle: 'Más herramientas en esta categoría',
+  },
+  ringHotkey: {
+    label: 'Atajo global',
+    defaultOption: 'Predeterminado',
+    noneOption: 'Ninguno',
+    customOption: 'Personalizado',
+    pressKeys: 'Pulsa una combinación de teclas',
+    save: 'Guardar atajo',
+    saved: 'Atajo guardado.',
+    invalid: 'Pulsa al menos una tecla modificadora y una tecla compatible.',
+    conflictWarning:
+      'Otras aplicaciones pueden usar ya esa combinación. Al guardar se intentará registrarla; si el sistema la rechaza, se conservará el atajo actual y se mostrará el error.',
+    waylandShortcut:
+      'Wayland puede bloquear el registro de atajos globales. Si se rechaza, el atajo de esta ventana funciona cuando DropPDF tiene el foco.',
+    x11Drag:
+      'Esta compilación no puede leer los datos de un arrastre global en X11 mediante una API común a todos los gestores de archivos. Usa el atajo configurado o suelta los archivos en la ventana.',
+    waylandDrag:
+      'Wayland impide que esta aplicación observe el arrastre global y los archivos seleccionados en otra aplicación. Usa el atajo configurado o suelta los archivos en la ventana.',
   },
   support: {
     buttonLabel: 'Apoyar DropPDF',
