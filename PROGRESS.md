@@ -96,3 +96,12 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - Linux Wayland/X11 sessions for drag behavior (currently unsupported globally), custom/none/default shortcut registration & conflicts, and `Ctrl+Shift+D` fallback.
 - Visual review of all 6 languages on mobile and desktop, and confirming `public/ads.txt` + `ADS_ENABLED` after AdSense approval.
 - Waiting for user approval before making any fixes.
+
+---
+
+## 2026-12-23 — Removed `bun.lock`
+- Verified `package-lock.json` matches `package.json` via `npm ci --dry-run` (exit `0`).
+- Confirmed no script, config, or GitHub workflow requires `bun.lock` (only `tests/siteUrl.test.ts:109` skips it if present, and `AGENTS.md` had no `bun.lock` rule).
+- Deleted `bun.lock` so Cloudflare installs from `package-lock.json`.
+- Did not modify `package.json`, `package-lock.json`, app code, or Cloudflare config.
+
