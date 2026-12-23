@@ -443,23 +443,45 @@ export interface TranslationPack {
     contact: string;
     localLine: string;
     noTrackingLine: string;
+    projectBy: string;
+  };
+  ads: {
+    label: string;
   };
   privacyPage: {
     title: string;
     intro: string;
-    templateNotice: string;
+    policyScope: string;
     lastUpdatedLabel: string;
     advertisingTitle: string;
+    advertisingBody: string;
     donationsTitle: string;
     donationsBody: string;
+    localProcessingTitle: string;
+    localProcessingBody: string;
+    localStorageTitle: string;
+    localStorageBody: string;
+    settingsCookieTitle: string;
+    settingsCookieBody: string;
+    encodeTitle: string;
+    encodeBody: string;
+    thirdPartyTitle: string;
+    thirdPartyBody: string;
   };
   termsPage: {
     title: string;
     intro: string;
+    fileLimitsTitle: string;
+    fileLimitsBody: string;
+    copyrightTitle: string;
+    copyrightBody: string;
   };
   aboutPage: {
     title: string;
     intro: string;
+    projectHeading: string;
+    projectBefore: string;
+    projectAfter: string;
   };
   contactPage: {
     title: string;

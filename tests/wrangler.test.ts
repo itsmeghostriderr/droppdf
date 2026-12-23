@@ -70,7 +70,7 @@ test('wrangler.jsonc routes only /api/* to worker/index.ts while static assets s
   );
 });
 
-test('public/_redirects has only the /app/* -> /app-shell rule and public/_headers sets cache, wasm, and sw rules', () => {
+test('public/_redirects preserves app shell routing and redirects legacy public paths', () => {
   const redirectsPath = path.resolve('public/_redirects');
   assert.ok(fs.existsSync(redirectsPath), 'Missing public/_redirects');
   const redirects = fs.readFileSync(redirectsPath, 'utf8');
@@ -79,11 +79,16 @@ test('public/_redirects has only the /app/* -> /app-shell rule and public/_heade
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
 
-  assert.equal(ruleLines.length, 1, `Expected exactly 1 rule in public/_redirects, got ${ruleLines.length}`);
-  assert.deepEqual(ruleLines[0].split(/\s+/), ['/app/*', '/app-shell', '200']);
+  assert.deepEqual(ruleLines.map((line) => line.split(/\s+/)), [
+    ['/app/*', '/app-shell', '200'],
+    ['/doc', '/docs', '301'],
+    ['/tools', '/app', '302'],
+  ]);
   assert.equal(/index\.html/i.test(redirects), false, 'public/_redirects must not point to index.html');
   assert.equal(/^\s*\/\*\s+/m.test(redirects), false, 'No global catch-all rewrite allowed');
+});
 
+test('public/_headers sets cache, wasm, and service-worker rules', () => {
   const headersPath = path.resolve('public/_headers');
   assert.ok(fs.existsSync(headersPath), 'Missing public/_headers');
   const headers = fs.readFileSync(headersPath, 'utf8');

@@ -4,6 +4,8 @@ import { isTauriRuntime } from '../engine/native';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { AdSlot } from './AdSlot';
+import { CREATOR_URL } from '../config/site';
 
 export interface SiteFooterProps {
   onNavigate?: (path: string) => void;
@@ -34,6 +36,7 @@ export function SiteFooter({
 
   return (
     <footer className="mt-10 border-t border-[var(--color-border)] bg-[var(--color-surface)]/70">
+      <AdSlot placement="footer" />
       <div
         className={`mx-auto ${maxWidthClass} px-4 sm:px-6 py-6 flex flex-col gap-4 text-[13px] leading-relaxed text-[var(--color-text-muted)]`}
       >
@@ -48,6 +51,18 @@ export function SiteFooter({
             <span>{t.footer.localLine}</span>
             <span aria-hidden="true">·</span>
             <span>{t.footer.noTrackingLine}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t.footer.projectBy}{' '}
+              <a
+                href={CREATOR_URL}
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-[var(--color-text)] hover:underline underline-offset-4"
+              >
+                Aryan Virani
+              </a>
+            </span>
           </div>
 
           <button

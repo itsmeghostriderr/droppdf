@@ -318,7 +318,10 @@ export const ENCODE_SUBTOOL_ROUTES: EncodeRouteEntry[] = ENCODE_SUBTOOLS.map((it
   group: item.group,
   name: item.title,
   title: `${item.title} — Base64 Toolkit | DropPDF`,
-  description: fitMetaDescription(`${item.summary} ${item.useCase}`),
+  description:
+    item.id === 'http-request'
+      ? 'Send a request from your browser to a URL you choose. Review the destination and avoid sensitive data; DropPDF does not proxy the request.'
+      : fitMetaDescription(`${item.summary} ${item.useCase}`),
   h1: item.title,
 }));
 
@@ -344,7 +347,7 @@ export const PAGE_ROUTES: Record<PageRouteEntry['id'], PageRouteEntry> = {
     path: '/encode',
     name: 'Encode (Base64 Toolkit)',
     title: 'Base64 Encoder & Decoder Toolkit | DropPDF',
-    description: 'Complete browser-based Base64 toolkit to encode, decode, validate, repair, and inspect files or text. Your inputs never leave your device.',
+    description: 'Browser Base64 tools encode, decode, validate, repair, and inspect text or files. Inputs stay local unless you use the optional HTTP Request tool.',
     h1: 'Base64 Encode & Decode Toolkit',
   },
   download: {
@@ -360,7 +363,7 @@ export const PAGE_ROUTES: Record<PageRouteEntry['id'], PageRouteEntry> = {
     path: '/privacy',
     name: 'Privacy Policy',
     title: 'Privacy Policy — Local & Private | DropPDF',
-    description: 'Learn how DropPDF keeps your files on your device with zero uploads, what stays in local storage, and how offline tools protect you.',
+    description: 'Learn what DropPDF processes locally, which preferences its Worker receives, how its signed settings cookie works, and how external services and ads work.',
     h1: 'Privacy Policy',
   },
   terms: {
@@ -368,7 +371,7 @@ export const PAGE_ROUTES: Record<PageRouteEntry['id'], PageRouteEntry> = {
     path: '/terms',
     name: 'Terms of Use',
     title: 'Terms of Use — Local Toolkit | DropPDF',
-    description: 'Plain-language terms for using DropPDF locally on the web or desktop. Keep your own backups; signatures added here are visual only.',
+    description: 'Free software provided as is. Review DropPDF file thresholds, keep backups, and use files only when you have the right to process them.',
     h1: 'Terms of Use',
   },
   about: {
@@ -376,7 +379,7 @@ export const PAGE_ROUTES: Record<PageRouteEntry['id'], PageRouteEntry> = {
     path: '/about',
     name: 'About',
     title: 'About DropPDF — Offline Toolkit',
-    description: 'Why DropPDF exists, how our offline promise works, honest browser limits, and what the Windows desktop app adds for daily document work.',
+    description: 'DropPDF is a project by Aryan Virani offering PDF, image and encoding tools designed to process files on your own device.',
     h1: 'About DropPDF',
   },
   contact: {

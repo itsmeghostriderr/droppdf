@@ -123,9 +123,11 @@ test('trust pages render expected sections and hide advertising when ADS_ENABLED
     React.createElement(PrivacyPage, { onNavigate: noop, onOpenEncode: noop }),
   );
   assert.ok(privacyHtml.includes('Privacy Policy'));
-  assert.ok(privacyHtml.includes('template'));
-  assert.ok(privacyHtml.includes('never leave your device'));
+  assert.ok(privacyHtml.includes('droppdf_settings'));
+  assert.ok(privacyHtml.includes('/api/settings'));
   assert.ok(privacyHtml.includes('/encode'));
+  assert.ok(privacyHtml.includes('Buy Me a Coffee'));
+  assert.ok(privacyHtml.includes('Google AdSense'));
   assert.equal(privacyHtml.includes('>Advertising<'), false);
 
   const termsHtml = renderToStaticMarkup(
@@ -139,8 +141,9 @@ test('trust pages render expected sections and hide advertising when ADS_ENABLED
   const aboutHtml = renderToStaticMarkup(
     React.createElement(AboutPage, { onNavigate: noop, onOpenEncode: noop }),
   );
-  assert.ok(aboutHtml.includes('Why DropPDF exists'));
-  assert.ok(aboutHtml.includes('Support DropPDF'));
+  assert.ok(aboutHtml.includes('Aryan Virani'));
+  assert.ok(aboutHtml.includes('aryanvirani-portfolio.vercel.app'));
+  assert.ok(aboutHtml.includes('process your files on your own device'));
   assert.equal(/repository/i.test(aboutHtml), false);
 
   const contactHtml = renderToStaticMarkup(

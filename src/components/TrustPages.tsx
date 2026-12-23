@@ -8,6 +8,7 @@ import {
   PRIVACY_LAST_UPDATED,
   SUPPORT_EMAIL,
 } from '../config/support';
+import { CREATOR_URL } from '../config/site';
 import { TOOL_COUNT } from '../engine/toolsCatalog';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
@@ -138,7 +139,7 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       onOpenEncode={onOpenEncode}
     >
       <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
-        {t.templateNotice}
+        {t.policyScope}
       </div>
 
       <p className="text-xs text-[var(--color-text-muted)]">
@@ -146,38 +147,28 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       </p>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Your files never leave your device</h2>
-        <p>
-          All {TOOL_COUNT} core DropPDF tools run directly on your computer, tablet, or phone. PDFs, images, spreadsheets, and Word documents are processed inside local memory and never uploaded to DropPDF or any external server. Originals are never overwritten; outputs are saved as new copies.
-        </p>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.localProcessingTitle}</h2>
+        <p>{t.localProcessingBody.replace('{toolCount}', String(TOOL_COUNT))}</p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">What is stored locally</h2>
-        <p>DropPDF stores only small preferences on your own device so the app feels consistent when you return:</p>
-        <ul className="list-disc pl-5 space-y-1.5">
-          <li>Interface preferences such as light/dark theme, language, and auto-download toggles.</li>
-          <li>Whether you dismissed the onboarding guide or selected &ldquo;Don&rsquo;t show again&rdquo; on the support line.</li>
-          <li>Desktop app only: recent file names and paths (never copies of your files) and drag-ring settings, stored locally on your machine.</li>
-          <li>Offline cache: browser-cached engine files (WASM, OCR language packs, and optional background-removal model packs) so tools work without internet.</li>
-        </ul>
-        <p>
-          Passwords entered for Encrypt or Unlock PDF tools are never saved, remembered, or written to logs.
-        </p>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.localStorageTitle}</h2>
+        <p>{t.localStorageBody}</p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">The Encode (Base64) page</h2>
-        <p>
-          The separate <code>/encode</code> page needs an internet connection to open so the offline bundle stays compact. Once loaded, what you type, paste, or drop into the Encode tools is processed locally inside your browser and is not stored or uploaded by DropPDF. If you explicitly use the optional live HTTP Request tool, your browser sends that request directly to the URL you entered.
-        </p>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.settingsCookieTitle}</h2>
+        <p>{t.settingsCookieBody}</p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">No analytics or tracking by default</h2>
-        <p>
-          DropPDF does not include analytics scripts, advertising pixels, behavioral tracking, or account cookies. Your usage stays private.
-        </p>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.encodeTitle}</h2>
+        <p>{t.encodeBody}</p>
+      </section>
+
+      <section className="win-card p-6 space-y-2.5">
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.thirdPartyTitle}</h2>
+        <p>{t.thirdPartyBody}</p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
@@ -188,9 +179,7 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       {ADS_ENABLED && (
         <section className="win-card p-6 space-y-2.5">
           <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.advertisingTitle}</h2>
-          <p>
-            This site may display non-intrusive ads provided by third-party advertising partners. Those partners may use cookies or similar technologies as described in their respective privacy policies. Document contents processed inside DropPDF are never shared with advertising networks.
-          </p>
+          <p>{t.advertisingBody}</p>
         </section>
       )}
 
@@ -266,6 +255,26 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
         </p>
       </section>
 
+      <section className="win-card p-6 space-y-2.5">
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.fileLimitsTitle}</h2>
+        <p>{t.fileLimitsBody}</p>
+        <a
+          href="/docs#important"
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate('/docs');
+          }}
+          className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+        >
+          {getTranslations(language).navDocs}
+        </a>
+      </section>
+
+      <section className="win-card p-6 space-y-2.5">
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.copyrightTitle}</h2>
+        <p>{t.copyrightBody}</p>
+      </section>
+
       {isEmailConfigured() && (
         <section className="win-card p-6 space-y-2.5">
           <h2 className="text-lg font-semibold text-[var(--color-text)]">Questions</h2>
@@ -297,40 +306,19 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       onOpenEncode={onOpenEncode}
     >
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Why DropPDF exists</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.projectHeading}</h2>
         <p>
-          Most online document tools ask you to upload tax forms, ID scans, bank statements, and contracts to remote servers just to rotate a page or merge two PDFs. DropPDF moves the entire workshop onto your own device so quick edits stay quick and private.
+          {t.projectBefore}
+          <a
+            href={CREATOR_URL}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
+          >
+            Aryan Virani
+          </a>
+          {t.projectAfter}
         </p>
-      </section>
-
-      <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">The offline promise</h2>
-        <p>
-          Every one of the {TOOL_COUNT} core PDF, OCR, Office, and image tools runs locally using bundled browser and WebAssembly engines. After initial load (or inside the desktop installer), you can turn off Wi-Fi and keep working with no accounts, no daily quotas, and no watermarks.
-        </p>
-      </section>
-
-      <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Honest limits of the browser version</h2>
-        <ul className="list-disc pl-5 space-y-1.5">
-          <li>Very large PDFs or high-DPI exports can hit per-tab browser memory limits, especially on phones or older laptops.</li>
-          <li>Browser-based Word/Excel conversions are best-effort; complex Office themes, macros, and custom fonts may shift slightly.</li>
-          <li>Background removal and OCR run on your CPU, so large batches take longer than cloud server farms.</li>
-          <li>The separate <code>/encode</code> toolkit needs an internet connection to open so the offline core stays lean.</li>
-        </ul>
-      </section>
-
-      <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">What the Windows desktop app adds</h2>
-        <p>
-          The desktop app runs the same local toolkit inside a dedicated window and adds conveniences designed for everyday folder work:
-        </p>
-        <ul className="list-disc pl-5 space-y-1.5">
-          <li>System-wide radial drag ring triggered straight from File Explorer or the Desktop.</li>
-          <li>Global shortcut (<code>Ctrl+Shift+D</code>) and system tray access without hunting for a browser tab.</li>
-          <li>Outputs saved cleanly next to the original file with descriptive suffixes.</li>
-          <li>More comfortable headroom for large, recurring documents and bundled offline assets out of the box.</li>
-        </ul>
       </section>
 
       <section className="win-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

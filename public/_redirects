@@ -1,1 +1,3 @@
 /app/*          /app-shell            200
+/doc            /docs                 301
+/tools          /app                  302

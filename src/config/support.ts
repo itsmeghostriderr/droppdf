@@ -19,11 +19,11 @@ export const SUPPORT_EMAIL = 'droppdf.support@gmail.com';
 export const CONTACT_MAILTO_SUBJECT = 'DropPDF feedback';
 export const UPI_PRESET_AMOUNTS = [20, 50, 100, 200] as const;
 
-/** Feature flag controlling the Advertising disclosure section on /privacy. */
+/** Keep all ad slots and AdSense disclosures inactive until advertising is configured. */
 export const ADS_ENABLED = false;
 
 /** Date shown on /privacy. Update whenever the policy text changes. */
-export const PRIVACY_LAST_UPDATED = 'December 22, 2026';
+export const PRIVACY_LAST_UPDATED = 'December 23, 2026';
 
 export interface SupportConfigValues {
   bmacUrl: string;

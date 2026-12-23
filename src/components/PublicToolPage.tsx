@@ -13,6 +13,7 @@ import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { AdSlot } from './AdSlot';
 
 const LazyToolWorkspace = lazy(() =>
   import('./ToolWorkspace').then((m) => ({ default: m.ToolWorkspace })),
@@ -42,6 +43,10 @@ export function PublicToolPage({
   }, [routeEntry.id, activeToolId, openTool]);
 
   const content = getToolPageContent(routeEntry.id);
+  const workflowSteps =
+    content.howTo.length === 4
+      ? [content.howTo[0], content.howTo[1], `${content.howTo[2]} ${content.howTo[3]}`]
+      : content.howTo;
   const localizedHeader = getToolPageLocalizedHeader(routeEntry.id, language, routeEntry.h1);
   const acceptedTypes = formatAcceptedTypes(routeEntry.id);
   const limits = getToolLimitGuidance(routeEntry.id);
@@ -115,6 +120,8 @@ export function PublicToolPage({
           </Suspense>
         </section>
 
+        <AdSlot placement="below-tool" />
+
         {/* How to + Tips */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
           <div className="lg:col-span-7 win-card p-6 space-y-4">
@@ -122,7 +129,7 @@ export function PublicToolPage({
               {t.toolPage.howToTitle}
             </h2>
             <ol className="space-y-2.5 text-sm text-[var(--color-text-muted)]">
-              {content.howTo.map((step, idx) => (
+              {workflowSteps.map((step, idx) => (
                 <li key={step} className="flex items-start gap-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                     {idx + 1}

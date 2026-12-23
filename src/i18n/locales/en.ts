@@ -556,28 +556,48 @@ export const en: TranslationPack = {
     contact: 'Contact',
     localLine: 'Privacy: 100% local processing',
     noTrackingLine: 'No tracking. Signed settings cookie only.',
+    projectBy: 'A project by',
+  },
+  ads: {
+    label: 'Advertisement',
   },
   privacyPage: {
     title: 'Privacy Policy',
     intro:
       'DropPDF is built so your documents stay on your own computer or phone. Every PDF, OCR, Office, and image tool runs locally in your browser or desktop app without uploading your files.',
-    templateNotice:
-      'Note: This privacy policy is a draft template prepared for review before public launch. Review every section against your final setup.',
+    policyScope: 'This notice describes the website and Worker behavior currently implemented. Files processed by the core tools stay on your device; optional network requests are described below.',
     lastUpdatedLabel: 'Last updated',
     advertisingTitle: 'Advertising',
+    advertisingBody: 'Google AdSense is currently disabled. If ads are enabled later, Google may use cookies or similar technologies to serve and measure ads under its own policies. A Google-certified consent management platform must be configured for visitors in the EEA, UK, and Switzerland before ads are enabled. Ad code will not receive files processed by DropPDF.',
     donationsTitle: 'Optional donations & public UPI ID',
     donationsBody:
       'Donations are completely optional. Buy Me a Coffee is a third-party service with its own privacy policy; DropPDF loads no scripts, widgets, images, or iframes from it and receives no payment data. UPI payments go directly through your UPI app to the developer’s bank—DropPDF does not process, see, or collect any payment data. The UPI ID shown on the site is intentionally public.',
+    localProcessingTitle: 'Files and local processing',
+    localProcessingBody: '{toolCount} core PDF, image, and Office tools process files in your browser or desktop app. Files are read in device memory and outputs are downloaded or saved as new copies; file contents are not sent to DropPDF’s Worker. The site may download app code, fonts, OCR data, or model assets and cache them for offline use. Device memory can limit large jobs.',
+    localStorageTitle: 'Local settings and offline cache',
+    localStorageBody: 'The web app stores preferences such as theme, language, and download behavior in browser storage. The desktop app also stores ring settings and recent file names and paths locally. These remain until you clear the relevant app or browser data; browsers may evict cached offline assets. Files and passwords entered into PDF tools are not saved as preferences.',
+    settingsCookieTitle: 'Settings sent to the Cloudflare Worker',
+    settingsCookieBody: 'When web preferences are synchronized, the site sends theme, language, auto-download, and result-use preferences to its same-origin /api/settings endpoint. The Worker can return a one-year droppdf_settings cookie marked HttpOnly, Secure, and SameSite=Lax. Its payload is signed with HMAC-SHA-256 but is not encrypted; it contains no files or passwords and is not an analytics cookie. The Worker code does not store uploaded files or preference request bodies.',
+    encodeTitle: 'Encode tools and optional HTTP requests',
+    encodeBody: 'The separate /encode page requires an internet connection for its initial load. After loading, its encoding and decoding tools process text and files in browser memory; current inputs, outputs, and recent actions are held only in page memory. The optional HTTP Request tool sends a request directly from your browser to the URL you enter, not to DropPDF’s Worker. Do not send sensitive data to an untrusted destination.',
+    thirdPartyTitle: 'Third-party services and cookies',
+    thirdPartyBody: 'Buy Me a Coffee opens an external service when you choose to visit it; that provider has its own privacy and cookie practices. DropPDF does not currently load analytics or advertising scripts, and Google AdSense is off, so DropPDF does not set AdSense cookies. Before enabling ads, a Google-certified consent platform must be configured for the EEA, UK, and Switzerland; if enabled, Google may then use cookies or similar technologies subject to your consent and Google’s policies.',
   },
   termsPage: {
     title: 'Terms of Use',
     intro:
       'By using DropPDF on the web or as a desktop app, you agree to these plain-language terms. DropPDF is provided free of charge to help you work on documents locally.',
+    fileLimitsTitle: 'File and device limits',
+    fileLimitsBody: 'Limits are tool-specific and are adjusted for device memory. On a standard desktop, Merge warns at 50 MB total, shows a stronger warning at 150 MB, and has a 400 MB hard cap. Protect and Unlock warn at 100 MB and 200 MB, with a 400 MB hard cap. Compress warns at 25 MB or 50 pages and strongly warns at 75 MB or 150 pages, but has no configured hard size cap. OCR warns at 10 MB or 20 pages and strongly warns at 30 MB or 50 pages, with no configured hard cap. These warning thresholds can be reduced on lower-memory devices; other tools have their own limits. See the Docs limits table for the current full list.',
+    copyrightTitle: 'Copyright and permission',
+    copyrightBody: 'You are responsible for having the rights and permissions needed to process, copy, convert, decrypt, or share each file. Use the tools only with files you own or are authorized to handle, and follow applicable copyright and privacy laws.',
   },
   aboutPage: {
     title: 'About DropPDF',
-    intro:
-      'DropPDF exists because everyday document chores—merging a few pages, shrinking a scan, signing a form—should never require uploading private files to a stranger’s server.',
+    intro: 'A personal project focused on PDF, image, and encoding tools for local document work.',
+    projectHeading: 'About this project',
+    projectBefore: 'DropPDF is a project by ',
+    projectAfter: '. It offers PDF, image and encoding tools that are designed to process your files on your own device.',
   },
   contactPage: {
     title: 'Contact & Feedback',

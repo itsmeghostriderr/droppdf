@@ -1,4 +1,5 @@
 {
-  "siteUrl": "https://droppdf.vercel.app",
-  "siteName": "DropPDF"
+  "siteUrl": "https://app.droppdf.workers.dev",
+  "siteName": "DropPDF",
+  "creatorUrl": "https://aryanvirani-portfolio.vercel.app/"
 }

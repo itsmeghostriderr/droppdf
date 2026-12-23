@@ -6,6 +6,7 @@ function normalizeOrigin(raw: string): string {
 
 export const SITE_URL = normalizeOrigin(siteConfig.siteUrl);
 export const SITE_NAME = siteConfig.siteName.trim();
+export const CREATOR_URL = siteConfig.creatorUrl.trim();
 
 export function absoluteUrl(path = '/'): string {
   const clean = path.trim();

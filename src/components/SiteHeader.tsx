@@ -7,6 +7,7 @@ import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { SupportButton } from './SupportModal';
+import { AdSlot } from './AdSlot';
 
 export interface SiteHeaderProps {
   onNavigate?: (path: string) => void;
@@ -385,6 +386,8 @@ export function SiteHeader({
           </div>
         )}
       </header>
+
+      <AdSlot placement="header" />
 
       <LanguageSelectorModal
         open={langModalOpen}

@@ -106,8 +106,11 @@ test('vercel.json and public/_redirects have no global catch-all rewrite', () =>
     .filter((line) => line && !line.startsWith('#'));
 
   assert.equal(/^\s*\/\*\s+/m.test(redirects), false, 'Found global /* catch-all in public/_redirects');
-  assert.equal(ruleLines.length, 1, `Expected exactly 1 rule in public/_redirects, got ${ruleLines.length}`);
-  assert.deepEqual(ruleLines[0].split(/\s+/), ['/app/*', '/app-shell', '200']);
+  assert.deepEqual(ruleLines.map((line) => line.split(/\s+/)), [
+    ['/app/*', '/app-shell', '200'],
+    ['/doc', '/docs', '301'],
+    ['/tools', '/app', '302'],
+  ]);
   assert.equal(/index\.html/i.test(redirects), false, 'public/_redirects must not point to index.html');
 });
 
