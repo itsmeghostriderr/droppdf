@@ -6,7 +6,7 @@ import type { ToolId } from '../engine/types';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
-import { SupportButton } from './SupportModal';
+import { SupportButton } from './SupportButton';
 import { AdSlot } from './AdSlot';
 
 export interface SiteHeaderProps {

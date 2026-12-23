@@ -12,6 +12,7 @@ import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/
 import { isTauriRuntime } from '../engine/native';
 import { TOOLS_CATALOG, type ToolCategoryLabelKey } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { DownloadApp } from './DownloadApp';
@@ -106,6 +107,7 @@ export function LandingPage({
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const t = getTranslations(language);
+  const uiCopy = getComponentCopy(language);
   const inTauri = isTauriRuntime();
   const encodeCount = ENCODE_SUBTOOL_ROUTES.length;
 
@@ -255,10 +257,10 @@ export function LandingPage({
             <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <li className="win-card p-4">
                 <div className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                  Step 1
+                  {uiCopy.landingStepLabel.replace('{number}', '1')}
                 </div>
                 <p className="mt-1 text-sm font-medium text-[var(--color-text)]">
-                  Right-click a file in Explorer &rarr; Send to DropPDF, or press{' '}
+                  {uiCopy.landingRingStep1}{' '}
                   <kbd className="px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-muted)] font-mono text-xs">
                     Ctrl+Shift+D
                   </kbd>
@@ -267,18 +269,18 @@ export function LandingPage({
               </li>
               <li className="win-card p-4">
                 <div className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                  Step 2
+                  {uiCopy.landingStepLabel.replace('{number}', '2')}
                 </div>
                 <p className="mt-1 text-sm font-medium text-[var(--color-text)]">
-                  A radial ring of matching tools opens right around your pointer.
+                  {uiCopy.landingRingStep2}
                 </p>
               </li>
               <li className="win-card p-4">
                 <div className="text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                  Step 3
+                  {uiCopy.landingStepLabel.replace('{number}', '3')}
                 </div>
                 <p className="mt-1 text-sm font-medium text-[var(--color-text)]">
-                  Pick one tool and the result saves beside the original, which is never changed.
+                  {uiCopy.landingRingStep3}
                 </p>
               </li>
             </ol>
@@ -308,7 +310,7 @@ export function LandingPage({
                   {t.landing.offlineProofTitle}
                 </h2>
                 <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-                  PDF editing, AES-256 encryption (qpdf WebAssembly), OCR language packs (English, Hindi, Gujarati), and background removal models all run directly on your device. There is no upload queue, no server copy, and no account required.
+                  {uiCopy.landingOfflineProofBody}
                 </p>
               </div>
               <button
@@ -316,25 +318,25 @@ export function LandingPage({
                 onClick={() => setSettingsOpen(true)}
                 className="shrink-0 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)] cursor-pointer whitespace-nowrap"
               >
-                Inspect Offline Status
+                {uiCopy.landingOfflineStatusButton}
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
                 <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                  Test 1: Turn off Wi-Fi
+                  {uiCopy.landingOfflineTest1Title}
                 </h3>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  After the first load finishes, disconnect Wi-Fi or switch to airplane mode. Merge, split, OCR, compress, and sign continue working normally.
+                  {uiCopy.landingOfflineTest1Body}
                 </p>
               </div>
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
                 <h3 className="text-sm font-semibold text-[var(--color-text)]">
-                  Test 2: Open your browser network tab
+                  {uiCopy.landingOfflineTest2Title}
                 </h3>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  Press F12, open the Network tab, and process a file. You will see zero file uploads leaving your browser.
+                  {uiCopy.landingOfflineTest2Body}
                 </p>
               </div>
             </div>
@@ -350,10 +352,10 @@ export function LandingPage({
                 <span>{t.encode.navLabel}</span>
               </div>
               <h2 className="text-xl font-bold text-[var(--color-text)]">
-                Also: {encodeCount} free Base64 and encoding tools
+                {uiCopy.landingEncodeHeading.replace('{count}', String(encodeCount))}
               </h2>
               <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-                Encode, decode, validate, inspect, and convert text or files locally inside the dedicated Encode toolkit website page.
+                {uiCopy.landingEncodeBody}
               </p>
             </div>
             <a
@@ -369,7 +371,7 @@ export function LandingPage({
               }}
               className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] whitespace-nowrap transition"
             >
-              <span>Open Encode Toolkit</span>
+              <span>{uiCopy.landingOpenEncodeButton}</span>
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>

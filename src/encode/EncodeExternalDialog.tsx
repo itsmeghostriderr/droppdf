@@ -2,6 +2,7 @@ import { Check, Copy, ExternalLink, WifiOff, X } from 'lucide-react';
 import { useState } from 'react';
 import { encodeUrl } from '../config/site';
 import { getTranslations } from '../i18n/translations';
+import { getEncodeText } from './encodeLocalization';
 import { useAppStore } from '../store/useAppStore';
 
 export function EncodeExternalDialog({
@@ -15,6 +16,7 @@ export function EncodeExternalDialog({
 }) {
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).encode;
+  const tx = (source: string) => getEncodeText(language, source);
   const [copied, setCopied] = useState(false);
 
   if (!open) return null;
@@ -54,7 +56,7 @@ export function EncodeExternalDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={getTranslations(language).common.close}
             className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -79,7 +81,7 @@ export function EncodeExternalDialog({
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied' : t.copyLink}</span>
+            <span>{copied ? tx('Copied') : t.copyLink}</span>
           </button>
           <a
             href={url}

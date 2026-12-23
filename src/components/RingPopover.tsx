@@ -14,6 +14,8 @@ import {
 import { useMemo, useState } from 'react';
 import type { RingToolKey } from '../config/ringSettings';
 import type { CompressionLevel, OcrLanguage } from '../engine/types';
+import { formatComponentFileLimit } from '../i18n/componentCopy';
+import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import {
   computeResizeDimensions,
@@ -93,6 +95,7 @@ export function RingPopover({
   onClose,
   onActivity,
 }: RingPopoverProps) {
+  const language = useAppStore((state) => state.language);
   const [showPwd, setShowPwd] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -145,6 +148,9 @@ export function RingPopover({
       fileName: imageMeta.name,
     });
   }, [toolId, imageMeta, values.resizeMode, values.resizeValue, values.resizeSecondaryValue, values.keepAspectRatio, values.allowEnlarge]);
+  const resizeLimitCopy = resizePreview?.memoryWarning
+    ? formatComponentFileLimit(language, 'imageUtilities', resizePreview.memoryWarning)
+    : null;
 
   const canRun = useMemo(() => {
     if (running) return false;
@@ -632,7 +638,7 @@ export function RingPopover({
                   {resizePreview.memoryWarning && (
                     <p className="flex items-start gap-1 text-amber-700 dark:text-amber-300">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{resizePreview.memoryWarning.message}</span>
+                      <span>{resizeLimitCopy?.message}</span>
                     </p>
                   )}
                 </>

@@ -74,6 +74,10 @@ export interface TranslationPack {
     settingsNotConfigured: string;
     settingsLocalNote: string;
     loadingWorkspace: string;
+    pwaIosTitle: string;
+    pwaIosDescription: string;
+    iosShare: string;
+    iosAddHome: string;
     dropAddFiles: string;
     dropOpenRing: string;
     overview: string;

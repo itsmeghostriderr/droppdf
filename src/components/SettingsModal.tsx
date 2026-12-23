@@ -12,7 +12,7 @@ import { type ThemeMode, useAppStore, type UserSettings } from '../store/useAppS
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
 import { AboutSafetyPanel, RingSettingsPanel } from './RingSettingsPanel';
-import { SupportButton } from './SupportModal';
+import { SupportButton } from './SupportButton';
 
 interface OfflineCheckItem {
   id: string;

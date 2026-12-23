@@ -46,7 +46,7 @@ import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { getPlatform } from '../platform';
 import { useLatestVersion } from '../hooks/useLatestVersion';
-import { SupportButton } from './SupportModal';
+import { SupportButton } from './SupportButton';
 import { ToolIcon } from './ToolIcon';
 
 const FILE_GROUP_TABS: { id: RingFileGroup; label: string }[] = [

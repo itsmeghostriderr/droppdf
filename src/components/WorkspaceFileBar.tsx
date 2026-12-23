@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Clock, FilePlus2, FileText, Image as ImageIcon, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ToolDefinition } from '../engine/toolsCatalog';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import {
@@ -48,7 +49,9 @@ export function WorkspaceFileBar({
   onMoveFile,
 }: WorkspaceFileBarProps) {
   const language = useAppStore((s) => s.language);
-  const ws = getTranslations(language).workspace;
+  const translations = getTranslations(language);
+  const ws = translations.workspace;
+  const copy = getComponentCopy(language);
   const recents = useWorkspaceStore((s) => s.recents);
   const compatibleRecents = filterCompatibleRecents(recents, tool.acceptKinds);
 
@@ -297,7 +300,7 @@ export function WorkspaceFileBar({
                       disabled={idx === 0}
                       onClick={() => onMoveFile(idx, -1)}
                       className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label="Move up"
+                      aria-label={copy.moveUp}
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -306,7 +309,7 @@ export function WorkspaceFileBar({
                       disabled={idx === workFiles.length - 1}
                       onClick={() => onMoveFile(idx, 1)}
                       className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label="Move down"
+                      aria-label={copy.moveDown}
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -330,7 +333,7 @@ export function WorkspaceFileBar({
                 onClick={onClearAll}
                 className="text-[11px] text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer"
               >
-                {ws.remove} all
+                {copy.removeAll}
               </button>
             </div>
           )}

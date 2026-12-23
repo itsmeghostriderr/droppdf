@@ -1,5 +1,10 @@
 import { TRANSLATIONS } from '../src/i18n/allTranslations.ts';
 import { ALLOWED_LANGUAGES } from '../src/i18n/languages.ts';
+import { COMPONENT_COPY } from '../src/i18n/componentCopy.ts';
+import { TOOL_PAGE_CONTENT, getToolPageContent } from '../src/content/toolPages.ts';
+import { getEncodeTranslations } from '../src/encode/encodeLocalization.ts';
+import { TOOLS_CATALOG } from '../src/engine/toolsCatalog.ts';
+import { loadLanguagePack } from '../src/i18n/translations.ts';
 
 /**
  * Validates that all six supported UI languages (en, hi, zh, es, fr, ar)
@@ -7,6 +12,40 @@ import { ALLOWED_LANGUAGES } from '../src/i18n/languages.ts';
  * Exits with code 1 on any missing, extra, or empty key.
  */
 const expectedLanguages = ['en', 'hi', 'zh', 'es', 'fr', 'ar'];
+const identicalAllowList = new Set([
+  'PDF',
+  'Base64',
+  'Data URI (data:...;base64,)',
+  'Encode',
+  'Buy Me a Coffee',
+  'Service Worker',
+  'General',
+  'Demo',
+  'FAQ',
+  'Zoom',
+  'Auto',
+  'Transparent',
+  'Format',
+  'Orientation',
+  'Portrait',
+  'Pages',
+  'Page',
+  'Mode',
+  'Images',
+  'Contact',
+  'Version',
+  'Windows MSI (.msi)',
+  'Linux AppImage (.AppImage)',
+  'Linux Debian (.deb)',
+  'MP',
+  'total',
+  'pages',
+  'images',
+  '{index}/{total}: {status}',
+  'Python',
+  'PHP',
+  'Java',
+]);
 
 function collectKeys(obj, prefix = '', out = new Map()) {
   if (Array.isArray(obj)) {
@@ -45,6 +84,21 @@ if ('gu' in TRANSLATIONS) {
 
 const baseKeys = collectKeys(TRANSLATIONS.en);
 
+function checkIdenticalValues(name, base, localized, lang) {
+  const baseValues = collectKeys(base);
+  const localizedValues = collectKeys(localized);
+  for (const [key, value] of baseValues) {
+    if (
+      typeof value !== 'string' ||
+      /^array\(\d+\)$/.test(value) ||
+      !localizedValues.has(key)
+    ) continue;
+    if (localizedValues.get(key) === value && !identicalAllowList.has(value)) {
+      errors.push(`[${lang}] English-identical ${name} value at ${key}: ${JSON.stringify(value)}`);
+    }
+  }
+}
+
 for (const lang of expectedLanguages) {
   if (lang === 'en') continue;
   const pack = TRANSLATIONS[lang];
@@ -74,6 +128,23 @@ for (const lang of expectedLanguages) {
       errors.push(`[${lang}] Extra unexpected key: ${key}`);
     }
   }
+  checkIdenticalValues('translation', TRANSLATIONS.en, pack, lang);
+  checkIdenticalValues('component copy', COMPONENT_COPY.en, COMPONENT_COPY[lang], lang);
+  await loadLanguagePack(lang);
+  for (const { id: toolId } of TOOLS_CATALOG) {
+    checkIdenticalValues(
+      `tool page ${toolId}`,
+      TOOL_PAGE_CONTENT[toolId],
+      getToolPageContent(toolId, lang),
+      lang,
+    );
+  }
+  checkIdenticalValues(
+    'Encode copy',
+    getEncodeTranslations('en'),
+    getEncodeTranslations(lang),
+    lang,
+  );
 }
 
 for (const [key, val] of baseKeys.entries()) {

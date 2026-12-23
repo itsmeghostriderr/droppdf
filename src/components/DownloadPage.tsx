@@ -21,6 +21,7 @@ import {
 } from '../config/releases';
 import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
@@ -45,12 +46,13 @@ interface InstallerCardSpec {
   sha256: string | null | undefined;
 }
 
-function formatPublishedDate(iso: string | undefined): string | null {
+function formatPublishedDate(iso: string | undefined, language: string): string | null {
   if (!iso) return null;
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return null;
   try {
-    return parsed.toLocaleDateString('en-US', {
+    const locale = ({ en: 'en-US', hi: 'hi-IN', zh: 'zh-CN', es: 'es-ES', fr: 'fr-FR', ar: 'ar' } as const)[language as 'en' | 'hi' | 'zh' | 'es' | 'fr' | 'ar'] ?? 'en-US';
+    return parsed.toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -60,12 +62,12 @@ function formatPublishedDate(iso: string | undefined): string | null {
   }
 }
 
-function SmartScreenIllustration() {
+function SmartScreenIllustration({ copy }: { copy: ReturnType<typeof getComponentCopy> }) {
   return (
     <svg
       viewBox="0 0 320 180"
       role="img"
-      aria-label="Stylized illustration showing clicking More info and then Run anyway on a desktop security prompt"
+      aria-label={copy.smartScreenAlt}
       className="w-full max-w-[320px] h-auto rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)]"
     >
       <rect x="18" y="18" width="284" height="144" rx="12" fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
@@ -80,7 +82,7 @@ function SmartScreenIllustration() {
       {/* Step 1: More info */}
       <rect x="34" y="106" width="84" height="22" rx="6" fill="none" stroke="var(--color-primary)" strokeWidth="1.5" strokeDasharray="3 2" />
       <text x="76" y="121" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--color-primary)">
-        1. More info
+        {copy.moreInfo}
       </text>
 
       {/* Arrow */}
@@ -89,7 +91,7 @@ function SmartScreenIllustration() {
       {/* Step 2: Run anyway */}
       <rect x="152" y="104" width="114" height="26" rx="7" fill="var(--color-primary-dark)" />
       <text x="209" y="121" textAnchor="middle" fontSize="10" fontWeight="600" fill="#FFFFFF">
-        2. Run anyway
+        {copy.runAnyway}
       </text>
     </svg>
   );
@@ -104,6 +106,7 @@ export function DownloadPage({
 }: DownloadPageProps) {
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).downloadPage;
+  const copy = getComponentCopy(language);
   const latestHook = useLatestVersion();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
@@ -111,7 +114,7 @@ export function DownloadPage({
   const lookupFailed =
     lookupFailedOverride !== undefined ? lookupFailedOverride : latestHook.lookupFailed;
   const version = latestVersionOverride || latestHook.latestVersion;
-  const publishedDate = formatPublishedDate(release?.publishedAt);
+  const publishedDate = formatPublishedDate(release?.publishedAt, language);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -130,8 +133,8 @@ export function DownloadPage({
     {
       id: 'exe',
       platform: 'Windows',
-      title: 'Windows Installer (.exe)',
-      subtitle: 'Recommended for Windows 10 & 11 (64-bit)',
+      title: copy.windowsInstaller,
+      subtitle: copy.windowsInstallerSubtitle,
       filename: 'DropPDF-Setup.exe',
       url: windowsExeUrl,
       bytes: release?.assets.exeBytes,
@@ -140,8 +143,8 @@ export function DownloadPage({
     {
       id: 'msi',
       platform: 'Windows',
-      title: 'Windows MSI (.msi)',
-      subtitle: 'Standard enterprise installer package (64-bit)',
+      title: copy.windowsMsi,
+      subtitle: copy.windowsMsiSubtitle,
       filename: 'DropPDF-Setup.msi',
       url: windowsMsiUrl,
       bytes: release?.assets.msiBytes,
@@ -150,8 +153,8 @@ export function DownloadPage({
     {
       id: 'appimage',
       platform: 'Linux',
-      title: 'Linux AppImage (.AppImage)',
-      subtitle: 'Portable executable — run chmod +x to launch',
+      title: copy.linuxAppImage,
+      subtitle: copy.linuxAppImageSubtitle,
       filename: 'DropPDF.AppImage',
       url: linuxAppImageUrl,
       bytes: release?.assets.appImageBytes,
@@ -160,8 +163,8 @@ export function DownloadPage({
     {
       id: 'deb',
       platform: 'Linux',
-      title: 'Linux Debian (.deb)',
-      subtitle: 'For Ubuntu, Debian, Linux Mint, and derivatives',
+      title: copy.linuxDebian,
+      subtitle: copy.linuxDebianSubtitle,
       filename: 'DropPDF.deb',
       url: linuxDebUrl,
       bytes: release?.assets.debBytes,
@@ -190,7 +193,7 @@ export function DownloadPage({
         <section className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
             <ShieldCheck className="w-4 h-4" />
-            <span>100% Local Processing</span>
+            <span>{copy.localProcessing}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--color-text)]">
             {t.title}
@@ -199,8 +202,8 @@ export function DownloadPage({
             {t.body}
           </p>
           <p className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums">
-            Version v{version}
-            {publishedDate ? ` · Released ${publishedDate}` : ''}
+            {copy.versionLabel} v{version}
+            {publishedDate ? ` · ${copy.released} ${publishedDate}` : ''}
           </p>
 
           {lookupFailed && (
@@ -209,7 +212,7 @@ export function DownloadPage({
               className="mx-auto inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs text-[var(--color-text)]"
             >
               <AlertCircle className="w-4 h-4 text-[var(--color-accent)] shrink-0" />
-              <span>Installer links may take a moment. Direct download links are listed below.</span>
+              <span>{copy.installerLinksNotice}</span>
             </div>
           )}
         </section>
@@ -260,7 +263,7 @@ export function DownloadPage({
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
-                          <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                          <span>{isCopied ? copy.copied : copy.copy}</span>
                         </button>
                       </div>
                       <code className="block text-[11px] font-mono text-[var(--color-text)] break-all leading-snug">
@@ -279,7 +282,7 @@ export function DownloadPage({
                     }`}
                   >
                     <Download className="w-4 h-4 shrink-0" />
-                    <span>Download {item.filename}</span>
+                    <span>{copy.downloadFile.replace('{filename}', item.filename)}</span>
                   </a>
                 </div>
               );
@@ -295,7 +298,7 @@ export function DownloadPage({
               <span>{t.webAppHeading}</span>
             </h2>
             <p className="text-xs sm:text-sm text-[var(--color-text-muted)]">
-              Adds DropPDF to your desktop or Home Screen so it opens in its own window without browser bars and works offline in Chrome, Edge, Firefox, or Safari—including on macOS and Linux.
+              {copy.webAppDescription}
             </p>
           </div>
 
@@ -303,7 +306,7 @@ export function DownloadPage({
             {isInstalled ? (
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Web app installed</span>
+                <span>{copy.installed}</span>
               </span>
             ) : isInstallable ? (
               <button
@@ -311,7 +314,7 @@ export function DownloadPage({
                 onClick={install}
                 className="rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
               >
-                Install as web app
+                {copy.installWebApp}
               </button>
             ) : isIOS ? (
               <button
@@ -319,7 +322,7 @@ export function DownloadPage({
                 onClick={() => setShowIOSGuide(true)}
                 className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--color-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)] whitespace-nowrap cursor-pointer"
               >
-                Install on iPhone / iPad
+                {copy.installIos}
               </button>
             ) : (
               <button
@@ -327,7 +330,7 @@ export function DownloadPage({
                 onClick={() => onNavigate('/app')}
                 className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--color-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)] whitespace-nowrap cursor-pointer"
               >
-                Open web app
+                {copy.openWebApp}
               </button>
             )}
           </div>
@@ -342,7 +345,7 @@ export function DownloadPage({
           <ol className="space-y-3 text-sm text-[var(--color-text-muted)]">
             <li className="space-y-1.5">
               <p className="font-medium text-[var(--color-text)]">
-                1. On Windows, open PowerShell in your Downloads folder and run:
+                {copy.verifyWindows}
               </p>
               <code className="block rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-mono text-[var(--color-text)] overflow-x-auto">
                 Get-FileHash .\DropPDF-Setup.exe -Algorithm SHA256
@@ -350,7 +353,7 @@ export function DownloadPage({
             </li>
             <li className="space-y-1.5">
               <p className="font-medium text-[var(--color-text)]">
-                2. On Linux, open a terminal in your Downloads folder and run:
+                {copy.verifyLinux}
               </p>
               <code className="block rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-mono text-[var(--color-text)] overflow-x-auto">
                 sha256sum DropPDF.AppImage
@@ -358,7 +361,7 @@ export function DownloadPage({
             </li>
             <li>
               <p className="font-medium text-[var(--color-text)]">
-                3. Compare the printed 64-character value with the SHA-256 checksum shown on the installer card above (when published for that release).
+                {copy.verifyCompare}
               </p>
             </li>
           </ol>
@@ -371,16 +374,16 @@ export function DownloadPage({
               {t.smartScreenHeading}
             </h2>
             <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-              Independent desktop apps without a paid enterprise EV certificate trigger a standard Windows prompt the first time they open.
+              {copy.smartScreenIntro}
             </p>
             <ol className="space-y-2 text-sm text-[var(--color-text)]">
-              <li>1. If you see <strong>&ldquo;Windows protected your PC&rdquo;</strong>, click <strong>More info</strong>.</li>
-              <li>2. Check that the filename matches the installer you downloaded here.</li>
-              <li>3. Click <strong>Run anyway</strong> to complete installation.</li>
+              <li>{copy.smartScreenProtected}</li>
+              <li>{copy.smartScreenFilename}</li>
+              <li>{copy.smartScreenRun}</li>
             </ol>
           </div>
           <div className="md:col-span-5 flex justify-center md:justify-end">
-            <SmartScreenIllustration />
+            <SmartScreenIllustration copy={copy} />
           </div>
         </section>
 
@@ -392,16 +395,16 @@ export function DownloadPage({
               <span>{t.desktopTitle}</span>
             </h2>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              Windows 10 or Windows 11 (64-bit). Includes the global <code className="font-mono">Ctrl+Shift+D</code> radial ring, Explorer &ldquo;Send to DropPDF&rdquo; shortcut, and automatic saving beside originals.
+              {copy.windowsRequirements}
             </p>
           </div>
           <div className="win-card p-6 space-y-2">
             <h2 className="text-sm font-semibold text-[var(--color-text)] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
-              <span>Linux requirements</span>
+              <span>{copy.linuxRequirements}</span>
             </h2>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              64-bit Linux desktop with WebKitGTK (<code className="font-mono">libwebkit2gtk-4.1-0</code> and <code className="font-mono">libgtk-3-0</code> on Ubuntu/Debian). For the portable AppImage, run <code className="font-mono">chmod +x DropPDF.AppImage</code> first.
+              {copy.linuxRequirementsBody}
             </p>
           </div>
         </section>
@@ -432,22 +435,22 @@ export function DownloadPage({
           onClick={() => setShowIOSGuide(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Install DropPDF as web app on iOS"
+          aria-label={copy.iosInstallLabel}
         >
           <div className="win-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-base font-semibold text-[var(--color-text)]">
-              Install DropPDF as web app
+              {copy.iosDialogTitle}
             </h3>
             <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              1. Tap <strong>Share</strong> in Safari.<br />
-              2. Tap <strong>Add to Home Screen</strong>.
+              {copy.iosShare}<br />
+              {copy.iosAddHome}
             </p>
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
               className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Close
+              {copy.close}
             </button>
           </div>
         </div>

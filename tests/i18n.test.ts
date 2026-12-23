@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TRANSLATIONS } from '../src/i18n/allTranslations';
 import {
+  COMPONENT_COPY,
+  formatComponentFileLimit,
+  getComponentCopy,
+} from '../src/i18n/componentCopy';
+import {
   ALLOWED_LANGUAGES,
   DEFAULT_LANGUAGE,
   getLanguageMeta,
@@ -89,4 +94,39 @@ test('getTranslations safely falls back to English for removed or unknown langua
   assert.equal(getTranslations(null), TRANSLATIONS.en);
   assert.equal(getTranslations(undefined), TRANSLATIONS.en);
   assert.equal(getTranslations('ar'), TRANSLATIONS.ar);
+});
+
+test('component copy has complete, non-empty translations for every UI language', () => {
+  const keys = (Object.keys(COMPONENT_COPY.en) as (keyof typeof COMPONENT_COPY.en)[]).sort();
+  assert.ok(keys.length > 70);
+  for (const language of ALLOWED_LANGUAGES) {
+    assert.deepEqual(Object.keys(COMPONENT_COPY[language]).sort(), keys, `${language} key parity`);
+    for (const key of keys) {
+      assert.ok(COMPONENT_COPY[language][key].trim(), `${language}.${key} must not be empty`);
+    }
+  }
+  assert.equal(getComponentCopy('hi').appLoading, 'स्थानीय कार्यक्षेत्र लोड हो रहा है...');
+  assert.equal(getComponentCopy('zh').appLoading, '正在加载本地工作区…');
+  assert.equal(getComponentCopy('es').appLoading, 'Cargando el espacio de trabajo local...');
+  assert.equal(getComponentCopy('fr').appLoading, 'Chargement de l’espace de travail local…');
+  assert.equal(getComponentCopy('ar').appLoading, 'جارٍ تحميل مساحة العمل المحلية...');
+});
+
+test('file-limit formatter localizes dynamic values and recommendations', () => {
+  const result = {
+    level: 'strong' as const,
+    message: 'English source text must not be displayed',
+    suggestion: 'English source suggestion must not be displayed',
+    totalMB: 86.4,
+    maxFileMB: 86.4,
+    pageCount: 64,
+    maxMegapixels: undefined,
+    multiplier: 1,
+    suggestSplit: true,
+  };
+  const localized = formatComponentFileLimit('fr', 'compress', result);
+  assert.match(localized.message, /86,4|86\.4/);
+  assert.match(localized.message, /64 page/);
+  assert.match(localized.suggestion, /découpez/i);
+  assert.doesNotMatch(localized.message, /English source/);
 });

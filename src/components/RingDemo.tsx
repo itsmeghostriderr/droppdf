@@ -16,6 +16,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { createPortal } from 'react-dom';
 import { getCanonicalRingTools } from '../config/ringTools';
 import type { ToolId } from '../engine/types';
+import { getComponentCopy } from '../i18n/componentCopy';
+import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { filesToEngineInputs } from '../utils/fileUtils';
 import { RadialDropRing } from './RadialDropRing';
@@ -32,6 +34,8 @@ function DemoResultStage({
   onReset: () => void;
 }) {
   const [sizeMb, setSizeMb] = useState(8.4);
+  const language = useAppStore((s) => s.language);
+  const uiCopy = getComponentCopy(language);
 
   useEffect(() => {
     if (toolId !== 'compress') return;
@@ -190,7 +194,7 @@ function DemoResultStage({
           className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reset / try another tool</span>
+          <span>{uiCopy.ringDemoReset}</span>
         </button>
       </div>
     </div>,
@@ -200,6 +204,9 @@ function DemoResultStage({
 
 export function RingDemo() {
   const [state, dispatch] = useReducer(ringDemoReducer, INITIAL_RING_DEMO_STATE);
+  const language = useAppStore((s) => s.language);
+  const uiCopy = getComponentCopy(language);
+  const t = getTranslations(language);
   const demoTools = useMemo(() => getCanonicalRingTools(), []);
   const demoToolIds = useMemo(() => demoTools.map((t) => t.id), [demoTools]);
   const cardRef = useRef<HTMLButtonElement | null>(null);
@@ -391,12 +398,12 @@ export function RingDemo() {
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/70">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text)]">
             <FolderOpen className="w-4 h-4 text-[var(--color-primary)]" />
-            <span>Documents</span>
+            <span>{uiCopy.ringDemoExplorer}</span>
             <span className="text-[var(--color-text-muted)]">/</span>
-            <span className="text-[var(--color-text-muted)]">Tax &amp; Receipts</span>
+            <span className="text-[var(--color-text-muted)]">{uiCopy.ringDemoFolder}</span>
           </div>
           <span className="text-[11px] text-[var(--color-text-muted)]">
-            Drag, tap, or press Enter
+            {uiCopy.ringDemoHint}
           </span>
         </div>
 
@@ -417,7 +424,7 @@ export function RingDemo() {
               {!state.hasInteracted && (
                 <div className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3 py-1 text-xs font-semibold text-[#1B2A2A] shadow-sm animate-bounce motion-reduce:animate-none">
                   <Hand className="w-3.5 h-3.5" />
-                  <span>Pick up the page</span>
+                  <span>{uiCopy.ringDemoPickUp}</span>
                 </div>
               )}
 
@@ -426,7 +433,7 @@ export function RingDemo() {
                 type="button"
                 onPointerDown={handleCardPointerDown}
                 onKeyDown={handleCardKeyDown}
-                aria-label="Sample document Tax papers.pdf. Drag onto a tool segment, tap, or press Enter to open the DropPDF ring."
+                aria-label={uiCopy.ringDemoAria.replace('{filename}', 'Tax papers.pdf')}
                 className={`relative z-20 w-44 rounded-[14px] border-2 border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-md hover:border-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] transition-transform touch-none ${
                   isDragging ? 'cursor-grabbing opacity-20' : 'cursor-grab'
                 }`}

@@ -9,7 +9,7 @@ import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
-import { SupportButton } from './SupportModal';
+import { SupportButton } from './SupportButton';
 import { ToolIcon } from './ToolIcon';
 
 export interface NotFoundPageProps {

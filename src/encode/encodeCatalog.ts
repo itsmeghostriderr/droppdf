@@ -26,7 +26,7 @@ export const ENCODE_SUBTOOLS: EncodeSubToolMeta[] = [
     group: 'decoders',
     title: 'Base64 to Text',
     shortTitle: 'B64 → Text',
-    summary: 'Decode Base64 into UTF-8, UTF-16, ISO-8859-1, Windows-1252, or ASCII (including Gujarati & Hindi).',
+    summary: 'Decode Base64 into UTF-8, UTF-16, ISO-8859-1, Windows-1252, or ASCII, including Unicode text.',
     useCase: 'Reading an encoded message, config value, or API token payload.',
     acceptsSendKind: 'base64',
     outputSendKind: 'text',

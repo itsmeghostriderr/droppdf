@@ -10,7 +10,13 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { checkFileLimits, formatFriendlyWorkerError } from '../config/fileLimits';
+import { checkFileLimits } from '../config/fileLimits';
+import {
+  formatComponentFileLimit,
+  formatComponentWorkerError,
+  getComponentCopy,
+  getComponentStatus,
+} from '../i18n/componentCopy';
 import type {
   Base64WorkerRequest,
   Base64WorkerResponse,
@@ -37,6 +43,8 @@ export function Base64Tool({
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).base64;
   const tc = getTranslations(language);
+  const copy = getComponentCopy(language);
+  const status = getComponentStatus(language);
 
   const [mode, setMode] = useState<'encode' | 'decode'>('encode');
 
@@ -118,6 +126,9 @@ export function Base64Tool({
     }
     return null;
   }, [mode, stagedFile, inputText]);
+  const localizedLimit = limitCheck
+    ? formatComponentFileLimit(language, 'base64', limitCheck)
+    : null;
 
   const ensureWorker = (): Worker => {
     if (!workerRef.current) {
@@ -138,7 +149,7 @@ export function Base64Tool({
       activeJobRef.current = null;
     }
     setRunning(false);
-    setError('Operation cancelled.');
+    setError(status.cancelled);
   };
 
   const handleEncode = () => {
@@ -147,7 +158,7 @@ export function Base64Tool({
     setEncodedFull('');
     setRunning(true);
     setPercent(2);
-    setStatusMsg('Encoding...');
+    setStatusMsg(status.encoding);
 
     const worker = ensureWorker();
     const jobId = `b64_enc_${Date.now()}`;
@@ -158,7 +169,7 @@ export function Base64Tool({
       if (m.jobId !== jobId) return;
       if (m.type === 'progress') {
         setPercent(m.percent);
-        setStatusMsg(m.message || 'Encoding...');
+        setStatusMsg(status.encoding);
       } else if (m.type === 'encode-result') {
         worker.removeEventListener('message', onMessage);
         worker.removeEventListener('error', onErr);
@@ -169,7 +180,7 @@ export function Base64Tool({
       } else if (m.type === 'error') {
         worker.removeEventListener('message', onMessage);
         worker.removeEventListener('error', onErr);
-        setError(m.message);
+        setError(formatComponentWorkerError(language, new Error(m.message)));
         setRunning(false);
         activeJobRef.current = null;
       }
@@ -180,7 +191,7 @@ export function Base64Tool({
       worker.removeEventListener('error', onErr);
       worker.terminate();
       workerRef.current = null;
-      setError(formatFriendlyWorkerError(ev.message || 'Base64 worker error.'));
+      setError(formatComponentWorkerError(language, ev.message || copy.workerFailure));
       setRunning(false);
       activeJobRef.current = null;
     };
@@ -213,7 +224,7 @@ export function Base64Tool({
     setDetected(null);
     setRunning(true);
     setPercent(2);
-    setStatusMsg('Decoding...');
+    setStatusMsg(status.decoding);
 
     const worker = ensureWorker();
     const jobId = `b64_dec_${Date.now()}`;
@@ -224,7 +235,7 @@ export function Base64Tool({
       if (m.jobId !== jobId) return;
       if (m.type === 'progress') {
         setPercent(m.percent);
-        setStatusMsg(m.message || 'Decoding...');
+        setStatusMsg(status.decoding);
       } else if (m.type === 'decode-result') {
         worker.removeEventListener('message', onMessage);
         worker.removeEventListener('error', onErr);
@@ -237,7 +248,7 @@ export function Base64Tool({
       } else if (m.type === 'error') {
         worker.removeEventListener('message', onMessage);
         worker.removeEventListener('error', onErr);
-        setError(m.message);
+        setError(formatComponentWorkerError(language, new Error(m.message)));
         setRunning(false);
         activeJobRef.current = null;
       }
@@ -248,7 +259,7 @@ export function Base64Tool({
       worker.removeEventListener('error', onErr);
       worker.terminate();
       workerRef.current = null;
-      setError(formatFriendlyWorkerError(ev.message || 'Base64 worker error.'));
+      setError(formatComponentWorkerError(language, ev.message || copy.workerFailure));
       setRunning(false);
       activeJobRef.current = null;
     };
@@ -270,7 +281,7 @@ export function Base64Tool({
       setOutputName(`${stripExtension(f.name)}.bin`);
       e.target.value = '';
     } catch (err) {
-      setError(formatFriendlyWorkerError(err));
+      setError(formatComponentWorkerError(language, err));
     }
   };
 
@@ -281,7 +292,7 @@ export function Base64Tool({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError('Clipboard copy failed. Use Download .txt for large outputs.');
+      setError(copy.clipboardFailure);
     }
   };
 
@@ -352,8 +363,8 @@ export function Base64Tool({
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-medium">{limitCheck.message}</p>
-            <p className="text-[11px] opacity-90">{limitCheck.suggestion}</p>
+            <p className="font-medium">{localizedLimit?.message}</p>
+            <p className="text-[11px] opacity-90">{localizedLimit?.suggestion}</p>
           </div>
         </div>
       )}
@@ -628,7 +639,7 @@ export function Base64Tool({
           {previewMime === 'application/pdf' ? (
             <iframe
               src={previewUrl}
-              title="PDF preview"
+              title={tc.preview}
               className="w-full h-72 rounded-lg border border-[var(--color-border)] bg-white"
             />
           ) : (

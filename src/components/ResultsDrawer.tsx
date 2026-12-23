@@ -1,6 +1,7 @@
 import { Download, Eye, FileText, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { OutputFile } from '../engine/types';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
@@ -16,6 +17,8 @@ export function ResultPreviewModal({
   textPreview?: string;
   onClose: () => void;
 }) {
+  const language = useAppStore((s) => s.language);
+  const copy = getComponentCopy(language);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [decodedText, setDecodedText] = useState<string | null>(null);
 
@@ -48,7 +51,7 @@ export function ResultPreviewModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`Preview ${file.name}`}
+      aria-label={copy.previewFile.replace('{filename}', file.name)}
     >
       <div
         className="win-card flex flex-col w-full max-w-4xl h-[84vh] overflow-hidden"
@@ -68,13 +71,13 @@ export function ResultPreviewModal({
               className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download</span>
+              <span>{getTranslations(language).download}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-              aria-label="Close preview"
+              aria-label={getTranslations(language).common.close}
             >
               <X className="w-4 h-4" />
             </button>
@@ -108,7 +111,7 @@ export function ResultPreviewModal({
               <FileText className="w-10 h-10 mx-auto text-[var(--color-primary)]" />
               <p className="mt-3 text-sm font-medium text-[var(--color-text)]">{file.name}</p>
               <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                Binary archive ready to save locally ({formatBytes(file.bytes.byteLength)}).
+                {copy.binaryArchive.replace('{size}', formatBytes(file.bytes.byteLength))}
               </p>
             </div>
           )}
@@ -171,7 +174,7 @@ export function ResultsDrawer() {
                 type="button"
                 onClick={() => setOpen(false)}
                 className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-                aria-label="Close results"
+                aria-label={t.common.close}
               >
                 <X className="w-4 h-4" />
               </button>

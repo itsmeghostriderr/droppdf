@@ -1,6 +1,7 @@
 import { Check, Copy, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { UiLanguage } from '../i18n/translations';
+import { getEncodeText } from './encodeLocalization';
 import {
   explainBase64DecodeSteps,
   explainBase64EncodeSteps,
@@ -9,8 +10,9 @@ import {
 } from './encodeCore';
 import { DATA_URI_GUIDE, DEV_SNIPPETS, LEARN_INTROS } from './encodeSnippets';
 
-function CopyCodeButton({ code }: { code: string }) {
+function CopyCodeButton({ code, language }: { code: string; language: UiLanguage }) {
   const [copied, setCopied] = useState(false);
+  const tx = (source: string) => getEncodeText(language, source);
   return (
     <button
       type="button"
@@ -26,7 +28,7 @@ function CopyCodeButton({ code }: { code: string }) {
       className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
     >
       {copied ? <Check className="w-3 h-3 text-[var(--color-primary)]" /> : <Copy className="w-3 h-3" />}
-      <span>{copied ? 'Copied' : 'Copy'}</span>
+      <span>{copied ? tx('Copied') : tx('Copy')}</span>
     </button>
   );
 }
@@ -38,6 +40,7 @@ export function EncodeLearnView({
   toolId: string;
   language: UiLanguage;
 }) {
+  const tx = (source: string) => getEncodeText(language, source);
   const [algoMode, setAlgoMode] = useState<'encode' | 'decode'>('encode');
   const [algoInput, setAlgoInput] = useState('Drop');
   const [decodeInput, setDecodeInput] = useState('RHJvcA==');
@@ -57,9 +60,9 @@ export function EncodeLearnView({
         String(r.dec).includes(q) ||
         r.hex.toLowerCase().includes(q) ||
         r.display.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q),
+        tx(r.description).toLowerCase().includes(q),
     );
-  }, [asciiTable, asciiQuery]);
+  }, [asciiTable, asciiQuery, language]);
 
   if (toolId === 'learn-what-is') {
     const intro = LEARN_INTROS.whatIs[language];
@@ -71,32 +74,32 @@ export function EncodeLearnView({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4 space-y-1.5">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">~33% size increase</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('~33% size increase')}</h3>
             <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              Every 3 bytes (24 bits) become 4 ASCII characters (6 bits each). A 300 KB image becomes roughly 400 KB of Base64 text.
+              {tx('Every 3 bytes (24 bits) become 4 ASCII characters (6 bits each). A 300 KB image becomes roughly 400 KB of Base64 text.')}
             </p>
           </div>
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4 space-y-1.5">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">Encoding, NOT encryption</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Encoding, NOT encryption')}</h3>
             <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              There is no password or secret key. Never use Base64 to protect sensitive credentials or personal documents.
+              {tx('There is no password or secret key. Never use Base64 to protect sensitive credentials or personal documents.')}
             </p>
           </div>
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-4 space-y-1.5">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">Best real-world uses</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Best real-world uses')}</h3>
             <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              Small logos in HTML/CSS, binary attachments in JSON APIs, MIME email bodies, and inspecting JWT token parts.
+              {tx('Small logos in HTML/CSS, binary attachments in JSON APIs, MIME email bodies, and inspecting JWT token parts.')}
             </p>
           </div>
         </div>
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">Quick size estimator</h3>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Quick size estimator')}</h3>
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="text-[var(--color-text-muted)]">1 KB binary → ~1.33 KB Base64</span>
+            <span className="text-[var(--color-text-muted)]">{tx('1 KB binary → ~1.33 KB Base64')}</span>
             <span className="text-[var(--color-text-muted)]">·</span>
-            <span className="text-[var(--color-text-muted)]">10 MB binary → ~13.33 MB Base64</span>
+            <span className="text-[var(--color-text-muted)]">{tx('10 MB binary → ~13.33 MB Base64')}</span>
             <span className="text-[var(--color-text-muted)]">·</span>
-            <span className="text-[var(--color-text-muted)]">50 MB binary → ~66.67 MB Base64</span>
+            <span className="text-[var(--color-text-muted)]">{tx('50 MB binary → ~66.67 MB Base64')}</span>
           </div>
         </div>
       </div>
@@ -121,7 +124,7 @@ export function EncodeLearnView({
                 : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
             }`}
           >
-            Encoding Algorithm
+            {tx('Encoding Algorithm')}
           </button>
           <button
             type="button"
@@ -132,7 +135,7 @@ export function EncodeLearnView({
                 : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
             }`}
           >
-            Decoding Algorithm
+            {tx('Decoding Algorithm')}
           </button>
         </div>
 
@@ -140,7 +143,7 @@ export function EncodeLearnView({
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
-                Type short text (max 12 bytes shown)
+                {tx('Type short text (max 12 bytes shown)')}
               </label>
               <input
                 type="text"
@@ -156,13 +159,13 @@ export function EncodeLearnView({
                   className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/50 p-4 space-y-2 text-xs font-mono"
                 >
                   <div className="font-sans font-semibold text-[var(--color-text)]">
-                    Group {row.chunkIndex + 1}
+                    {tx('Group')} {row.chunkIndex + 1}
                   </div>
                   <div className="text-[var(--color-text-muted)]">
-                    Chars: {row.chars.join(' | ')} → Bytes: {row.bytes.join(', ')}
+                    {tx('Chars:')} {row.chars.join(' | ')} → {tx('Bytes:')} {row.bytes.join(', ')}
                   </div>
                   <div className="text-[var(--color-text)] break-all">
-                    8-bit: {row.binary8.join(' ')}
+                    {tx('8-bit:')} {row.binary8.join(' ')}
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {row.groups6.map((g, idx) => (
@@ -189,7 +192,7 @@ export function EncodeLearnView({
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
-                Paste Base64 (max 24 chars shown)
+                {tx('Paste Base64 (max 24 chars shown)')}
               </label>
               <input
                 type="text"
@@ -205,12 +208,12 @@ export function EncodeLearnView({
                   className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/50 p-4 space-y-2 text-xs font-mono"
                 >
                   <div className="font-sans font-semibold text-[var(--color-text)]">
-                    Quad {row.chunkIndex + 1}: {row.chars.join(' ')}
+                    {tx('Quad')} {row.chunkIndex + 1}: {row.chars.join(' ')}
                   </div>
                   <div className="text-[var(--color-text-muted)]">
-                    Indices: {row.indices.map((i) => (i < 0 ? '=' : i)).join(', ')}
+                    {tx('Indices:')} {row.indices.map((i) => (i < 0 ? '=' : i)).join(', ')}
                   </div>
-                  <div className="text-[var(--color-text)]">6-bit: {row.binary6.join(' ')}</div>
+                  <div className="text-[var(--color-text)]">{tx('6-bit:')} {row.binary6.join(' ')}</div>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {row.outputBytes.map((b, idx) => (
                       <div
@@ -244,7 +247,7 @@ export function EncodeLearnView({
         </div>
         <div>
           <label className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
-            Type or paste Base64 characters to highlight them below
+            {tx('Type or paste Base64 characters to highlight them below')}
           </label>
           <input
             type="text"
@@ -295,7 +298,7 @@ export function EncodeLearnView({
           type="text"
           value={asciiQuery}
           onChange={(e) => setAsciiQuery(e.target.value)}
-          placeholder="Search decimal, hex, char, or control..."
+          placeholder={tx('Search decimal, hex, char, or control...')}
           className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] pl-9 pr-3 py-2 text-xs text-[var(--color-text)]"
         />
       </div>
@@ -303,11 +306,11 @@ export function EncodeLearnView({
         <table className="w-full text-left text-xs border-collapse">
           <thead className="sticky top-0 bg-[var(--color-surface-muted)] text-[var(--color-text-muted)] border-b border-[var(--color-border)]">
             <tr>
-              <th className="px-3 py-2 font-semibold">Dec</th>
-              <th className="px-3 py-2 font-semibold">Hex</th>
-              <th className="px-3 py-2 font-semibold">Binary</th>
-              <th className="px-3 py-2 font-semibold">Char</th>
-              <th className="px-3 py-2 font-semibold">Description</th>
+              <th className="px-3 py-2 font-semibold">{tx('Dec')}</th>
+              <th className="px-3 py-2 font-semibold">{tx('Hex')}</th>
+              <th className="px-3 py-2 font-semibold">{tx('Binary')}</th>
+              <th className="px-3 py-2 font-semibold">{tx('Char')}</th>
+              <th className="px-3 py-2 font-semibold">{tx('Description')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--color-border)]/70">
@@ -320,7 +323,7 @@ export function EncodeLearnView({
                 <td className="px-3 py-1.5 font-mono tabular-nums">{row.hex}</td>
                 <td className="px-3 py-1.5 font-mono tabular-nums text-[var(--color-text-muted)]">{row.bin}</td>
                 <td className="px-3 py-1.5 font-mono font-bold text-[var(--color-text)]">{row.display}</td>
-                <td className="px-3 py-1.5 text-[var(--color-text-muted)]">{row.description}</td>
+                <td className="px-3 py-1.5 text-[var(--color-text-muted)]">{tx(row.description)}</td>
               </tr>
             ))}
           </tbody>
@@ -330,12 +333,13 @@ export function EncodeLearnView({
   );
 }
 
-export function EncodeDevView({ toolId }: { toolId: string }) {
+export function EncodeDevView({ toolId, language }: { toolId: string; language: UiLanguage }) {
+  const tx = (source: string) => getEncodeText(language, source);
   if (toolId === 'dev-data-uri') {
     return (
       <div className="space-y-5">
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-[var(--color-text)]">Data URI Guide & Common Mistakes</h2>
+          <h2 className="text-xl font-bold text-[var(--color-text)]">{tx('Data URI Guide & Common Mistakes')}</h2>
           <p className="text-sm text-[var(--color-text-muted)]">
             A Data URI embeds a small file directly inside a URL string using the syntax below:
           </p>
@@ -344,7 +348,7 @@ export function EncodeDevView({ toolId }: { toolId: string }) {
           </div>
         </div>
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">Common MIME types</h3>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Common MIME types')}</h3>
           <div className="rounded-xl border border-[var(--color-border)] overflow-hidden">
             <table className="w-full text-left text-xs border-collapse">
               <tbody className="divide-y divide-[var(--color-border)]/70">
@@ -359,7 +363,7 @@ export function EncodeDevView({ toolId }: { toolId: string }) {
           </div>
         </div>
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">Practical size limits</h3>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Practical size limits')}</h3>
           <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--color-text-muted)]">
             {DATA_URI_GUIDE.sizeLimits.map((s) => (
               <li key={s}>{s}</li>
@@ -367,15 +371,15 @@ export function EncodeDevView({ toolId }: { toolId: string }) {
           </ul>
         </div>
         <div className="space-y-2.5">
-          <h3 className="text-sm font-semibold text-[var(--color-text)]">Common mistakes to avoid</h3>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Common mistakes to avoid')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {DATA_URI_GUIDE.mistakes.map((m) => (
               <div
                 key={m.title}
                 className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/50 p-3.5 space-y-1"
               >
-                <div className="text-xs font-semibold text-[var(--color-text)]">{m.title}</div>
-                <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">{m.detail}</p>
+                <div className="text-xs font-semibold text-[var(--color-text)]">{tx(m.title)}</div>
+                  <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">{tx(m.detail)}</p>
               </div>
             ))}
           </div>
@@ -388,8 +392,8 @@ export function EncodeDevView({ toolId }: { toolId: string }) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5">
-        <h2 className="text-xl font-bold text-[var(--color-text)]">{guide.heading}</h2>
-        <p className="text-sm text-[var(--color-text-muted)]">{guide.intro}</p>
+        <h2 className="text-xl font-bold text-[var(--color-text)]">{tx(guide.heading)}</h2>
+        <p className="text-sm text-[var(--color-text-muted)]">{tx(guide.intro)}</p>
       </div>
       <div className="space-y-4">
         {guide.blocks.map((block) => (
@@ -399,10 +403,10 @@ export function EncodeDevView({ toolId }: { toolId: string }) {
           >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 px-4 py-2.5">
               <div>
-                <div className="text-xs font-semibold text-[var(--color-text)]">{block.title}</div>
-                <div className="text-[11px] text-[var(--color-text-muted)]">{block.description}</div>
+                <div className="text-xs font-semibold text-[var(--color-text)]">{tx(block.title)}</div>
+                <div className="text-[11px] text-[var(--color-text-muted)]">{tx(block.description)}</div>
               </div>
-              <CopyCodeButton code={block.code} />
+              <CopyCodeButton code={block.code} language={language} />
             </div>
             <pre className="overflow-x-auto p-4 text-xs font-mono leading-relaxed text-[var(--color-text)]">
               {block.code}

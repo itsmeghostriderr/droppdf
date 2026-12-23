@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { OnboardingTooltip } from './components/OnboardingTooltip';
 import { OfflineStatusNotice, PWAInstallButton, PWAUpdateNotice } from './components/PWAInstallButton';
 import { SiteFooter } from './components/SiteFooter';
-import { SupportButton, SupportModal } from './components/SupportModal';
+import { SupportButton } from './components/SupportButton';
 import { DEFAULT_RING_SETTINGS, toRingToolDefinition } from './config/ringSettings';
 import {
   getEncodeRouteBySlug,
@@ -84,6 +84,9 @@ const LazyResultsDrawer = lazy(() =>
 const LazyFirstRunAutostartDialog = lazy(() =>
   import('./components/FirstRunAutostartDialog').then((m) => ({ default: m.FirstRunAutostartDialog })),
 );
+const LazySupportModal = lazy(() =>
+  import('./components/SupportModal').then((m) => ({ default: m.SupportModal })),
+);
 const LazyEncodeExternalDialog = lazy(() =>
   import('./encode/EncodeExternalDialog').then((m) => ({ default: m.EncodeExternalDialog })),
 );
@@ -152,9 +155,10 @@ function resolveRoute(pathname: string): ResolvedRoute {
 }
 
 function RouteFallback({ label }: { label?: string }) {
+  const language = useAppStore((state) => state.language);
   return (
     <div className="min-h-[60vh] flex items-center justify-center text-sm text-[var(--color-text-muted)]">
-      {label || 'Loading local workspace...'}
+      {label || getTranslations(language).common.loadingWorkspace}
     </div>
   );
 }
@@ -174,6 +178,7 @@ export default function App() {
   const setResultsOpen = useAppStore((s) => s.setResultsOpen);
   const resultsOpen = useAppStore((s) => s.resultsOpen);
   const ringOpen = useAppStore((s) => s.ring.open);
+  const supportOpen = useAppStore((s) => s.supportOpen);
   const setOnboardingStep = useAppStore((s) => s.setOnboardingStep);
   const resultsCount = useAppStore((s) => s.results.length);
 
@@ -288,6 +293,7 @@ export default function App() {
   // Update per-page SEO head tags
   useEffect(() => {
     if (isOverlayWindow) return;
+    let active = true;
     switch (route.kind) {
       case 'home':
         applyPageMeta({
@@ -377,11 +383,23 @@ export default function App() {
       case 'encode': {
         const sub = route.slug ? getEncodeRouteBySlug(route.slug) : undefined;
         applyPageMeta({
-          title: sub ? sub.title : t.meta.encodeTitle,
-          description: sub ? sub.description : t.meta.encodeDesc,
+          title: sub ? `${sub.title} | DropPDF` : t.meta.encodeTitle,
+          description: sub?.description ?? t.meta.encodeDesc,
           path: sub ? sub.path : PAGE_ROUTES.encode.path,
           canonicalUrl: encodeUrl(sub?.slug),
         });
+        if (sub && language !== 'en') {
+          void import('./encode/encodeLocalization').then(({ getEncodeTranslations }) => {
+            if (!active) return;
+            const localizedSub = getEncodeTranslations(language).tools[sub.id];
+            applyPageMeta({
+              title: `${localizedSub.title} | DropPDF`,
+              description: localizedSub.summary,
+              path: sub.path,
+              canonicalUrl: encodeUrl(sub.slug),
+            });
+          });
+        }
         break;
       }
       case 'app': {
@@ -418,6 +436,9 @@ export default function App() {
         });
         break;
     }
+    return () => {
+      active = false;
+    };
   }, [route, isOverlayWindow, t, language]);
 
   // Sync light/dark theme class on <html>
@@ -969,7 +990,11 @@ export default function App() {
           <LazySettingsModal onOpenDocs={() => navigateTo('/docs')} />
         </Suspense>
       )}
-      <SupportModal />
+      {supportOpen && (
+        <Suspense fallback={null}>
+          <LazySupportModal />
+        </Suspense>
+      )}
       {showFirstRunAutostart && (
         <Suspense fallback={null}>
           <LazyFirstRunAutostartDialog

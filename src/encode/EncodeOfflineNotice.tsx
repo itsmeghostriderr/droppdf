@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Copy, ExternalLink, RefreshCw, WifiOff } from 'lucide
 import { useEffect, useState } from 'react';
 import { encodeUrl } from '../config/site';
 import { getTranslations } from '../i18n/translations';
+import { getEncodeText } from './encodeLocalization';
 import { useAppStore } from '../store/useAppStore';
 
 export function EncodeOfflineNotice({
@@ -15,6 +16,7 @@ export function EncodeOfflineNotice({
 }) {
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).encode;
+  const tx = (source: string) => getEncodeText(language, source);
   const [copied, setCopied] = useState(false);
   const absoluteEncodeUrl = encodeUrl(slug);
 
@@ -75,7 +77,7 @@ export function EncodeOfflineNotice({
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied' : t.copyLink}</span>
+            <span>{copied ? tx('Copied') : t.copyLink}</span>
           </button>
           <button
             type="button"

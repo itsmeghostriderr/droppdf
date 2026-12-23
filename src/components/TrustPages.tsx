@@ -10,10 +10,12 @@ import {
 } from '../config/support';
 import { CREATOR_URL } from '../config/site';
 import { TOOL_COUNT } from '../engine/toolsCatalog';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
-import { SupportButton, SupportMethodsPanel } from './SupportModal';
+import { SupportMethodsPanel } from './SupportModal';
+import { SupportButton } from './SupportButton';
 
 export interface TrustPageProps {
   onNavigate: (path: string) => void;
@@ -128,6 +130,7 @@ function TrustPageLayout({
 
 export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
+  const copy = getComponentCopy(language);
   const t = getTranslations(language).privacyPage;
   const emailReady = isEmailConfigured();
 
@@ -184,9 +187,9 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       )}
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Contact</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.contactHeading}</h2>
         <p>
-          Questions about this policy?{' '}
+          {copy.privacyQuestion}{' '}
           {emailReady ? (
             <a
               href={buildContactMailto()}
@@ -196,7 +199,7 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
             </a>
           ) : (
             <span>
-              Visit the{' '}
+              {copy.visitThe}{' '}
               <a
                 href="/contact"
                 onClick={(e) => {
@@ -205,9 +208,9 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
                 }}
                 className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
               >
-                Contact page
+                {copy.contactPage}
               </a>{' '}
-              once the public contact address is configured.
+              {copy.onceConfigured}
             </span>
           )}
         </p>
@@ -218,6 +221,7 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
+  const copy = getComponentCopy(language);
   const t = getTranslations(language).termsPage;
 
   return (
@@ -228,30 +232,30 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       onOpenEncode={onOpenEncode}
     >
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Provided &ldquo;as is&rdquo;, without warranty</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.providedAsIs}</h2>
         <p>
-          DropPDF is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without warranties of any kind, whether express or implied. While every tool is built with care, software can have bugs, browser memory limits, or layout quirks on unusual documents.
+          {copy.providedAsIsBody}
         </p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Keep your own backups</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.keepBackups}</h2>
         <p>
-          DropPDF always creates new output copies instead of overwriting originals, but you remain responsible for keeping backups of important documents and verifying processed outputs—especially before deleting originals, printing, or submitting official forms.
+          {copy.keepBackupsBody}
         </p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Signatures are visual only</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.visualSignatures}</h2>
         <p>
-          The Sign &amp; Annotate tool places a visual image of a handwritten signature, text, or highlight onto a PDF page. It does <strong>not</strong> create a cryptographic, certificate-backed, or legally certified digital signature. Check with the recipient whenever a certified e-signature is required.
+          {copy.visualSignaturesBody}
         </p>
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">Your responsibility &amp; acceptable use</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.acceptableUse}</h2>
         <p>
-          Only process files you have the right to edit, convert, decrypt, or share. The Unlock PDF tool only removes passwords that you already supply—it never cracks or bypasses unknown passwords.
+          {copy.acceptableUseBody}
         </p>
       </section>
 
@@ -277,9 +281,9 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
       {isEmailConfigured() && (
         <section className="win-card p-6 space-y-2.5">
-          <h2 className="text-lg font-semibold text-[var(--color-text)]">Questions</h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.termsQuestionHeading}</h2>
           <p>
-            Questions about these terms? Email{' '}
+            {copy.termsQuestion}{' '}
             <a
               href={buildContactMailto()}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
@@ -296,6 +300,7 @@ export function TermsPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
+  const copy = getComponentCopy(language);
   const t = getTranslations(language).aboutPage;
 
   return (
@@ -323,9 +328,9 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
       <section className="win-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-base font-semibold text-[var(--color-text)]">Keep DropPDF free</h2>
+          <h2 className="text-base font-semibold text-[var(--color-text)]">{copy.keepFree}</h2>
           <p className="text-xs text-[var(--color-text-muted)]">
-            No account, no subscription, no pressure.
+            {copy.noPressure}
           </p>
         </div>
         <SupportButton variant="primary" />
@@ -333,9 +338,9 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
       {isEmailConfigured() && (
         <section className="win-card p-6 space-y-2">
-          <h2 className="text-base font-semibold text-[var(--color-text)]">Contact</h2>
+          <h2 className="text-base font-semibold text-[var(--color-text)]">{copy.contactHeading}</h2>
           <p className="text-xs sm:text-sm text-[var(--color-text-muted)]">
-            Questions, feedback, or bug reports? Email{' '}
+            {copy.contactIntro}{' '}
             <a
               href={buildContactMailto()}
               className="font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4"
@@ -352,6 +357,7 @@ export function AboutPage({ onNavigate, onOpenEncode }: TrustPageProps) {
 
 export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const language = useAppStore((s) => s.language);
+  const copy = getComponentCopy(language);
   const t = getTranslations(language).contactPage;
   const emailReady = isEmailConfigured();
   const hasDonations = hasAnyDonationMethod();
@@ -430,7 +436,7 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
           <SupportMethodsPanel compact />
         ) : (
           <p className="text-xs text-[var(--color-text-muted)]">
-            Optional support methods are currently being finalized. Thank you for using DropPDF.
+            {copy.supportMethodsFinalizing}
           </p>
         )}
       </section>

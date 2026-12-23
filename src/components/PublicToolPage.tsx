@@ -6,6 +6,7 @@ import {
   getToolLimitGuidance,
   getToolPageContent,
   getToolPageLocalizedHeader,
+  PUBLIC_TOOL_PAGE_UI,
 } from '../content/toolPages';
 import { isTauriRuntime } from '../engine/native';
 import { getTranslations } from '../i18n/translations';
@@ -42,14 +43,15 @@ export function PublicToolPage({
     }
   }, [routeEntry.id, activeToolId, openTool]);
 
-  const content = getToolPageContent(routeEntry.id);
+  const content = getToolPageContent(routeEntry.id, language);
   const workflowSteps =
     content.howTo.length === 4
       ? [content.howTo[0], content.howTo[1], `${content.howTo[2]} ${content.howTo[3]}`]
       : content.howTo;
   const localizedHeader = getToolPageLocalizedHeader(routeEntry.id, language, routeEntry.h1);
   const acceptedTypes = formatAcceptedTypes(routeEntry.id);
-  const limits = getToolLimitGuidance(routeEntry.id);
+  const limits = getToolLimitGuidance(routeEntry.id, language);
+  const publicUi = PUBLIC_TOOL_PAGE_UI[language] ?? PUBLIC_TOOL_PAGE_UI.en;
 
   const related = TOOL_ROUTES.filter(
     (r) => r.category === routeEntry.category && r.id !== routeEntry.id,
@@ -112,7 +114,7 @@ export function PublicToolPage({
           <Suspense
             fallback={
               <div className="win-card p-8 text-center text-sm text-[var(--color-text-muted)]">
-                Loading {routeEntry.name}...
+                {publicUi.fallbackLoading} {t.tools[routeEntry.id].name}...
               </div>
             }
           >
@@ -162,7 +164,7 @@ export function PublicToolPage({
             {t.toolPage.limitsTitle}
           </h2>
           <p className="text-sm text-[var(--color-text)] font-medium">
-            {limits.summary || 'Threshold guidance scales with your device memory.'}
+            {limits.summary || publicUi.fallbackThreshold}
           </p>
           <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
             {content.limitsNote}
@@ -172,7 +174,7 @@ export function PublicToolPage({
             href="/docs#important"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 pt-1"
           >
-            <span>See full file limits table in Docs</span>
+            <span>{publicUi.docsLimits}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </section>
@@ -204,7 +206,7 @@ export function PublicToolPage({
                 {t.toolPage.ringPromoTitle}
               </h2>
               <p className="text-sm text-[var(--color-text-muted)]">
-                Work right from Explorer with zero uploads and instant local saving beside the original file. Press <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">Ctrl+Shift+D</kbd> to open the Ring and keys <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">8</kbd> to jump between ring tools.
+                {publicUi.ringBody} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">Ctrl+Shift+D</kbd> {language === 'en' ? 'to open the Ring and keys' : language === 'hi' ? 'से रिंग खोलें और' : language === 'zh' ? '打开工具环，按数字键' : language === 'es' ? 'para abrir el anillo y las teclas' : language === 'fr' ? 'pour ouvrir l’anneau et les touches' : 'لفتح الحلقة ومفاتيح'} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">8</kbd> {language === 'en' ? 'to jump between ring tools.' : language === 'hi' ? 'टूल बदलने के लिए इस्तेमाल करें।' : language === 'zh' ? '切换工具环中的工具。' : language === 'es' ? 'para cambiar entre herramientas.' : language === 'fr' ? 'pour changer d’outil.' : 'للتنقل بين أدوات الحلقة.'}
               </p>
               <a
                 href="/download"
@@ -214,7 +216,7 @@ export function PublicToolPage({
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 pt-1"
               >
-                <span>See Windows &amp; Linux installers</span>
+                <span>{publicUi.ringInstallers}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -241,7 +243,7 @@ export function PublicToolPage({
                   }}
                   className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)]"
                 >
-                  {item.name}
+                  {t.tools[item.id].name}
                 </a>
               ))}
             </div>

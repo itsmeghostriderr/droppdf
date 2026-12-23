@@ -109,6 +109,7 @@ export const LEGACY_SETTINGS_STORAGE_KEYS = [
 const NON_SETTING_STORAGE_KEYS = {
   onboarded: 'droppdf.onboarded',
   ocrPacks: 'droppdf.ocrPacks',
+  desktopLanguage: 'droppdf.desktop.language',
 };
 
 export function purgeLegacySettingsStorage(): void {
@@ -160,6 +161,25 @@ function readInitialOcrPacks(): Record<'eng' | 'hin' | 'guj', boolean> {
     // ignore
   }
   return { eng: false, hin: false, guj: false };
+}
+
+function readDesktopLanguage(): UiLanguage {
+  if (typeof window === 'undefined' || !isTauriRuntime()) return DEFAULT_LANGUAGE;
+  try {
+    const language = window.localStorage.getItem(NON_SETTING_STORAGE_KEYS.desktopLanguage);
+    return isUiLanguage(language) ? language : DEFAULT_LANGUAGE;
+  } catch {
+    return DEFAULT_LANGUAGE;
+  }
+}
+
+function persistDesktopLanguage(language: UiLanguage): void {
+  if (typeof window === 'undefined' || !isTauriRuntime()) return;
+  try {
+    window.localStorage.setItem(NON_SETTING_STORAGE_KEYS.desktopLanguage, language);
+  } catch (error) {
+    console.error('Unable to persist desktop language preference.', error);
+  }
 }
 
 // Immediately purge any legacy setting keys on module load in browser.
@@ -218,8 +238,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   hydrateSettingsFromServer: async () => {
     purgeLegacySettingsStorage();
-    if (typeof window === 'undefined' || isTauriRuntime()) {
+    if (typeof window === 'undefined') {
       set({ settingsHydrated: true });
+      return;
+    }
+    if (isTauriRuntime()) {
+      const language = readDesktopLanguage();
+      await loadLanguagePack(language);
+      set({ language, settingsHydrated: true });
       return;
     }
     try {
@@ -253,6 +279,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (result.ok) {
       const applied = result.settings ?? clean;
       await loadLanguagePack(applied.language);
+      persistDesktopLanguage(applied.language);
       set({
         themeMode: applied.themeMode,
         language: applied.language,
@@ -292,7 +319,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ language });
       });
     }
-    void postSettingsToWorker(next);
+    if (isTauriRuntime()) {
+      persistDesktopLanguage(language);
+    } else {
+      void postSettingsToWorker(next);
+    }
   },
 
   setAutoDownload: (autoDownload) => {

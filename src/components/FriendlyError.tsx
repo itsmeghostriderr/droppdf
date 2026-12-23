@@ -1,6 +1,8 @@
 import { AlertCircle, ArrowRight, FileWarning, Lock } from 'lucide-react';
 import { isOutOfMemoryError } from '../config/fileLimits';
 import type { ToolId } from '../engine/types';
+import { getComponentCopy } from '../i18n/componentCopy';
+import { useAppStore } from '../store/useAppStore';
 
 export type FriendlyErrorKind =
   | 'wrong_type'
@@ -23,9 +25,10 @@ export interface ClassifiedToolError {
   };
 }
 
-export function classifyToolError(rawError: unknown): ClassifiedToolError {
+export function classifyToolError(rawError: unknown, language: Parameters<typeof getComponentCopy>[0] = 'en'): ClassifiedToolError {
   const raw = rawError instanceof Error ? rawError.message : String(rawError ?? '').trim();
   const lower = raw.toLowerCase();
+  const copy = getComponentCopy(language);
 
   // 1) Empty file (0 bytes)
   if (
@@ -36,9 +39,9 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'empty_file',
-      title: 'This file is empty',
-      message: 'The selected file has no content (0 bytes) to process.',
-      nextStep: 'Check that the download or export finished saving, then pick a non-empty copy.',
+      title: copy.emptyTitle,
+      message: copy.emptyMessage,
+      nextStep: copy.emptyNext,
     };
   }
 
@@ -55,12 +58,12 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'password_protected',
-      title: 'This PDF is locked with a password',
-      message: 'Protected PDFs cannot be modified or converted until the opening password is removed.',
-      nextStep: 'Open Remove Password, enter the password you already know, and save an unlocked copy first.',
+      title: copy.lockedTitle,
+      message: copy.lockedMessage,
+      nextStep: copy.lockedNext,
       action: {
         kind: 'unlock',
-        label: 'Open Remove Password',
+        label: copy.openRemovePassword,
         href: '/tools/unlock-pdf',
       },
     };
@@ -76,12 +79,12 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'too_large',
-      title: 'File is too large for browser memory',
-      message: 'Your browser ran low on memory or hit the safety limit for this tool.',
-      nextStep: 'Close other heavy tabs, split the PDF into smaller sections first, or check the file limits guide.',
+      title: copy.largeTitle,
+      message: copy.largeMessage,
+      nextStep: copy.largeNext,
       action: {
         kind: 'limits',
-        label: 'See file size limits',
+        label: copy.fileLimits,
         href: '/docs#important',
       },
     };
@@ -99,9 +102,9 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'unsupported_image',
-      title: 'Unsupported image format',
-      message: 'This browser cannot read the format of that image (common with HEIC/HEIF photos outside Safari).',
-      nextStep: 'Export or save the image as PNG, JPG, or WebP, then try adding it again.',
+      title: copy.unsupportedImageTitle,
+      message: copy.unsupportedImageMessage,
+      nextStep: copy.unsupportedImageNext,
     };
   }
 
@@ -116,9 +119,9 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'wrong_type',
-      title: 'Wrong file type for this tool',
-      message: raw || 'The selected file does not match the formats accepted by this tool.',
-      nextStep: 'Check the Accepted formats listed above the drop zone and choose a matching file.',
+      title: copy.wrongTypeTitle,
+      message: raw || copy.wrongTypeMessage,
+      nextStep: copy.wrongTypeNext,
     };
   }
 
@@ -136,17 +139,17 @@ export function classifyToolError(rawError: unknown): ClassifiedToolError {
   ) {
     return {
       kind: 'corrupted_pdf',
-      title: 'This PDF looks damaged or unreadable',
-      message: 'The PDF structure could not be read cleanly in the browser.',
-      nextStep: 'Try re-downloading the file, or open it in your browser and choose Print → Save as PDF to create a clean copy.',
+      title: copy.corruptedTitle,
+      message: copy.corruptedMessage,
+      nextStep: copy.corruptedNext,
     };
   }
 
   return {
     kind: 'generic',
-    title: 'Could not complete this step',
-    message: raw || 'An unexpected local processing error occurred.',
-    nextStep: 'Check that the file opens normally, close extra tabs if it is large, and try again.',
+    title: copy.genericErrorTitle,
+    message: raw || copy.genericErrorMessage,
+    nextStep: copy.genericErrorNext,
   };
 }
 
@@ -158,7 +161,9 @@ export interface FriendlyErrorProps {
 
 export function FriendlyError({ error, onOpenTool, onDismiss }: FriendlyErrorProps) {
   if (!error) return null;
-  const info = classifyToolError(error);
+  const language = useAppStore((state) => state.language);
+  const copy = getComponentCopy(language);
+  const info = classifyToolError(error, language);
 
   const Icon =
     info.kind === 'password_protected'
@@ -183,7 +188,7 @@ export function FriendlyError({ error, onOpenTool, onDismiss }: FriendlyErrorPro
               {info.message}
             </p>
             <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              <strong className="text-[var(--color-text)]">What to do next:</strong> {info.nextStep}
+              <strong className="text-[var(--color-text)]">{copy.whatToDoNext}</strong> {info.nextStep}
             </p>
           </div>
         </div>
@@ -191,10 +196,10 @@ export function FriendlyError({ error, onOpenTool, onDismiss }: FriendlyErrorPro
           <button
             type="button"
             onClick={onDismiss}
-            aria-label="Dismiss error"
+            aria-label={copy.dismissError}
             className="text-xs font-medium text-red-700 dark:text-red-300 hover:underline shrink-0 cursor-pointer"
           >
-            Close
+            {copy.close}
           </button>
         )}
       </div>

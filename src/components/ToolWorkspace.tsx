@@ -13,7 +13,6 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   checkFileLimits,
-  formatFriendlyWorkerError,
   isOutOfMemoryError,
 } from '../config/fileLimits';
 import { getPdfEngine } from '../engine';
@@ -33,6 +32,11 @@ import type {
   TargetImageFormat,
   WatermarkPosition,
 } from '../engine/types';
+import {
+  formatComponentFileLimit,
+  formatComponentWorkerError,
+  getComponentCopy,
+} from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
@@ -73,6 +77,7 @@ export function ToolWorkspace() {
   const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language);
+  const copy = getComponentCopy(language);
 
   const wsCurrentPdf = useWorkspaceStore((s) => s.currentPdf);
   const wsCurrentPdfs = useWorkspaceStore((s) => s.currentPdfs);
@@ -437,6 +442,10 @@ export function ToolWorkspace() {
       isTauri: isTauriRuntime(),
     });
   }, [activeToolId, stagedFiles, stagedImageDims, stagedPageCount, pdfToImgDpi, ocrLang]);
+  const localizedLimit =
+    limitCheck && activeToolId
+      ? formatComponentFileLimit(language, activeToolId, limitCheck)
+      : null;
 
   const limitSignature = useMemo(() => {
     if (!activeToolId || !limitCheck) return '';
@@ -824,15 +833,15 @@ export function ToolWorkspace() {
   const handleRun = async () => {
     if (runLockRef.current) return;
     if (stagedFiles.length === 0) {
-      setError('Drop or select at least one file first.');
+      setError(copy.selectFile);
       return;
     }
     if (stagedFiles.some((f) => f.bytes.byteLength === 0)) {
-      setError('This file is empty (0 bytes).');
+      setError(copy.emptyFile);
       return;
     }
     if (limitCheck?.level === 'hard') {
-      setError(`${limitCheck.message} ${limitCheck.suggestion}`);
+      setError(`${localizedLimit?.message ?? ''} ${localizedLimit?.suggestion ?? ''}`.trim());
       return;
     }
     if (limitCheck?.level === 'strong' && acceptedStrongSig !== limitSignature) {
@@ -856,8 +865,8 @@ export function ToolWorkspace() {
       if (tool.id === 'merge') {
         finalResult = await engine.merge(stagedFiles, {}, {
           signal: controller.signal,
-          onProgress: (percent, message) =>
-            setJob({ percent, message: message || t.processing }),
+          onProgress: (percent) =>
+            setJob({ percent, message: t.processing }),
         });
       } else if (tool.id === 'imagesToPdf') {
         finalResult = await engine.imagesToPdf(
@@ -865,15 +874,15 @@ export function ToolWorkspace() {
           { pageSize: imgPageSize, orientation: imgOrientation, marginPt: imgMargin },
           {
             signal: controller.signal,
-            onProgress: (percent, message) =>
-              setJob({ percent, message: message || t.processing }),
+            onProgress: (percent) =>
+              setJob({ percent, message: t.processing }),
           },
         );
       } else if (stagedFiles.length === 1) {
         finalResult = await runSingleFile(stagedFiles[0], {
           signal: controller.signal,
-          onProgress: (percent, message) =>
-            setJob({ percent, message: message || t.processing }),
+          onProgress: (percent) =>
+            setJob({ percent, message: t.processing }),
         });
       } else {
         // Batch execution across multiple files
@@ -886,9 +895,15 @@ export function ToolWorkspace() {
           const f = stagedFiles[i];
           const res = await runSingleFile(f, {
             signal: controller.signal,
-            onProgress: (percent, message) => {
+            onProgress: (percent) => {
               const overall = Math.round(((i + percent / 100) / stagedFiles.length) * 100);
-              setJob({ percent: overall, message: `[${i + 1}/${stagedFiles.length}] ${message || f.name}` });
+              setJob({
+                percent: overall,
+                message: copy.fileProgress
+                  .replace('{index}', String(i + 1))
+                  .replace('{total}', String(stagedFiles.length))
+                  .replace('{status}', t.processing),
+              });
             },
           });
           allFiles.push(...res.files);
@@ -925,11 +940,11 @@ export function ToolWorkspace() {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        setError('Operation cancelled. No files were modified.');
+        setError(copy.cancelledNoFiles);
       } else if (isOutOfMemoryError(err)) {
         setError(t.fileLimits.oomFallback);
       } else {
-        setError(formatFriendlyWorkerError(err));
+        setError(formatComponentWorkerError(language, err));
       }
     } finally {
       runLockRef.current = false;
@@ -1973,8 +1988,8 @@ export function ToolWorkspace() {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <div className="space-y-1">
-                <p className="font-medium leading-relaxed">{limitCheck.message}</p>
-                <p className="text-[11px] opacity-90">{limitCheck.suggestion}</p>
+                <p className="font-medium leading-relaxed">{localizedLimit?.message}</p>
+                <p className="text-[11px] opacity-90">{localizedLimit?.suggestion}</p>
               </div>
             </div>
           )}
@@ -1987,7 +2002,7 @@ export function ToolWorkspace() {
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-2">
                 <p className="font-semibold">{t.fileLimits.hardTitle}</p>
-                <p className="leading-relaxed">{limitCheck.message}</p>
+                <p className="leading-relaxed">{localizedLimit?.message}</p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -2303,10 +2318,10 @@ export function ToolWorkspace() {
                   {t.fileLimits.strongTitle}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  {limitCheck.message}
+                  {localizedLimit?.message}
                 </p>
                 <p className="mt-2 text-xs text-[var(--color-text)]">
-                  {limitCheck.suggestion}
+                  {localizedLimit?.suggestion}
                 </p>
               </div>
             </div>

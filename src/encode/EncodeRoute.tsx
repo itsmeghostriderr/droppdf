@@ -1,6 +1,8 @@
 import React, { Component, lazy, Suspense, useCallback, useState } from 'react';
 import { isEncodeOffline } from './encodeCore';
 import { EncodeOfflineNotice } from './EncodeOfflineNotice';
+import { getTranslations } from '../i18n/translations';
+import { useAppStore } from '../store/useAppStore';
 
 const LazyEncodePage = lazy(() =>
   import('./EncodePage').then((m) => ({ default: m.EncodePage })),
@@ -33,6 +35,8 @@ export function EncodeRoute({
   onBackToApp: () => void;
   initialSlug?: string;
 }) {
+  const language = useAppStore((s) => s.language);
+  const loadingText = getTranslations(language).common.loadingWorkspace;
   const [chunkFailed, setChunkFailed] = useState(false);
   const [attemptKey, setAttemptKey] = useState(0);
 
@@ -59,7 +63,7 @@ export function EncodeRoute({
       <Suspense
         fallback={
           <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] text-sm text-[var(--color-text-muted)]">
-            Loading Encode toolkit...
+            {loadingText}
           </div>
         }
       >

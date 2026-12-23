@@ -12,6 +12,8 @@ import {
   verifySettingsToken,
   type UserSettings,
 } from '../worker/index';
+import { loadLanguagePack } from '../src/i18n/translations';
+import { useAppStore } from '../src/store/useAppStore';
 
 const TEST_SECRET = 'test-secret-for-unit-tests-at-least-32-chars!!';
 
@@ -171,4 +173,35 @@ test('useAppStore never writes user settings to localStorage and purges legacy k
   assert.equal(storeSource.includes("localStorage.setItem('droppdf.autoUseResultAsCurrent'"), false);
   assert.ok(storeSource.includes('purgeLegacySettingsStorage'));
   assert.ok(storeSource.includes('/api/settings'));
+});
+
+test('desktop language preference persists locally and hydrates on startup', async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const values = new Map<string, string>([['droppdf.desktop.language', 'fr']]);
+  const localStorage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      __TAURI_INTERNALS__: { invoke: async () => undefined },
+      localStorage,
+    },
+  });
+
+  try {
+    useAppStore.setState({ language: 'en', settingsHydrated: false });
+    await useAppStore.getState().hydrateSettingsFromServer();
+    assert.equal(useAppStore.getState().language, 'fr');
+
+    await loadLanguagePack('ar');
+    useAppStore.getState().setLanguage('ar');
+    assert.equal(values.get('droppdf.desktop.language'), 'ar');
+    assert.equal(useAppStore.getState().language, 'ar');
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
 });

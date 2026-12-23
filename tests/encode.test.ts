@@ -31,6 +31,10 @@ import {
   validateBase64,
 } from '../src/encode/encodeCore';
 import { TOOL_COUNT, TOOLS_CATALOG } from '../src/engine/toolsCatalog';
+import { ENCODE_SUBTOOL_ROUTES } from '../src/config/routes';
+import { ENCODE_SUBTOOLS } from '../src/encode/encodeCatalog';
+import { getEncodeText, getEncodeTranslations } from '../src/encode/encodeLocalization';
+import { LANGUAGE_LIST } from '../src/i18n/languages';
 
 test('main offline catalog keeps exactly 22 tools with no base64 entry', () => {
   assert.equal(TOOL_COUNT, 22);
@@ -39,6 +43,47 @@ test('main offline catalog keeps exactly 22 tools with no base64 entry', () => {
     TOOLS_CATALOG.some((t) => (t.id as string) === 'base64'),
     false,
   );
+});
+
+test('all 41 Encode routes have complete localized names, summaries, use cases, and groups', () => {
+  assert.equal(ENCODE_SUBTOOLS.length, 41);
+  assert.equal(ENCODE_SUBTOOL_ROUTES.length, ENCODE_SUBTOOLS.length);
+  for (const language of LANGUAGE_LIST.map((entry) => entry.code)) {
+    const localized = getEncodeTranslations(language);
+    for (const route of ENCODE_SUBTOOL_ROUTES) {
+      const source = ENCODE_SUBTOOLS.find((tool) => tool.id === route.slug);
+      const translated = localized.tools[route.slug];
+      assert.ok(source && translated, `${language}: missing ${route.slug}`);
+      assert.ok(translated.title.trim(), `${language}: missing ${route.slug} title`);
+      assert.ok(translated.summary.trim(), `${language}: missing ${route.slug} summary`);
+      assert.ok(translated.useCase.trim(), `${language}: missing ${route.slug} use case`);
+      assert.ok(localized.groups[source.group].trim(), `${language}: missing ${source.group} group`);
+      if (language !== 'en') {
+        assert.notEqual(translated.summary, source.summary, `${language}: untranslated ${route.slug} summary`);
+        assert.notEqual(translated.useCase, source.useCase, `${language}: untranslated ${route.slug} use case`);
+        assert.doesNotMatch(`${translated.title} ${translated.summary} ${translated.useCase}`, /Gujarati|ગુજરાતી/i);
+      }
+    }
+  }
+});
+
+test('Encode interface strings are translated in every supported non-English locale', () => {
+  for (const language of LANGUAGE_LIST.map((entry) => entry.code).filter((code) => code !== 'en')) {
+    for (const source of [
+      'Offline',
+      'Filter Encode tools',
+      'Choose file',
+      'Processing...',
+      'No operations yet in this tab.',
+      'Response headers',
+      'Data URI Guide & Common Mistakes',
+      'Every 3 bytes (24 bits) become 4 ASCII characters (6 bits each). A 300 KB image becomes roughly 400 KB of Base64 text.',
+      'Illegal character "$" (U+0024) at position 3 (line 1, col 4).',
+      'Decoded 12 bytes as UTF-8.',
+    ]) {
+      assert.notEqual(getEncodeText(language, source), source, `${language}: untranslated "${source}"`);
+    }
+  }
 });
 
 test('validateBase64 reports illegal char & position, padding, length mod 4, url-safe mix, whitespace, and byte length', () => {

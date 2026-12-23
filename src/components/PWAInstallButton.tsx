@@ -1,8 +1,12 @@
 import { Download, RefreshCw, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { getTranslations } from '../i18n/translations';
+import { useAppStore } from '../store/useAppStore';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
-export function PWAInstallButton({ label = 'Install App' }: { label?: string }) {
+export function PWAInstallButton({ label }: { label?: string }) {
+  const language = useAppStore((state) => state.language);
+  const t = getTranslations(language);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -13,11 +17,11 @@ export function PWAInstallButton({ label = 'Install App' }: { label?: string }) 
       <button
         type="button"
         onClick={install}
-        title="Adds DropPDF to your home screen or desktop so it opens in its own window and works offline."
+        title={t.pwa.installExplain}
         className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{label}</span>
+        <span>{label ?? t.installApp}</span>
       </button>
     );
   }
@@ -28,7 +32,7 @@ export function PWAInstallButton({ label = 'Install App' }: { label?: string }) 
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          title="Adds DropPDF to your Home Screen so it opens like an app and works offline."
+          title={t.common.pwaIosDescription}
           className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -39,21 +43,21 @@ export function PWAInstallButton({ label = 'Install App' }: { label?: string }) 
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="win-card w-full max-w-sm p-6">
               <h3 className="text-base font-semibold text-[var(--color-text)]">
-                Install DropPDF on iPhone / iPad
+                {t.common.pwaIosTitle}
               </h3>
               <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed">
-                Installing adds an icon to your Home Screen so DropPDF opens in its own window without browser bars and works offline.
+                {t.common.pwaIosDescription}
               </p>
               <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed">
-                1. Tap the <strong>Share</strong> icon in Safari.<br />
-                2. Scroll down and tap <strong>Add to Home Screen</strong>.
+                {t.common.iosShare}<br />
+                {t.common.iosAddHome}
               </p>
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
                 className="mt-5 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2.5 text-sm font-medium text-white hover:brightness-110 transition-colors cursor-pointer"
               >
-                Close
+                {t.common.close}
               </button>
             </div>
           </div>
@@ -67,6 +71,7 @@ export function PWAInstallButton({ label = 'Install App' }: { label?: string }) 
 
 export function OfflineStatusNotice() {
   const isOnline = useOnlineStatus();
+  const language = useAppStore((state) => state.language);
   if (isOnline) return null;
 
   return (
@@ -75,21 +80,25 @@ export function OfflineStatusNotice() {
       className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] shadow-md"
     >
       <WifiOff className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-      <span>Offline — Cached local tools ready</span>
+      <span>{getTranslations(language).common.readyOffline}</span>
     </div>
   );
 }
 
 export function PWAUpdateNotice({
   waitingWorkerOverride,
-  message = 'A new version is ready, refresh',
-  refreshLabel = 'Refresh',
+  message,
+  refreshLabel,
 }: {
   waitingWorkerOverride?: boolean;
   message?: string;
   refreshLabel?: string;
 }) {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const language = useAppStore((state) => state.language);
+  const t = getTranslations(language).pwa;
+  const displayMessage = message ?? t.updateReady;
+  const displayRefreshLabel = refreshLabel ?? t.refresh;
   const show = waitingWorkerOverride ?? Boolean(waitingWorker);
 
   useEffect(() => {
@@ -146,14 +155,14 @@ export function PWAUpdateNotice({
       aria-live="polite"
       className="fixed bottom-4 right-4 z-50 flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-primary)]/50 bg-[var(--color-surface)] px-4 py-3 text-xs sm:text-[13px] font-medium text-[var(--color-text)] shadow-lg"
     >
-      <span>{message}</span>
+      <span>{displayMessage}</span>
       <button
         type="button"
         onClick={handleRefresh}
         className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--color-primary-dark)] hover:brightness-110 px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white cursor-pointer"
       >
         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{refreshLabel}</span>
+        <span>{displayRefreshLabel}</span>
       </button>
     </div>
   );

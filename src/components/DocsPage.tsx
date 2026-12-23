@@ -6,20 +6,21 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  BIG_FILE_GUIDE_ROWS,
-  formatToolLimitSummary,
-  TOOL_FILE_LIMITS,
-} from '../config/fileLimits';
+import { BIG_FILE_GUIDE_ROWS } from '../config/fileLimits';
 import { APP_VERSION } from '../config/releases';
 import { buildContactMailto, isEmailConfigured, SUPPORT_EMAIL } from '../config/support';
 import type { EncodeGroupId, EncodeSubToolMeta } from '../encode/encodeCatalog';
 import { TOOL_COUNT, TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
+import {
+  formatComponentToolLimitSummary,
+  getComponentCopy,
+  getComponentToolLimitNote,
+} from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
-import { SupportButton } from './SupportModal';
+import { SupportButton } from './SupportButton';
 import { ToolIcon } from './ToolIcon';
 
 interface DocsPageProps {
@@ -317,6 +318,7 @@ export function DocsPage({
   }, []);
 
   const t = getTranslations(language);
+  const uiCopy = getComponentCopy(language);
   const headings = t.docsPage;
 
   const filteredTools = useMemo(() => {
@@ -447,24 +449,24 @@ export function DocsPage({
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s1}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4 space-y-1.5">
-                <div className="text-xs font-bold text-[var(--color-primary)]">Step 1</div>
-                <div className="text-sm font-semibold">Pick up or choose a file</div>
+                <div className="text-xs font-bold text-[var(--color-primary)]">{uiCopy.landingStepLabel.replace('{number}', '1')}</div>
+                <div className="text-sm font-semibold">{uiCopy.docsQuick1Title}</div>
                 <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  Drag any PDF, image, or Office document onto the app window—or click Choose Files.
+                  {uiCopy.docsQuick1Body}
                 </p>
               </div>
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4 space-y-1.5">
-                <div className="text-xs font-bold text-[var(--color-primary)]">Step 2</div>
-                <div className="text-sm font-semibold">Use the Radial Ring or grid</div>
+                <div className="text-xs font-bold text-[var(--color-primary)]">{uiCopy.landingStepLabel.replace('{number}', '2')}</div>
+                <div className="text-sm font-semibold">{uiCopy.docsQuick2Title}</div>
                 <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  Dropping a file opens a quick tool ring at your cursor. Press <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Ctrl+Shift+D</kbd> anytime for quick ring access, then use arrow keys or number keys <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">8</kbd> to jump between ring tools and <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-surface)]">Esc</kbd> to close.
+                  {uiCopy.docsQuick2Body}
                 </p>
               </div>
               <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4 space-y-1.5">
-                <div className="text-xs font-bold text-[var(--color-primary)]">Step 3</div>
-                <div className="text-sm font-semibold">Save the new output copy</div>
+                <div className="text-xs font-bold text-[var(--color-primary)]">{uiCopy.landingStepLabel.replace('{number}', '3')}</div>
+                <div className="text-sm font-semibold">{uiCopy.docsQuick3Title}</div>
                 <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-                  Originals are never overwritten. On the web, outputs download to your browser Downloads folder (and appear in Recent Results). On Windows desktop, files save next to the original with a clear suffix like <code>_compressed.pdf</code>.
+                  {uiCopy.docsQuick3Body}
                 </p>
               </div>
             </div>
@@ -495,8 +497,8 @@ export function DocsPage({
               <div className="grid grid-cols-1 gap-4">
                 {filteredTools.map((tool) => {
                   const details = TOOL_DOCS[tool.id];
-                  const limitSummary = formatToolLimitSummary(tool.id);
-                  const note = TOOL_FILE_LIMITS[tool.id].note;
+                  const limitSummary = formatComponentToolLimitSummary(language, tool.id);
+                  const note = getComponentToolLimitNote(language, tool.id);
                   return (
                     <article key={tool.id} className="win-card p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">

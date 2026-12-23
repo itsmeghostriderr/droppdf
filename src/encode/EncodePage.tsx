@@ -26,6 +26,7 @@ import { getEncodeRouteBySlug, PAGE_ROUTES, resolveLegacyEncodeHashRedirect } fr
 import { encodeUrl } from '../config/site';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
+import { getEncodeTranslations, getEncodeText } from './encodeLocalization';
 import { formatBytes } from '../utils/fileUtils';
 import { applyPageMeta } from '../utils/seo';
 import {
@@ -69,7 +70,6 @@ import type { EncodeWorkerRequest, EncodeWorkerResponse } from './encodeWorker';
 interface HistoryEntry {
   id: string;
   toolId: string;
-  toolTitle: string;
   timestamp: string;
   summary: string;
   preview: string;
@@ -160,6 +160,8 @@ export function EncodePage({
   const fullT = getTranslations(language);
   const langMeta = getLanguageMeta(language);
   const t = fullT.encode;
+  const localized = useMemo(() => getEncodeTranslations(language), [language]);
+  const tx = (source: string) => getEncodeText(language, source);
 
   const [activeId, setActiveId] = useState<string>(() => parseEncodeToolId(initialSlug));
   const [search, setSearch] = useState('');
@@ -262,21 +264,22 @@ export function EncodePage({
   useEffect(() => {
     const routeMeta = getEncodeRouteBySlug(activeId);
     if (routeMeta) {
+      const copy = localized.tools[activeId];
       applyPageMeta({
-        title: routeMeta.title,
-        description: routeMeta.description,
+        title: `${copy.title} | DropPDF`,
+        description: copy.summary,
         path: routeMeta.path,
         canonicalUrl: encodeUrl(routeMeta.slug),
       });
     } else {
       applyPageMeta({
-        title: PAGE_ROUTES.encode.title,
-        description: PAGE_ROUTES.encode.description,
+        title: `${t.navLabel} | DropPDF`,
+        description: t.bannerText,
         path: PAGE_ROUTES.encode.path,
         canonicalUrl: encodeUrl(),
       });
     }
-  }, [activeId]);
+  }, [activeId, localized.tools, t.bannerText, t.navLabel]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -330,13 +333,11 @@ export function EncodePage({
   };
 
   const pushHistory = (toolId: string, summary: string, preview: string) => {
-    const meta = getEncodeSubTool(toolId);
     setHistory((prev) =>
       [
         {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           toolId,
-          toolTitle: meta.title,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           summary,
           preview: preview.slice(0, 120),
@@ -368,7 +369,7 @@ export function EncodePage({
     activeJobRef.current = null;
     setBusy(false);
     setProgress(0);
-    setProgressMsg('Cancelled.');
+    setProgressMsg(tx('Cancelled.'));
   };
 
   const runWorker = (
@@ -386,13 +387,13 @@ export function EncodePage({
       activeJobRef.current = jobId;
       setBusy(true);
       setProgress(5);
-      setProgressMsg('Working locally...');
+      setProgressMsg(tx('Working locally...'));
 
       const onMsg = (ev: MessageEvent<EncodeWorkerResponse>) => {
         if (ev.data.jobId !== jobId) return;
         if (ev.data.type === 'progress') {
           setProgress(ev.data.percent);
-          setProgressMsg(ev.data.message || 'Working locally...');
+          setProgressMsg(tx(ev.data.message || 'Working locally...'));
           return;
         }
         worker.removeEventListener('message', onMsg);
@@ -494,7 +495,7 @@ export function EncodePage({
             const detected = res.meta?.detected as DetectedFileType;
             const declaredMime = (res.meta?.declaredMime as string | null) || null;
             if (activeId === 'decode-pdf' && !isValidPdfBytes(res.bytes)) {
-              setError('Decoded bytes do not start with a valid %PDF- header.');
+              setError(tx('Decoded bytes do not start with a valid %PDF- header.'));
               return;
             }
             const mime =
@@ -561,7 +562,7 @@ export function EncodePage({
         case 'encode-file':
         case 'encode-pdf': {
           if (!selectedFile) {
-            setError('Choose a file first.');
+            setError(tx('Choose a file first.'));
             return;
           }
           const mime =
@@ -585,7 +586,7 @@ export function EncodePage({
         }
         case 'encode-image': {
           if (!selectedFile) {
-            setError('Choose an image first.');
+            setError(tx('Choose an image first.'));
             return;
           }
           let bytes = selectedFile.bytes;
@@ -641,12 +642,12 @@ export function EncodePage({
           if (urlMode === 'encode') {
             const out = encodeUrlTextToBase64(textInput, urlSafe);
             setTextOutput(out);
-            setMetaNote('Encoded URL as text only (no network fetch performed).');
+            setMetaNote(tx('Encoded URL as text only (no network fetch performed).'));
             pushHistory(activeId, 'Encoded URL string', out);
           } else {
             const out = decodeBase64ToUrlText(textInput);
             setTextOutput(out);
-            setMetaNote('Decoded Base64 back to URL text.');
+            setMetaNote(tx('Decoded Base64 back to URL text.'));
             pushHistory(activeId, 'Decoded URL string', out);
           }
           break;
@@ -778,7 +779,7 @@ export function EncodePage({
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(tx(err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -790,7 +791,7 @@ export function EncodePage({
       setGzipSavings(res);
       pushHistory(activeId, `Gzip test: ${res.savingsPercent}% shrink`, `${res.originalBytes}B -> ${res.gzippedBytes}B`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(tx(err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -804,7 +805,7 @@ export function EncodePage({
       const ext = target === 'image/png' ? 'png' : target === 'image/jpeg' ? 'jpg' : 'webp';
       saveAs(new Blob([new Uint8Array(conv.bytes)], { type: target }), `converted.${ext}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(tx(err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -829,11 +830,12 @@ export function EncodePage({
     if (!q) return ENCODE_SUBTOOLS;
     return ENCODE_SUBTOOLS.filter(
       (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.summary.toLowerCase().includes(q) ||
-        s.group.toLowerCase().includes(q),
+        localized.tools[s.id].title.toLowerCase().includes(q) ||
+        localized.tools[s.id].summary.toLowerCase().includes(q) ||
+        localized.tools[s.id].useCase.toLowerCase().includes(q) ||
+        localized.groups[s.group].toLowerCase().includes(q),
     );
-  }, [search]);
+  }, [search, localized]);
 
   const activeSidebarId = useMemo(
     () => resolveActiveEncodeSidebarId(activeId, filteredTools),
@@ -893,7 +895,7 @@ export function EncodePage({
               className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
             >
               {copied === 'tool-link' ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{copied === 'tool-link' ? 'Copied' : t.copyLink}</span>
+              <span className="hidden sm:inline">{copied === 'tool-link' ? tx('Copied') : t.copyLink}</span>
             </button>
             <button
               type="button"
@@ -942,7 +944,7 @@ export function EncodePage({
           {!isOnline && (
             <span className="ml-auto inline-flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
               <WifiOff className="w-3 h-3" />
-              Offline
+              {tx('Offline')}
             </span>
           )}
         </div>
@@ -957,7 +959,7 @@ export function EncodePage({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchPlaceholder}
-            aria-label="Filter Encode tools"
+            aria-label={tx('Filter Encode tools')}
             className="w-full min-h-[44px] rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-1.5 text-xs"
           />
         </div>
@@ -973,7 +975,7 @@ export function EncodePage({
                   : 'bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]'
               }`}
             >
-              {g.label}
+              {localized.groups[g.id]}
             </button>
           ))}
         </div>
@@ -992,7 +994,7 @@ export function EncodePage({
                     : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
                 }`}
               >
-                {s.shortTitle}
+                {localized.tools[s.id].shortTitle}
               </button>
             ))}
         </div>
@@ -1009,7 +1011,7 @@ export function EncodePage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.searchPlaceholder}
-              aria-label="Filter Encode tools"
+              aria-label={tx('Filter Encode tools')}
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 py-2 text-xs text-[var(--color-text)]"
             />
           </div>
@@ -1020,7 +1022,7 @@ export function EncodePage({
             return (
               <div key={group.id} className="space-y-1">
                 <div className="px-2 text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-                  {group.label}
+                  {localized.groups[group.id]}
                 </div>
                 {items.map((item) => (
                   <button
@@ -1034,7 +1036,7 @@ export function EncodePage({
                         : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]'
                     }`}
                   >
-                    {item.title}
+                    {localized.tools[item.id].title}
                   </button>
                 ))}
               </div>
@@ -1048,7 +1050,7 @@ export function EncodePage({
             <div className="win-card p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[var(--color-text)]">
-                  {t.historyLabel} (memory only, last 10)
+                  {t.historyLabel} ({tx('memory only, last 10')})
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -1057,12 +1059,12 @@ export function EncodePage({
                     className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)] hover:text-red-500 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
-                    Clear
+                    {tx('Clear')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setHistoryOpen(false)}
-                    aria-label="Close history"
+                    aria-label={tx('Close history')}
                     className="p-1 text-[var(--color-text-muted)] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1070,7 +1072,7 @@ export function EncodePage({
                 </div>
               </div>
               {history.length === 0 ? (
-                <p className="text-xs text-[var(--color-text-muted)]">No operations yet in this tab.</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{tx('No operations yet in this tab.')}</p>
               ) : (
                 <div className="space-y-1.5 max-h-52 overflow-auto">
                   {history.map((h) => (
@@ -1081,8 +1083,8 @@ export function EncodePage({
                       className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 px-3 py-1.5 text-xs hover:border-[var(--color-primary)] cursor-pointer"
                     >
                       <span className="truncate">
-                        <strong className="text-[var(--color-text)]">{h.toolTitle}:</strong>{' '}
-                        <span className="text-[var(--color-text-muted)]">{h.summary}</span>
+                        <strong className="text-[var(--color-text)]">{localized.tools[h.toolId].title}:</strong>{' '}
+                        <span className="text-[var(--color-text-muted)]">{tx(h.summary)}</span>
                       </span>
                       <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums shrink-0">
                         {h.timestamp}
@@ -1098,19 +1100,20 @@ export function EncodePage({
             {activeTool.group !== 'learn' && activeTool.group !== 'developers' && (
               <div className="border-b border-[var(--color-border)]/70 pb-3 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-bold text-[var(--color-text)]">{activeTool.title}</h1>
+                  <h1 className="text-xl font-bold text-[var(--color-text)]">{localized.tools[activeId].title}</h1>
                   <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                    {activeTool.group}
+                    {localized.groups[activeTool.group]}
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-[var(--color-text-muted)]">{activeTool.summary}</p>
+                <p className="text-xs sm:text-sm text-[var(--color-text-muted)]">{localized.tools[activeId].summary}</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{localized.tools[activeId].useCase}</p>
               </div>
             )}
 
             {activeTool.group === 'learn' ? (
               <EncodeLearnView toolId={activeId} language={language} />
             ) : activeTool.group === 'developers' ? (
-              <EncodeDevView toolId={activeId} />
+              <EncodeDevView toolId={activeId} language={language} />
             ) : activeId === 'http-request' ? (
               <EncodeHttpRequest initialBody={httpInitialBody} onSendOutput={(val, target) => handleSendTo(target, val)} />
             ) : (
@@ -1127,9 +1130,9 @@ export function EncodePage({
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <div>
                       <div className="font-semibold">
-                        {limitCheck.level === 'strong' ? 'Large input warning (50 MB+)' : 'Size warning (20 MB+)'}
+                        {tx(limitCheck.level === 'strong' ? 'Large input warning (50 MB+)' : 'Size warning (20 MB+)')}
                       </div>
-                      <p className="mt-0.5">{limitCheck.message} Very large inputs can slow or freeze a browser tab.</p>
+                      <p className="mt-0.5">{limitCheck.message} {tx('Very large inputs can slow or freeze a browser tab.')}</p>
                     </div>
                   </div>
                 )}
@@ -1226,7 +1229,7 @@ export function EncodePage({
                       className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-                      <span>{selectedFile ? 'Replace file' : 'Choose file'}</span>
+                      <span>{tx(selectedFile ? 'Replace file' : 'Choose file')}</span>
                     </button>
                     {selectedFile ? (
                       <div className="flex items-center gap-2 text-xs">
@@ -1238,14 +1241,14 @@ export function EncodePage({
                           type="button"
                           onClick={() => setSelectedFile(null)}
                           className="text-[var(--color-text-muted)] hover:text-red-500 cursor-pointer"
-                          aria-label="Clear file"
+                          aria-label={tx('Clear file')}
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
                       <span className="text-xs text-[var(--color-text-muted)]">
-                        {isFileTool ? 'Select a file from your device.' : 'Optional: pick a file instead of pasting text.'}
+                        {tx(isFileTool ? 'Select a file from your device.' : 'Optional: pick a file instead of pasting text.')}
                       </span>
                     )}
                   </div>
@@ -1269,7 +1272,7 @@ export function EncodePage({
                                 ? 'body { color: #0f9d8a; }'
                                 : activeId === 'uuencode' && uuMode === 'decode'
                                   ? 'begin 644 hello.txt\n...\n`\nend'
-                                  : 'Paste input here...'
+                                  : tx('Paste input here...')
                     }
                     className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-xs font-mono text-[var(--color-text)]"
                   />
@@ -1279,7 +1282,7 @@ export function EncodePage({
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   {(activeId === 'decode-text' || activeId === 'encode-text') && (
                     <label className="flex items-center gap-1.5">
-                      <span className="text-[var(--color-text-muted)]">Encoding:</span>
+                      <span className="text-[var(--color-text-muted)]">{tx('Encoding:')}</span>
                       <select
                         value={charset}
                         onChange={(e) => setCharset(e.target.value as TextCharEncoding)}
@@ -1302,7 +1305,7 @@ export function EncodePage({
                     activeId === 'normalize') && (
                     <>
                       <label className="flex items-center gap-1.5">
-                        <span className="text-[var(--color-text-muted)]">Wrap:</span>
+                        <span className="text-[var(--color-text-muted)]">{tx('Wrap:')}</span>
                         <select
                           value={String(wrapWidth)}
                           onChange={(e) =>
@@ -1310,14 +1313,14 @@ export function EncodePage({
                           }
                           className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
                         >
-                          <option value="none">None</option>
-                          <option value="64">64 chars</option>
-                          <option value="76">76 chars (MIME)</option>
+                          <option value="none">{tx('None')}</option>
+                          <option value="64">64 {tx('chars')}</option>
+                          <option value="76">76 {tx('chars')} (MIME)</option>
                         </select>
                       </label>
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="checkbox" checked={urlSafe} onChange={(e) => setUrlSafe(e.target.checked)} />
-                        <span>URL-safe (- / _)</span>
+                        <span>{tx('URL-safe (- / _)')}</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input
@@ -1325,38 +1328,38 @@ export function EncodePage({
                           checked={keepPadding}
                           onChange={(e) => setKeepPadding(e.target.checked)}
                         />
-                        <span>Keep = padding</span>
+                        <span>{tx('Keep = padding')}</span>
                       </label>
                     </>
                   )}
 
                   {activeId === 'encode-text' && (
                     <label className="flex items-center gap-1.5">
-                      <span className="text-[var(--color-text-muted)]">Newlines:</span>
+                      <span className="text-[var(--color-text-muted)]">{tx('Newlines:')}</span>
                       <select
                         value={newlineMode}
                         onChange={(e) => setNewlineMode(e.target.value as NewlineMode)}
                         className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
                       >
-                        <option value="preserve">Preserve</option>
+                        <option value="preserve">{tx('Preserve')}</option>
                         <option value="lf">LF (\n)</option>
                         <option value="crlf">CRLF (\r\n)</option>
-                        <option value="strip">Strip</option>
+                        <option value="strip">{tx('Strip')}</option>
                       </select>
                     </label>
                   )}
 
                   {(activeId === 'normalize' || activeId === 'encode-file' || activeId === 'encode-pdf') && (
                     <label className="flex items-center gap-1.5">
-                      <span className="text-[var(--color-text-muted)]">Data URI header:</span>
+                      <span className="text-[var(--color-text-muted)]">{tx('Data URI header:')}</span>
                       <select
                         value={dataUriHeaderMode}
                         onChange={(e) => setDataUriHeaderMode(e.target.value as 'keep' | 'strip' | 'add')}
                         className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
                       >
-                        <option value="keep">Keep if present</option>
-                        <option value="strip">Strip header</option>
-                        <option value="add">Add header</option>
+                        <option value="keep">{tx('Keep if present')}</option>
+                        <option value="strip">{tx('Strip header')}</option>
+                        <option value="add">{tx('Add header')}</option>
                       </select>
                     </label>
                   )}
@@ -1366,7 +1369,7 @@ export function EncodePage({
                       type="text"
                       value={customMime}
                       onChange={(e) => setCustomMime(e.target.value)}
-                      placeholder="MIME type"
+                      placeholder={tx('MIME type')}
                       className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-mono"
                     />
                   )}
@@ -1375,24 +1378,24 @@ export function EncodePage({
                     <>
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="checkbox" checked={hexUpper} onChange={(e) => setHexUpper(e.target.checked)} />
-                        <span>Uppercase</span>
+                        <span>{tx('Uppercase')}</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="checkbox" checked={hexOffset} onChange={(e) => setHexOffset(e.target.checked)} />
-                        <span>Offset</span>
+                        <span>{tx('Offset')}</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="checkbox" checked={hexAscii} onChange={(e) => setHexAscii(e.target.checked)} />
-                        <span>ASCII col</span>
+                        <span>{tx('ASCII col')}</span>
                       </label>
                       <select
                         value={hexSep}
                         onChange={(e) => setHexSep(e.target.value as 'space' | 'colon' | 'none')}
                         className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
                       >
-                        <option value="space">Space separator</option>
-                        <option value="colon">Colon separator</option>
-                        <option value="none">No separator</option>
+                        <option value="space">{tx('Space separator')}</option>
+                        <option value="colon">{tx('Colon separator')}</option>
+                        <option value="none">{tx('No separator')}</option>
                       </select>
                     </>
                   )}
@@ -1405,7 +1408,7 @@ export function EncodePage({
                           checked={imgConvertBefore}
                           onChange={(e) => setImgConvertBefore(e.target.checked)}
                         />
-                        <span>Resize / compress / convert first</span>
+                        <span>{tx('Resize / compress / convert first')}</span>
                       </label>
                       {imgConvertBefore && (
                         <>
@@ -1421,13 +1424,13 @@ export function EncodePage({
                           <input
                             type="number"
                             min={16}
-                            placeholder="Max width px"
+                            placeholder={tx('Max width px')}
                             value={imgMaxWidth}
                             onChange={(e) => setImgMaxWidth(e.target.value)}
                             className="w-32 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
                           />
                           <label className="flex items-center gap-1.5">
-                            <span>Quality {imgQuality}%</span>
+                            <span>{tx('Quality')} {imgQuality}%</span>
                             <input
                               type="range"
                               min={10}
@@ -1471,7 +1474,7 @@ export function EncodePage({
                     disabled={busy}
                     className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 disabled:opacity-60 cursor-pointer"
                   >
-                    <span>{busy ? 'Processing...' : 'Run'}</span>
+                    <span>{busy ? tx('Processing...') : tx('Run')}</span>
                   </button>
                   {activeId === 'check-gzip' && (
                     <button
@@ -1479,7 +1482,7 @@ export function EncodePage({
                       onClick={handleShrinkTest}
                       className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-medium cursor-pointer"
                     >
-                      How much would this shrink?
+                      {tx('How much would this shrink?')}
                     </button>
                   )}
                   {busy && (
@@ -1488,7 +1491,7 @@ export function EncodePage({
                       onClick={cancelJob}
                       className="rounded-[10px] border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300 cursor-pointer"
                     >
-                      Cancel
+                      {tx('Cancel')}
                     </button>
                   )}
                 </div>
@@ -1507,13 +1510,13 @@ export function EncodePage({
 
                 {error && (
                   <div className="rounded-[10px] border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
-                    {error}
+                    {tx(error)}
                   </div>
                 )}
 
                 {metaNote && (
                   <p className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                    {metaNote}
+                    {tx(metaNote)}
                   </p>
                 )}
 
@@ -1521,11 +1524,11 @@ export function EncodePage({
                 {basicAuthResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/50 p-4 space-y-2 text-xs">
                     <div>
-                      <span className="font-semibold text-[var(--color-text-muted)]">Username: </span>
+                      <span className="font-semibold text-[var(--color-text-muted)]">{tx('Username: ')}</span>
                       <span className="font-mono text-[var(--color-text)]">{basicAuthResult.username}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[var(--color-text-muted)]">Password: </span>
+                      <span className="font-semibold text-[var(--color-text-muted)]">{tx('Password: ')}</span>
                       <span className="font-mono text-[var(--color-text)]">
                         {showAuthPassword
                           ? basicAuthResult.password
@@ -1537,12 +1540,12 @@ export function EncodePage({
                         className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] cursor-pointer"
                       >
                         {showAuthPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        {showAuthPassword ? 'Hide' : 'Show'}
+                        {tx(showAuthPassword ? 'Hide' : 'Show')}
                       </button>
                     </div>
                     {!basicAuthResult.hasColon && (
                       <p className="text-amber-700 dark:text-amber-300">
-                        Note: no ":" separator found in the decoded value.
+                        {tx('Note: no ":" separator found in the decoded value.')}
                       </p>
                     )}
                   </div>
@@ -1552,12 +1555,12 @@ export function EncodePage({
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className={`font-bold ${validationResult.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                        {validationResult.valid ? 'Valid Base64' : 'Invalid Base64'}
+                        {tx(validationResult.valid ? 'Valid Base64' : 'Invalid Base64')}
                       </span>
                       <span className="text-[var(--color-text-muted)]">
-                        Length: {validationResult.cleanLength} chars · Padding: {validationResult.paddingCount}
+                        {tx('Length:')} {validationResult.cleanLength} {tx('chars')} · {tx('Padding:')} {validationResult.paddingCount}
                         {validationResult.decodedByteLength !== null
-                          ? ` · Decoded size: ${formatBytes(validationResult.decodedByteLength)}`
+                          ? ` · ${tx('Decoded size:')} ${formatBytes(validationResult.decodedByteLength)}`
                           : ''}
                       </span>
                     </div>
@@ -1568,7 +1571,7 @@ export function EncodePage({
                             key={idx}
                             className={iss.severity === 'error' ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}
                           >
-                            {iss.message}
+                            {tx(iss.message)}
                           </li>
                         ))}
                       </ul>
@@ -1578,10 +1581,10 @@ export function EncodePage({
 
                 {repairResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-1.5 text-xs">
-                    <div className="font-semibold text-[var(--color-text)]">Repair Diff Summary</div>
+                    <div className="font-semibold text-[var(--color-text)]">{tx('Repair Diff Summary')}</div>
                     <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {repairResult.changes.map((c, idx) => (
-                        <li key={idx}>{c}</li>
+                        <li key={idx}>{tx(c)}</li>
                       ))}
                     </ul>
                   </div>
@@ -1589,10 +1592,10 @@ export function EncodePage({
 
                 {stdResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-1.5 text-xs">
-                    <div className="text-sm font-bold text-[var(--color-text)]">{stdResult.label}</div>
+                    <div className="text-sm font-bold text-[var(--color-text)]">{tx(stdResult.label)}</div>
                     <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {stdResult.evidence.map((e, i) => (
-                        <li key={i}>{e}</li>
+                        <li key={i}>{tx(e)}</li>
                       ))}
                     </ul>
                   </div>
@@ -1602,10 +1605,10 @@ export function EncodePage({
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-[var(--color-text)]">
-                        Best guess: {encDetectResult.bestGuess.toUpperCase()}
+                        {tx('Best guess:')} {encDetectResult.bestGuess.toUpperCase()}
                       </span>
                       <span className="text-[var(--color-text-muted)]">
-                        ({Math.round(encDetectResult.confidence * 100)}% heuristic confidence)
+                        ({Math.round(encDetectResult.confidence * 100)}% {tx('heuristic confidence')})
                       </span>
                     </div>
                     {encDetectResult.bom && (
@@ -1614,17 +1617,17 @@ export function EncodePage({
                     <ul className="list-disc pl-5 space-y-0.5 text-[var(--color-text-muted)]">
                       {encDetectResult.candidates.map((c, i) => (
                         <li key={i}>
-                          <strong>{c.encoding.toUpperCase()}</strong> ({Math.round(c.confidence * 100)}%): {c.reason}
+                          <strong>{c.encoding.toUpperCase()}</strong> ({Math.round(c.confidence * 100)}%): {tx(c.reason)}
                         </li>
                       ))}
                     </ul>
-                    <p className="text-[11px] italic text-[var(--color-text-muted)]">{encDetectResult.note}</p>
+                    <p className="text-[11px] italic text-[var(--color-text-muted)]">{tx(encDetectResult.note)}</p>
                   </div>
                 )}
 
                 {gzipResult && (
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-2 text-xs">
-                    <div className="font-semibold text-[var(--color-text)]">{gzipResult.message}</div>
+                    <div className="font-semibold text-[var(--color-text)]">{tx(gzipResult.message)}</div>
                     {gzipResult.decompressedData && (
                       <button
                         type="button"
@@ -1667,7 +1670,7 @@ export function EncodePage({
                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)]/40 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="flex items-center gap-2 text-xs">
-                        <span className="font-semibold text-[var(--color-text-muted)]">Filename:</span>
+                        <span className="font-semibold text-[var(--color-text-muted)]">{tx('Filename:')}</span>
                         <input
                           type="text"
                           value={binaryOutput.filename}
@@ -1689,22 +1692,22 @@ export function EncodePage({
                           className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[#1B2A2A] cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
-                          Download
+                          {tx('Download')}
                         </button>
                         {(activeId === 'decode-image' || activeId === 'data-url-to-image') && (
                           <>
-                            <button type="button" onClick={() => handleConvertDecodedImage('image/png')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">Save PNG</button>
-                            <button type="button" onClick={() => handleConvertDecodedImage('image/jpeg')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">Save JPG</button>
-                            <button type="button" onClick={() => handleConvertDecodedImage('image/webp')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">Save WebP</button>
+                            <button type="button" onClick={() => handleConvertDecodedImage('image/png')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">{tx('Save PNG')}</button>
+                            <button type="button" onClick={() => handleConvertDecodedImage('image/jpeg')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">{tx('Save JPG')}</button>
+                            <button type="button" onClick={() => handleConvertDecodedImage('image/webp')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs cursor-pointer">{tx('Save WebP')}</button>
                           </>
                         )}
                       </div>
                     </div>
                     {binaryOutput.objectUrl && binaryOutput.mimeType.startsWith('image/') && (
-                      <img src={binaryOutput.objectUrl} alt="Decoded preview" className="max-h-72 rounded-lg border border-[var(--color-border)] object-contain bg-white/80" />
+                      <img src={binaryOutput.objectUrl} alt={tx('Decoded preview')} className="max-h-72 rounded-lg border border-[var(--color-border)] object-contain bg-white/80" />
                     )}
                     {binaryOutput.objectUrl && binaryOutput.mimeType === 'application/pdf' && (
-                      <iframe src={binaryOutput.objectUrl} title="PDF preview" className="w-full h-96 rounded-lg border border-[var(--color-border)] bg-white" />
+                      <iframe src={binaryOutput.objectUrl} title={tx('PDF preview')} className="w-full h-96 rounded-lg border border-[var(--color-border)] bg-white" />
                     )}
                     {binaryOutput.objectUrl && binaryOutput.mimeType.startsWith('audio/') && (
                       <audio controls src={binaryOutput.objectUrl} className="w-full" />
@@ -1719,12 +1722,12 @@ export function EncodePage({
                 {htmlSnippets && (
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-[var(--color-text-muted)]">
-                      Sandboxed iframe preview (scripts & same-origin blocked)
+                      {tx('Sandboxed iframe preview (scripts & same-origin blocked)')}
                     </div>
                     <iframe
                       sandbox=""
                       src={htmlSnippets.dataUri}
-                      title="Sandboxed HTML preview"
+                      title={tx('Sandboxed HTML preview')}
                       className="w-full h-48 rounded-xl border border-[var(--color-border)] bg-white"
                     />
                   </div>
@@ -1763,9 +1766,9 @@ export function EncodePage({
                     ).map(([label, code]) => (
                       <div key={label} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
                         <div className="flex items-center justify-between bg-[var(--color-surface-muted)]/60 px-3 py-1.5 text-[11px] font-semibold">
-                          <span>{label}</span>
+                          <span>{tx(label)}</span>
                           <button type="button" onClick={() => handleCopy(label, code)} className="underline cursor-pointer">
-                            {copied === label ? 'Copied' : 'Copy'}
+                            {copied === label ? tx('Copied') : tx('Copy')}
                           </button>
                         </div>
                         <pre className="max-h-32 overflow-auto p-3 text-[11px] font-mono break-all whitespace-pre-wrap">
@@ -1797,7 +1800,7 @@ export function EncodePage({
                               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                             >
                               {copied === 'main' ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
-                              <span>{copied === 'main' ? 'Copied' : 'Copy'}</span>
+                              <span>{copied === 'main' ? tx('Copied') : tx('Copy')}</span>
                             </button>
                             <button
                               type="button"
@@ -1810,7 +1813,7 @@ export function EncodePage({
                               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3 py-1.5 text-xs font-medium cursor-pointer"
                             >
                               <Download className="w-3.5 h-3.5" />
-                              <span>Download .txt</span>
+                              <span>{tx('Download .txt')}</span>
                             </button>
                           </>
                         )}
@@ -1819,12 +1822,12 @@ export function EncodePage({
                         <select
                           value={sendTarget}
                           onChange={(e) => setSendTarget(e.target.value)}
-                          aria-label="Send result to sub-tool"
+                          aria-label={tx('Send result to sub-tool')}
                           className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs"
                         >
                           {SEND_TO_TARGETS.filter((st) => st.id !== activeId).map((st) => (
                             <option key={st.id} value={st.id}>
-                              {st.label}
+                              {localized.tools[st.id].title}
                             </option>
                           ))}
                         </select>
@@ -1833,7 +1836,7 @@ export function EncodePage({
                           onClick={() => handleSendTo(sendTarget)}
                           className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                         >
-                          <span>Send to</span>
+                          <span>{tx('Send to')}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>

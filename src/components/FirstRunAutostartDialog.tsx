@@ -1,5 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
+import { getComponentCopy } from '../i18n/componentCopy';
 import { getPlatform } from '../platform';
+import { useAppStore } from '../store/useAppStore';
 
 export function FirstRunAutostartDialog({
   open,
@@ -8,6 +10,8 @@ export function FirstRunAutostartDialog({
   open: boolean;
   onDone: (enabled: boolean) => void;
 }) {
+  const language = useAppStore((state) => state.language);
+  const copy = getComponentCopy(language);
   if (!open) return null;
 
   const handleChoice = async (enable: boolean) => {
@@ -27,7 +31,7 @@ export function FirstRunAutostartDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Start DropPDF with Windows"
+      aria-label={copy.startDropPdfWindows}
     >
       <div className="win-card w-full max-w-sm p-5 space-y-4">
         <div className="flex items-start gap-3">
@@ -36,10 +40,10 @@ export function FirstRunAutostartDialog({
           </span>
           <div>
             <h2 className="text-sm font-semibold text-[var(--color-text)]">
-              Start DropPDF with Windows?
+              {copy.autostartTitle}
             </h2>
             <p className="mt-1 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              Needed so the drag ring is always ready. You can change this anytime in Settings &rarr; Ring.
+              {copy.autostartBody}
             </p>
           </div>
         </div>
@@ -49,14 +53,14 @@ export function FirstRunAutostartDialog({
             onClick={() => handleChoice(false)}
             className="rounded-[10px] border border-[var(--color-border)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
           >
-            Not now
+            {copy.notNow}
           </button>
           <button
             type="button"
             onClick={() => handleChoice(true)}
             className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
-            Yes, start with Windows
+            {copy.yesStartWindows}
           </button>
         </div>
       </div>

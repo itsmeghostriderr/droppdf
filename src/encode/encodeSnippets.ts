@@ -151,7 +151,7 @@ export const DEV_SNIPPETS: Record<
 > = {
   'dev-javascript': {
     heading: 'JavaScript (Browser & Node.js)',
-    intro: 'Always convert Unicode text to UTF-8 bytes before encoding—calling btoa() directly on Gujarati, Hindi, or emoji throws an error.',
+    intro: 'Always convert Unicode text to UTF-8 bytes before encoding—calling btoa() directly on non-Latin text or emoji throws an error.',
     blocks: [
       {
         title: 'Browser: UTF-8 safe encode & decode',
@@ -354,9 +354,9 @@ export const DATA_URI_GUIDE = {
   ],
   mistakes: [
     {
-      title: 'btoa() fails on Unicode (Gujarati, Hindi, emoji)',
+      title: 'btoa() fails on Unicode (non-Latin text and emoji)',
       detail:
-        'Browser btoa() only accepts Latin-1 code points (0–255). Passing "નમસ્તે" or "नमस्ते" throws InvalidCharacterError. Always encode with TextEncoder first.',
+        'Browser btoa() only accepts Latin-1 code points (0–255). Passing non-Latin text throws InvalidCharacterError. Always encode with TextEncoder first.',
     },
     {
       title: 'Unexpected line breaks (CRLF/LF)',

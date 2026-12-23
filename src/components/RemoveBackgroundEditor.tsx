@@ -23,10 +23,10 @@ import {
   isBgModelCachedInBrowser,
   type BgModelId,
 } from '../config/bgModels';
-import { formatFriendlyWorkerError } from '../config/fileLimits';
 import type { BgWorkerInbound, BgWorkerOutbound } from '../engine/browser/workers/bgRemovalWorker';
 import { canvasToBytes, decodeImageToCanvas } from '../engine/browser/pdfjsHelper';
 import type { EngineFileInput, OutputFile } from '../engine/types';
+import { formatComponentWorkerError, getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
@@ -57,6 +57,7 @@ export function RemoveBackgroundEditor({
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language).bgRemoval;
   const tc = getTranslations(language);
+  const copy = getComponentCopy(language);
 
   const [selectedModel, setSelectedModel] = useState<BgModelId>(DEFAULT_BG_MODEL);
   const [cachedModels, setCachedModels] = useState<Record<BgModelId, boolean>>({
@@ -180,7 +181,7 @@ export function RemoveBackgroundEditor({
           origCanvasRef.current.getContext('2d')?.putImageData(imgData, 0, 0);
         }
       } catch (err) {
-        if (!cancelled) setError(formatFriendlyWorkerError(err));
+        if (!cancelled) setError(formatComponentWorkerError(language, err));
       }
     })();
 
@@ -292,7 +293,7 @@ export function RemoveBackgroundEditor({
       setCachedModels((prev) => ({ ...prev, [id]: true }));
       setFallbackNotice(null);
     } catch (err) {
-      setError(formatFriendlyWorkerError(err));
+      setError(formatComponentWorkerError(language, err));
     } finally {
       setDownloadingModel(null);
     }
@@ -304,7 +305,7 @@ export function RemoveBackgroundEditor({
     setFallbackNotice(null);
     setRunning(true);
     setProgressPct(4);
-    setProgressMsg('Preparing image...');
+    setProgressMsg(copy.preparingImage);
 
     try {
       const avail = await inspectLocalBgResources();
@@ -339,12 +340,12 @@ export function RemoveBackgroundEditor({
         downCanvas.width = targetW;
         downCanvas.height = targetH;
         const dCtx = downCanvas.getContext('2d');
-        if (!dCtx) throw new Error('Could not initialize resize canvas.');
+        if (!dCtx) throw new Error(copy.resizeCanvasError);
         dCtx.drawImage(srcCanvas, 0, 0, targetW, targetH);
         workRgba = new Uint8ClampedArray(dCtx.getImageData(0, 0, targetW, targetH).data);
       } else {
         const sCtx = srcCanvas.getContext('2d');
-        if (!sCtx) throw new Error('Could not initialize source canvas.');
+        if (!sCtx) throw new Error(copy.sourceCanvasError);
         workRgba = new Uint8ClampedArray(sCtx.getImageData(0, 0, origW, origH).data);
       }
 
@@ -382,7 +383,7 @@ export function RemoveBackgroundEditor({
             if (m.jobId !== jobId) return;
             if (m.type === 'progress') {
               setProgressPct(m.percent);
-              setProgressMsg(m.message);
+              setProgressMsg(tc.processing);
             } else if (m.type === 'result') {
               worker.removeEventListener('message', onMsg);
               worker.removeEventListener('error', onErr);
@@ -402,7 +403,7 @@ export function RemoveBackgroundEditor({
             worker.removeEventListener('error', onErr);
             worker.terminate();
             workerRef.current = null;
-            reject(new Error(formatFriendlyWorkerError(ev.message || 'Background removal worker crashed.')));
+            reject(new Error(formatComponentWorkerError(language, ev.message || copy.workerFailure)));
           };
           worker.addEventListener('message', onMsg);
           worker.addEventListener('error', onErr);
@@ -432,12 +433,12 @@ export function RemoveBackgroundEditor({
       setSplitPct(50);
       setMaskVersion((v) => v + 1);
       setProgressPct(100);
-      setProgressMsg('Done');
+      setProgressMsg(copy.done);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        setError('Operation cancelled.');
+        setError(copy.operationCancelled);
       } else {
-        setError(formatFriendlyWorkerError(err));
+        setError(formatComponentWorkerError(language, err));
       }
     } finally {
       activeJobIdRef.current = null;
@@ -454,7 +455,7 @@ export function RemoveBackgroundEditor({
       activeJobIdRef.current = null;
     }
     setRunning(false);
-    setError('Operation cancelled.');
+    setError(copy.operationCancelled);
   };
 
   const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } | null => {
@@ -608,7 +609,7 @@ export function RemoveBackgroundEditor({
       outCanvas.width = width;
       outCanvas.height = height;
       const ctx = outCanvas.getContext('2d');
-      if (!ctx) throw new Error('Could not initialize export canvas.');
+      if (!ctx) throw new Error(copy.exportCanvasError);
       ctx.putImageData(new ImageData(new Uint8ClampedArray(composited), width, height), 0, 0);
 
       const bytes = await canvasToBytes(outCanvas, effectiveExportMime, exportQuality);
@@ -622,7 +623,7 @@ export function RemoveBackgroundEditor({
       onOutputReady?.(outFile);
       await getPlatform().saveFile(outFile);
     } catch (err) {
-      setError(formatFriendlyWorkerError(err));
+      setError(formatComponentWorkerError(language, err));
     } finally {
       setExporting(false);
     }
