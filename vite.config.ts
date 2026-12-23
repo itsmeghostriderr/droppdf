@@ -57,11 +57,12 @@ export default defineConfig(({ command, mode }) => {
         workbox: {
           maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,wasm,gz,json,pfb,ttf}'],
-          globIgnores: ['**/encode*.js', '**/encode*.css', '**/Encode*.js', '**/Encode*.css', '**/404.html', '**/og-default.png'],
+          globIgnores: ['**/encode*.js', '**/encode*.css', '**/Encode*.js', '**/Encode*.css', '**/404.html', '**/og-default.png', '**/ads.txt'],
           navigateFallbackAllowlist: [/^\/app(\/|$)/, /^\/selftest(\/|$)/, /^\/simulate-ring(\/|$)/],
           navigateFallbackDenylist: [
             /^\/encode(\/|$)/,
             /^\/api(\/|$)/,
+            /^\/ads\.txt$/,
             /^\/assets\//,
             /^\/wasm\//,
             /^\/tesseract\//,

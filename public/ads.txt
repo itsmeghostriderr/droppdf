@@ -1,1 +1,1 @@
-# Placeholder ads.txt — publisher entries will be added after ad network approval.
+google.com, pub-8385819584363142, DIRECT, f08c47fec0942fa0

@@ -193,7 +193,7 @@ export const fr: TranslationPack = {
     activeEngine: 'Moteur actif',
     tauriEngine: 'Bureau natif (Tauri)',
     browserEngine: 'Web Worker et WASM du navigateur',
-    privacyEngineSummary: 'Zéro analyse, zéro envoi de fichiers, cookie de paramètres signé uniquement.',
+    privacyEngineSummary: 'Zéro envoi de fichiers. Cookie de paramètres signé facultatif ; les pages publiques chargent Google AdSense.',
     openDocsPrefix: 'Ouvrir',
     primaryNavAria: 'Navigation principale',
     mobileNavAria: 'Navigation mobile',
@@ -217,7 +217,7 @@ export const fr: TranslationPack = {
       'Téléchargez l’application de bureau gratuite pour Windows et Linux ou installez la web app hors ligne.',
     privacyTitle: 'Politique de confidentialité — Local et privé | DropPDF',
     privacyDesc:
-      'Découvrez comment DropPDF garde vos fichiers sur votre appareil avec zéro envoi et un cookie signé.',
+      'Découvrez comment DropPDF traite vos fichiers localement sans envoi et informe sur le cookie de paramètres et Google AdSense.',
     termsTitle: 'Conditions d’utilisation | DropPDF',
     termsDesc:
       'Conditions simples pour utiliser DropPDF localement sur le web ou sur bureau.',
@@ -491,7 +491,7 @@ export const fr: TranslationPack = {
     desktopTitle: 'Prérequis Windows',
     desktopBody: 'Glissez un PDF, une image ou un fichier Office dans l’anneau radial ou appuyez sur Ctrl+Shift+D.',
     privacyTitle: '100 % local et privé',
-    privacyBody: 'Sans compte, sans cloud et sans suivi. Les 22 outils fonctionnent hors ligne après installation.',
+    privacyBody: 'Sans compte et sans envoi de fichiers. Les 22 outils fonctionnent hors ligne après installation sans charger de scripts publicitaires.',
     popularToolsTitle: 'Ou utilisez-le en ligne maintenant',
   },
   toolPage: {
@@ -553,7 +553,7 @@ export const fr: TranslationPack = {
     about: 'À propos',
     contact: 'Contact',
     localLine: 'Confidentialité : traitement 100 % local',
-    noTrackingLine: 'Aucun suivi. Cookie de paramètres signé uniquement.',
+    noTrackingLine: 'Zéro envoi de fichiers. Les pages publiques utilisent Google AdSense.',
     projectBy: 'Un projet de',
   },
   ads: {
@@ -562,10 +562,10 @@ export const fr: TranslationPack = {
   privacyPage: {
     title: 'Politique de confidentialité',
     intro: 'DropPDF est conçu pour que vos documents restent sur votre ordinateur ou téléphone. Tous les outils fonctionnent localement.',
-    policyScope: 'Cette notice décrit le comportement actuellement implémenté du site et du Worker. Les fichiers traités par les outils principaux restent sur votre appareil ; les requêtes réseau facultatives sont précisées ci-dessous.',
+    policyScope: 'Cette notice décrit le comportement actuellement implémenté du site et du Worker. Les fichiers traités par les outils principaux restent sur votre appareil ; la publicité et les requêtes réseau facultatives sont précisées ci-dessous.',
     lastUpdatedLabel: 'Dernière mise à jour',
     advertisingTitle: 'Publicité',
-    advertisingBody: 'Google AdSense est actuellement désactivé. Si des annonces sont activées ultérieurement, Google peut utiliser des cookies ou technologies similaires pour les diffuser et les mesurer selon ses propres règles. Avant toute activation, une plateforme de consentement certifiée par Google sera configurée pour les visiteurs de l’EEE, du Royaume-Uni et de la Suisse. Le code publicitaire ne recevra pas les fichiers traités par DropPDF.',
+    advertisingBody: 'Les pages web publiques chargent le script Google AdSense (ca-pub-8385819584363142), tandis que les blocs publicitaires manuels restent désactivés dans l’interface et que l’espace hors ligne /app ne charge aucun script publicitaire. Des fournisseurs tiers, dont Google, peuvent utiliser des cookies ou technologies similaires pour diffuser, personnaliser lorsque cela est autorisé et mesurer les annonces selon vos visites précédentes sur ce site ou d’autres. Vous pouvez gérer ou désactiver la personnalisation via les paramètres des annonces Google (https://adssettings.google.com) ou les réglages de cookies de votre navigateur, et consulter https://policies.google.com/technologies/ads. Pour les visiteurs de l’EEE, du Royaume-Uni et de la Suisse, une plateforme de consentement certifiée par Google doit être configurée avant d’activer les annonces personnalisées. Les fichiers traités par DropPDF ne quittent jamais votre appareil et ne sont jamais transmis au code publicitaire.',
     donationsTitle: 'Dons facultatifs et ID UPI public',
     donationsBody: 'Les dons sont facultatifs. DropPDF ne charge aucun script ni widget Buy Me a Coffee. Les paiements UPI vont directement à la banque du développeur.',
     localProcessingTitle: 'Fichiers et traitement local',
@@ -577,7 +577,7 @@ export const fr: TranslationPack = {
     encodeTitle: 'Outils Encode et requêtes HTTP facultatives',
     encodeBody: 'La page distincte /encode nécessite une connexion Internet lors de son premier chargement. Ensuite, ses outils d’encodage et de décodage traitent le texte et les fichiers dans la mémoire du navigateur ; les entrées, sorties et actions récentes restent uniquement en mémoire de la page. L’outil HTTP Request facultatif envoie une requête depuis votre navigateur directement à l’URL saisie, et non au Worker DropPDF. N’envoyez pas de données sensibles vers une destination non fiable.',
     thirdPartyTitle: 'Services tiers et cookies',
-    thirdPartyBody: 'Si vous choisissez de visiter Buy Me a Coffee, un service externe s’ouvre et applique ses propres pratiques de confidentialité et de cookies. DropPDF ne charge actuellement aucun script d’analyse ou de publicité et Google AdSense est désactivé ; DropPDF ne définit donc aucun cookie AdSense. Avant d’activer les annonces, une plateforme de consentement certifiée par Google sera configurée pour l’EEE, le Royaume-Uni et la Suisse ; si elles sont activées, Google pourra utiliser des cookies ou technologies similaires selon votre consentement et ses règles.',
+    thirdPartyBody: 'Si vous choisissez de visiter Buy Me a Coffee, un service externe s’ouvre et applique ses propres pratiques de confidentialité et de cookies. Les pages web publiques chargent Google AdSense (pagead2.googlesyndication.com), qui peut déposer des cookies tiers ou utiliser des technologies similaires selon les règles de Google (https://policies.google.com/technologies/ads). DropPDF ne charge aucun script d’analyse distinct et n’envoie jamais vos fichiers traités à Google ou à un tiers. Vous pouvez bloquer ou supprimer les cookies dans votre navigateur à tout moment.',
   },
   termsPage: {
     title: 'Conditions d’utilisation',

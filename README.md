@@ -21,7 +21,7 @@ Files never leave your device. Every operation runs locally inside Web Workers a
   - **Images (2)**: Image Utilities (Resize, Compress, Convert PNG/JPG/WebP, EXIF/GPS strip), Remove Background (local ONNX with quality presets, mask sliders, Restore/Erase brushes, PNG/WebP/JPG export)
 - **41 Encode & Base64 Tools** (`/encode`, `src/encode/encodeCatalog.ts`):
   - **Decoders (9)**, **Encoders (10)**, **Tools (11)**, **Learn (4)**, **Developers (7)** — including text, ASCII, hex, file, image, PDF, audio, video, and code-snippet workflows.
-- **Zero File Uploads / Offline-First**: PWA with precached local WASM, OCR traineddata, PDF.js standard fonts, and background-removal assets. Optional settings persistence uses a signed cookie Worker API (`/api/*`).
+- **Zero File Uploads / Offline-First**: PWA with precached local WASM, OCR traineddata, PDF.js standard fonts, and background-removal assets. Optional settings persistence uses a signed cookie Worker API (`/api/*`). Public web pages include the Google AdSense script (`ca-pub-8385819584363142`) and `/ads.txt`; manual ad units remain disabled (`ADS_ENABLED = false`) and the offline `/app` workspace stays ad-free.
 
 ---
 

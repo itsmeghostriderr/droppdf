@@ -96,6 +96,8 @@ test('public/_headers sets cache, wasm, and service-worker rules', () => {
   assert.ok(headers.includes('Service-Worker-Allowed: /'));
   assert.ok(headers.includes('Content-Type: application/wasm'));
   assert.ok(headers.includes('/sw.js'));
+  assert.ok(headers.includes('/ads.txt'));
+  assert.ok(headers.includes('Content-Type: text/plain; charset=utf-8'));
   assert.ok(headers.includes('/wasm/*.wasm'));
 });
 

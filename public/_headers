@@ -33,6 +33,10 @@
 /index.html
   Cache-Control: no-cache
 
+/ads.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache
+
 /*.wasm
   Content-Type: application/wasm
 

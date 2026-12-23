@@ -544,7 +544,7 @@ export function DocsPage({
           {/* 8. Privacy & Feedback */}
           <section id="privacy" className="scroll-mt-20 win-card p-6 space-y-3">
             <h2 className="text-lg font-semibold text-[var(--color-text)]">{headings.s7}</h2>
-            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]"> {ui("DropPDF does")} <strong className="text-[var(--color-text)]">{ui("no tracking")}</strong>{ui(", uses")} <strong className="text-[var(--color-text)]">{ui("no cookies")}</strong>{ui(", requires")} <strong className="text-[var(--color-text)]">{ui("no account")}</strong>{ui(", and performs")} <strong className="text-[var(--color-text)]">{ui("zero file uploads")}</strong>{ui(". All PDF, OCR, Office, and image operations execute locally on your device.")} </p>
+            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]"> {ui("DropPDF requires")} <strong className="text-[var(--color-text)]">{ui("no account")}</strong>{ui(" and performs")} <strong className="text-[var(--color-text)]">{ui("zero file uploads")}</strong>{ui(". All PDF, OCR, Office, and image operations execute locally on your device.")} {ui("Public web pages load Google AdSense (which may use cookies), and optional web preference sync uses a signed settings cookie. The offline /app workspace does not load ads.")} </p>
             <p className="text-xs leading-relaxed text-[var(--color-text-muted)]"> {ui("Read the full")}{' '}
               <a
                 href="/privacy"

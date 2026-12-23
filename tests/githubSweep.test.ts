@@ -116,8 +116,9 @@ test('rendered public pages contain no GitHub text, aria-label, title, or non-in
   assert.deepEqual(violations, [], `Unexpected GitHub mentions:\n${violations.join('\n')}`);
 });
 
-test('trust pages render expected sections and hide advertising when ADS_ENABLED is false', () => {
+test('trust pages render expected sections and disclose AdSense while manual ad slots stay off', async () => {
   const noop = () => {};
+  const { AdSlot } = await import('../src/components/AdSlot');
 
   const privacyHtml = renderToStaticMarkup(
     React.createElement(PrivacyPage, { onNavigate: noop, onOpenEncode: noop }),
@@ -128,7 +129,9 @@ test('trust pages render expected sections and hide advertising when ADS_ENABLED
   assert.ok(privacyHtml.includes('/encode'));
   assert.ok(privacyHtml.includes('Buy Me a Coffee'));
   assert.ok(privacyHtml.includes('Google AdSense'));
-  assert.equal(privacyHtml.includes('>Advertising<'), false);
+  assert.ok(privacyHtml.includes('>Advertising<'));
+  assert.ok(privacyHtml.includes('ca-pub-8385819584363142'));
+  assert.equal(renderToStaticMarkup(React.createElement(AdSlot, { placement: 'header' })), '');
 
   const termsHtml = renderToStaticMarkup(
     React.createElement(TermsPage, { onNavigate: noop, onOpenEncode: noop }),

@@ -57,7 +57,7 @@ export function buildRobotsTxt(): string {
 }
 
 export function buildAdsTxt(): string {
-  return '# Placeholder ads.txt — publisher entries will be added after ad network approval.\n';
+  return 'google.com, pub-8385819584363142, DIRECT, f08c47fec0942fa0\n';
 }
 
 function buildHeadTags(opts: {
@@ -248,7 +248,12 @@ function runPostBuild() {
     }
   };
 
-  // 1) App & internal shells (NO prerender, NOINDEX)
+  // 1) App & internal shells (NO prerender, NOINDEX, no AdSense script)
+  const stripAdSenseScript = (html: string) =>
+    html.replace(
+      /<script[^>]+src="https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^"]*"[^>]*><\/script>\s*/gi,
+      '',
+    );
   const shellPages = [
     { rel: 'app/index.html', title: `Workspace | ${SITE_NAME}`, desc: 'DropPDF local workspace.' },
     { rel: 'selftest/index.html', title: `Self-Test | ${SITE_NAME}`, desc: 'Internal self-test suite.' },
@@ -256,7 +261,7 @@ function runPostBuild() {
   ];
   for (const s of shellPages) {
     const head = buildHeadTags({ title: s.title, description: s.desc, noindex: true });
-    emitPage(s.rel, replaceHead(baseTemplate, head), true);
+    emitPage(s.rel, stripAdSenseScript(replaceHead(baseTemplate, head)), true);
   }
 
   // 2) Real static 404 page

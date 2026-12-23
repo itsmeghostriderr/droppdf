@@ -141,8 +141,53 @@ test('generated sitemap.xml and robots.txt cover public routes and exclude app/n
   assert.ok(robots.includes('Disallow: /app'));
   assert.ok(robots.includes('Sitemap: '));
 
+  const expectedAdsLine = 'google.com, pub-8385819584363142, DIRECT, f08c47fec0942fa0';
   const ads = fs.readFileSync(adsPath, 'utf8').trim();
-  assert.ok(ads.startsWith('#'), 'ads.txt should contain only a comment placeholder');
+  assert.equal(ads, expectedAdsLine, 'public/ads.txt must contain the exact AdSense publisher line');
+
+  const expectedAdSenseSnippet =
+    '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8385819584363142"\ncrossorigin="anonymous"></script>';
+  const distDir = path.resolve('dist');
+  if (fs.existsSync(distDir)) {
+    const distAds = fs.readFileSync(path.join(distDir, 'ads.txt'), 'utf8').trim();
+    assert.equal(distAds, expectedAdsLine, 'dist/ads.txt must match the exact AdSense publisher line');
+
+    for (const r of getAllPublicRoutes()) {
+      const htmlPath =
+        r.path === '/'
+          ? path.join(distDir, 'index.html')
+          : path.join(distDir, r.path.replace(/^\/+/, ''), 'index.html');
+      assert.ok(fs.existsSync(htmlPath), `Missing prerendered page: ${htmlPath}`);
+      const html = fs.readFileSync(htmlPath, 'utf8');
+      const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
+      assert.ok(headMatch, `Missing <head> in ${htmlPath}`);
+      const matches = headMatch[1].split(expectedAdSenseSnippet).length - 1;
+      assert.equal(matches, 1, `Expected AdSense script exactly once in <head> of ${r.path}, found ${matches}`);
+      assert.equal(
+        (html.match(/adsbygoogle\.js/g) || []).length,
+        1,
+        `Expected adsbygoogle.js only once in ${r.path}`,
+      );
+    }
+
+    for (const relShell of ['app/index.html', 'app-shell.html', 'selftest/index.html', 'simulate-ring/index.html']) {
+      const shellPath = path.join(distDir, relShell);
+      if (!fs.existsSync(shellPath)) continue;
+      const shellHtml = fs.readFileSync(shellPath, 'utf8');
+      assert.equal(
+        shellHtml.includes('adsbygoogle.js'),
+        false,
+        `noindex shell ${relShell} should not include the AdSense script`,
+      );
+    }
+
+    const swPath = path.join(distDir, 'sw.js');
+    if (fs.existsSync(swPath)) {
+      const sw = fs.readFileSync(swPath, 'utf8');
+      assert.equal(sw.includes('url:"ads.txt"'), false, 'dist/sw.js must not precache ads.txt');
+      assert.ok(/ads\\\.txt/.test(sw), 'dist/sw.js navigateFallbackDenylist should exclude /ads.txt');
+    }
+  }
 });
 
 test('no visible GitHub UI text remains in site components', () => {

@@ -1,7 +1,6 @@
 import { ArrowLeft, Check, Copy, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import {
-  ADS_ENABLED,
   buildContactMailto,
   hasAnyDonationMethod,
   isEmailConfigured,
@@ -180,12 +179,10 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
         <p>{t.donationsBody}</p>
       </section>
 
-      {ADS_ENABLED && (
-        <section className="win-card p-6 space-y-2.5">
-          <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.advertisingTitle}</h2>
-          <p>{t.advertisingBody}</p>
-        </section>
-      )}
+      <section className="win-card p-6 space-y-2.5">
+        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.advertisingTitle}</h2>
+        <p>{t.advertisingBody}</p>
+      </section>
 
       <section className="win-card p-6 space-y-2.5">
         <h2 className="text-lg font-semibold text-[var(--color-text)]">{copy.contactHeading}</h2>
