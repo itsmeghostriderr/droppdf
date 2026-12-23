@@ -13,6 +13,7 @@ import { isTauriRuntime } from '../engine/native';
 import { TOOLS_CATALOG, type ToolCategoryLabelKey } from '../engine/toolsCatalog';
 import type { ToolCategory, ToolId } from '../engine/types';
 import { getComponentCopy } from '../i18n/componentCopy';
+import { getDocsBundle, LANDING_FAQ_LINKS } from '../i18n/docs';
 import { getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
@@ -39,55 +40,6 @@ interface LandingFaqItem {
   };
 }
 
-const FAQ_ITEMS: LandingFaqItem[] = [
-  {
-    q: 'Which Windows versions are supported?',
-    a: 'DropPDF desktop targets Windows 10 and Windows 11 (64-bit). In the browser, it also runs offline in any modern Edge, Chrome, Firefox, or Safari window and installs as a standalone web app.',
-  },
-  {
-    q: 'Is it really 100% offline?',
-    a: 'Yes. All PDF manipulation, AES-256 encryption (qpdf WASM), Tesseract OCR language packs (English, Hindi, Gujarati), and background removal models are bundled locally inside the app. Turn off Wi-Fi and every tool continues working.',
-  },
-  {
-    q: 'Why does Windows SmartScreen warn on first open?',
-    a: 'Independent desktop builds distributed without a paid enterprise EV signing certificate trigger Microsoft Defender SmartScreen on first launch. Click "More info" and then "Run anyway".',
-  },
-  {
-    q: 'Where do results go?',
-    a: 'In the browser version, processed files stay in local memory until you download them — originals are never touched. In the Windows/Linux desktop build, outputs save cleanly alongside the source file with a descriptive suffix.',
-  },
-  {
-    q: 'Is Linux supported?',
-    a: 'Yes. The desktop Tauri target builds native Linux .AppImage and .deb packages sharing the exact same interface, and Linux browsers can also install the offline web app.',
-  },
-  {
-    q: 'Is it really free?',
-    a: 'Yes. All 22 offline PDF and image tools are free to use with no account, no daily file limit, and no watermarks. Optional support helps keep the project going.',
-  },
-  {
-    q: 'Which file sizes work?',
-    a: 'Everyday PDFs and photos run smoothly right in the browser, with smart warnings scaled to your device memory before heavy jobs start. See the full per-tool guide for exact thresholds and desktop tips.',
-    link: {
-      href: '/docs#important',
-      label: 'Read file size limits',
-    },
-  },
-  {
-    q: 'Is there a Mac version?',
-    a: 'The website works in Mac browsers (Safari, Chrome, Edge, and Firefox) and can be installed as an offline web app. There is no standalone Mac desktop app yet.',
-  },
-  {
-    q: 'How do I report a bug?',
-    a: isEmailConfigured()
-      ? `Email ${SUPPORT_EMAIL} with the tool name, what happened, and your browser or Windows version. Please do not attach personal or sensitive files.`
-      : 'Send a short note describing what happened, your browser or Windows version, and any error message. Please avoid attaching private files unless you have removed sensitive details.',
-    link: {
-      href: isEmailConfigured() ? buildContactMailto() : '/contact',
-      label: isEmailConfigured() ? `Email ${SUPPORT_EMAIL}` : 'Go to Contact page',
-    },
-  },
-];
-
 export function LandingPage({
   onOpenApp,
   onOpenTool,
@@ -109,8 +61,30 @@ export function LandingPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const t = getTranslations(language);
   const uiCopy = getComponentCopy(language);
+  const docsBundle = getDocsBundle(language);
   const inTauri = isTauriRuntime();
   const encodeCount = ENCODE_SUBTOOL_ROUTES.length;
+  const emailConfigured = isEmailConfigured();
+  const faqItems: LandingFaqItem[] = docsBundle.landingFaq.map((item, idx) => {
+    const linkHref = LANDING_FAQ_LINKS[idx];
+    const isBugItem = linkHref === '/contact';
+    const answer =
+      isBugItem && emailConfigured && item.a.includes('{email}')
+        ? item.a.replace('{email}', SUPPORT_EMAIL)
+        : item.a;
+    const link = linkHref
+      ? {
+          href: isBugItem && emailConfigured ? buildContactMailto() : linkHref,
+          label:
+            isBugItem && emailConfigured && item.linkLabel
+              ? item.linkLabel.includes('{email}')
+                ? item.linkLabel.replace('{email}', SUPPORT_EMAIL)
+                : SUPPORT_EMAIL
+              : item.linkLabel || linkHref,
+        }
+      : undefined;
+    return { q: item.q, a: answer, link };
+  });
 
   const handleNavigate = (path: string) => {
     if (path === '/docs' && onOpenDocs) onOpenDocs();
@@ -141,7 +115,7 @@ export function LandingPage({
             <span>{t.privacyBadge}</span>
           </div>
 
-          <h1 className="mt-4 text-4xl sm:text-5xl font-bold tracking-tight text-[var(--color-text)]">
+          <h1 className="mt-4 text-4xl sm:text-5xl font-bold tracking-tight text-[var(--color-text)] break-words">
             {t.landing.heroTitle}
           </h1>
 
@@ -156,19 +130,19 @@ export function LandingPage({
                 e.preventDefault();
                 onOpenApp();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary-dark)] hover:brightness-110 px-6 py-3 text-sm font-semibold text-white shadow-sm transition whitespace-nowrap"
+              className="inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary-dark)] hover:brightness-110 px-6 py-3 text-sm font-semibold text-white shadow-sm transition text-center"
             >
               <span>{t.landing.primaryCta}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </a>
 
             {!inTauri && (
               <a
                 href="#ring"
-                className="inline-flex items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-text)] transition whitespace-nowrap"
+                className="inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-5 py-3 text-sm font-semibold text-[var(--color-text)] transition text-center"
               >
                 <span>{t.landing.secondaryCta}</span>
-                <ArrowDown className="w-4 h-4 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]" />
+                <ArrowDown className="w-4 h-4 shrink-0 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]" />
               </a>
             )}
           </div>
@@ -215,12 +189,12 @@ export function LandingPage({
                         <a
                           key={tool.id}
                           href={toolRoute.path}
-                          aria-label={`Open ${tool.name}`}
+                          aria-label={label}
                           onClick={(e) => {
                             e.preventDefault();
                             onOpenTool(tool.id);
                           }}
-                          className="win-card win-card-hover p-4 text-left flex items-start gap-3 cursor-pointer"
+                          className="win-card win-card-hover p-4 text-start flex items-start gap-3 cursor-pointer"
                         >
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-surface-muted)] text-[var(--color-primary)]">
                             <ToolIcon toolId={tool.id} className="w-4 h-4" />
@@ -317,7 +291,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="shrink-0 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)] cursor-pointer whitespace-nowrap"
+                className="max-w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)] cursor-pointer text-center"
               >
                 {uiCopy.landingOfflineStatusButton}
               </button>
@@ -370,10 +344,10 @@ export function LandingPage({
                   onNavigate('/encode');
                 }
               }}
-              className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] whitespace-nowrap transition"
+              className="max-w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] text-center transition"
             >
               <span>{uiCopy.landingOpenEncodeButton}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </a>
           </div>
         </section>
@@ -425,15 +399,15 @@ export function LandingPage({
             {t.landing.faqTitle}
           </h2>
           <div className="space-y-2.5">
-            {FAQ_ITEMS.map((item, idx) => {
+            {faqItems.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="win-card overflow-hidden">
+                <div key={idx} className="win-card overflow-hidden">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-start cursor-pointer"
                   >
                     <span className="text-sm font-semibold text-[var(--color-text)]">
                       {item.q}

@@ -864,28 +864,29 @@ export function EncodePage({
         <a href="#main-content" className="skip-to-content">
           {fullT.a11y.skipToContent}
         </a>
-        <div className="mx-auto max-w-[1380px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="mx-auto max-w-[1380px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={onBackToApp}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
+              aria-label={t.backToApp}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.backToApp}</span>
             </button>
-            <div className="truncate">
-              <span className="text-base font-bold tracking-tight text-[var(--color-text)]">
+            <div className="min-w-0 truncate">
+              <span className="text-sm sm:text-base font-bold tracking-tight text-[var(--color-text)]">
                 DropPDF
               </span>
-              <span className="mx-2 text-[var(--color-border)]">/</span>
-              <span className="text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+              <span className="mx-1.5 sm:mx-2 text-[var(--color-border)]">/</span>
+              <span className="text-xs sm:text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                 {t.navLabel}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -893,17 +894,19 @@ export function EncodePage({
                 setCopied('tool-link');
                 setTimeout(() => setCopied((c) => (c === 'tool-link' ? null : c)), 1800);
               }}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              aria-label={copied === 'tool-link' ? tx('Copied') : t.copyLink}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 sm:px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
             >
-              {copied === 'tool-link' ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied === 'tool-link' ? <Check className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
               <span className="hidden sm:inline">{copied === 'tool-link' ? tx('Copied') : t.copyLink}</span>
             </button>
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              aria-label={t.historyLabel}
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 sm:px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">{t.historyLabel}</span>
               <span className="tabular-nums text-[var(--color-text-muted)]">({history.length})</span>
             </button>
@@ -911,7 +914,7 @@ export function EncodePage({
               type="button"
               onClick={() => setLangModalOpen(true)}
               aria-label={fullT.common.selectLanguage}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Globe className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{langMeta.nativeName}</span>
@@ -921,21 +924,22 @@ export function EncodePage({
               type="button"
               onClick={toggleQuickTheme}
               aria-label={fullT.common.toggleTheme}
-              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 sm:p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
             >
               <Sun className="w-4 h-4 hidden dark:block" />
               <Moon className="w-4 h-4 block dark:hidden" />
             </button>
-            <LanguageSelectorModal
-              open={langModalOpen}
-              value={language}
-              uiLanguage={language}
-              onSelect={(nextLang) => setLanguage(nextLang)}
-              onClose={() => setLangModalOpen(false)}
-            />
           </div>
         </div>
       </header>
+
+      <LanguageSelectorModal
+        open={langModalOpen}
+        value={language}
+        uiLanguage={language}
+        onSelect={(nextLang) => setLanguage(nextLang)}
+        onClose={() => setLangModalOpen(false)}
+      />
 
       {/* Non-dismissible top banner */}
       <div className="border-b border-[var(--color-primary)]/30 bg-[var(--color-primary)]/10">
@@ -954,7 +958,7 @@ export function EncodePage({
       {/* Mobile group tabs */}
       <div className="lg:hidden border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 space-y-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2 w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+          <Search className="pointer-events-none absolute start-2.5 top-2 w-3.5 h-3.5 text-[var(--color-text-muted)]" />
           <input
             type="text"
             value={search}
@@ -1006,7 +1010,7 @@ export function EncodePage({
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block sticky top-20 win-card p-3 space-y-4 max-h-[calc(100vh-100px)] overflow-y-auto">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 w-3.5 h-3.5 text-[var(--color-text-muted)]" />
             <input
               type="text"
               value={search}
@@ -1171,7 +1175,7 @@ export function EncodePage({
                             : 'border border-[var(--color-border)] bg-[var(--color-surface)]'
                         }`}
                       >
-                        {m === 'decode' ? 'Decode Uuencode' : 'Encode to Uuencode'}
+                        {m === 'decode' ? tx('Decode Uuencode') : tx('Encode to Uuencode')}
                       </button>
                     ))}
                   </div>
@@ -1457,7 +1461,7 @@ export function EncodePage({
                         type="url"
                         value={snippetUrl}
                         onChange={(e) => setSnippetUrl(e.target.value)}
-                        className="flex-1 min-w-[200px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-mono"
+                        className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-mono"
                       />
                     </div>
                   )}

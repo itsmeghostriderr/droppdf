@@ -205,8 +205,8 @@ export function PublicToolPage({
               <h2 className="text-base sm:text-lg font-bold text-[var(--color-text)]">
                 {t.toolPage.ringPromoTitle}
               </h2>
-              <p className="text-sm text-[var(--color-text-muted)]">
-                {publicUi.ringBody} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">Ctrl+Shift+D</kbd> {language === 'en' ? 'to open the Ring and keys' : language === 'hi' ? 'से रिंग खोलें और' : language === 'zh' ? '打开工具环，按数字键' : language === 'es' ? 'para abrir el anillo y las teclas' : language === 'fr' ? 'pour ouvrir l’anneau et les touches' : 'لفتح الحلقة ومفاتيح'} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">8</kbd> {language === 'en' ? 'to jump between ring tools.' : language === 'hi' ? 'टूल बदलने के लिए इस्तेमाल करें।' : language === 'zh' ? '切换工具环中的工具。' : language === 'es' ? 'para cambiar entre herramientas.' : language === 'fr' ? 'pour changer d’outil.' : 'للتنقل بين أدوات الحلقة.'}
+              <p className="text-sm text-[var(--color-text-muted)] break-words">
+                {publicUi.ringBody} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">Ctrl+Shift+D</kbd> {publicUi.ringKeysMiddle} <kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">1</kbd>–<kbd className="rounded border border-[var(--color-border)] px-1 py-0.5 text-[11px] bg-[var(--color-bg)]">8</kbd> {publicUi.ringKeysEnd}
               </p>
               <a
                 href="/download"
@@ -220,7 +220,7 @@ export function PublicToolPage({
                 <ArrowRight className="w-3.5 h-3.5" />
               </a>
             </div>
-            <div className="shrink-0">
+            <div className="min-w-0 max-w-full">
               <DownloadApp align="start" showSecondaryLinks={false} />
             </div>
           </section>

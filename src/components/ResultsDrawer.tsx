@@ -6,6 +6,7 @@ import { getTranslations } from '../i18n/translations';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
+import { Portal } from './Portal';
 import { ToolIcon } from './ToolIcon';
 
 export function ResultPreviewModal({
@@ -46,43 +47,44 @@ export function ResultPreviewModal({
   const isImage = file.mimeType.startsWith('image/');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={copy.previewFile.replace('{filename}', file.name)}
-    >
+    <Portal>
       <div
-        className="win-card flex flex-col w-full max-w-4xl h-[84vh] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9995] flex items-center justify-center bg-black/55 p-3 sm:p-4"
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-label={copy.previewFile.replace('{filename}', file.name)}
       >
-        <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-[var(--color-border)]">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{file.name}</h3>
-            <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
-              {formatBytes(file.bytes.byteLength)} · {file.mimeType}
-            </p>
+        <div
+          className="win-card flex flex-col w-full max-w-4xl h-[min(84dvh,calc(100dvh-24px))] overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-5 py-3 border-b border-[var(--color-border)]">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{file.name}</h3>
+              <p className="text-xs text-[var(--color-text-muted)] tabular-nums truncate">
+                {formatBytes(file.bytes.byteLength)} · {file.mimeType}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => getPlatform().saveFile(file)}
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>{getTranslations(language).download}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer shrink-0"
+                aria-label={getTranslations(language).common.close}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => getPlatform().saveFile(file)}
-              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[#1B2A2A] hover:brightness-95 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{getTranslations(language).download}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-              aria-label={getTranslations(language).common.close}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
 
         <div className="flex-1 overflow-auto bg-[var(--color-bg)] p-4 flex items-center justify-center">
           {isPdf && objectUrl && (
@@ -116,8 +118,9 @@ export function ResultPreviewModal({
             </div>
           )}
         </div>
+        </div>
       </div>
-    </div>
+    </Portal>
   );
 }
 
@@ -146,19 +149,20 @@ export function ResultsDrawer() {
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-40 bg-black/35 flex justify-end"
-        onClick={() => setOpen(false)}
-      >
-        <aside
-          className="w-full max-w-md h-full bg-[var(--color-surface)] border-l border-[var(--color-border)] shadow-2xl flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-          aria-label={t.recentResults}
+      <Portal>
+        <div
+          className="fixed inset-0 z-[9990] bg-black/35 flex justify-end"
+          onClick={() => setOpen(false)}
         >
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
-            <h2 className="text-base font-semibold text-[var(--color-text)]">
-              {t.recentResults} ({results.length})
-            </h2>
+          <aside
+            className="w-full max-w-md h-full bg-[var(--color-surface)] border-s border-[var(--color-border)] shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={t.recentResults}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[var(--color-border)]">
+              <h2 className="text-base font-semibold text-[var(--color-text)] min-w-0 truncate">
+                {t.recentResults} ({results.length})
+              </h2>
             <div className="flex items-center gap-2">
               {results.length > 0 && (
                 <button
@@ -208,14 +212,14 @@ export function ResultsDrawer() {
                       })}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">{item.result.summary}</p>
+                  <p className="mt-1.5 text-xs text-[var(--color-text-muted)] break-words">{item.result.summary}</p>
                   <div className="mt-3 space-y-1.5">
                     {item.result.files.map((file, fIdx) => (
                       <div
                         key={fIdx}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-surface)] px-2.5 py-2 border border-[var(--color-border)]"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg bg-[var(--color-surface)] px-2.5 py-2 border border-[var(--color-border)]"
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="text-xs font-medium text-[var(--color-text)] truncate">
                             {file.name}
                           </p>
@@ -223,7 +227,7 @@ export function ResultsDrawer() {
                             {formatBytes(file.bytes.byteLength)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0 sm:justify-end">
                           <button
                             type="button"
                             onClick={() =>
@@ -232,17 +236,18 @@ export function ResultsDrawer() {
                                 textPreview: item.result.textPreview,
                               })
                             }
-                            className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                            className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-muted)] cursor-pointer shrink-0"
                             title={t.preview}
+                            aria-label={t.preview}
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => getPlatform().saveFile(file)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[var(--color-primary-dark)] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[var(--color-primary-dark)] cursor-pointer whitespace-nowrap"
                           >
-                            <Download className="w-3 h-3" />
+                            <Download className="w-3 h-3 shrink-0" />
                             <span>{t.download}</span>
                           </button>
                         </div>
@@ -253,8 +258,9 @@ export function ResultsDrawer() {
               ))
             )}
           </div>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      </Portal>
 
       <ResultPreviewModal
         file={previewTarget?.file || null}

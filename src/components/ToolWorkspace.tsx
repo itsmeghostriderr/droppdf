@@ -47,6 +47,7 @@ import { parsePrefillOptions } from '../utils/toolOptionsPrefill';
 import { useWorkspaceStore, createWorkFileFromEngineInput, createWorkFileFromFile, resolvePreloadForTool, workFileToEngineInput, type WorkFile } from '../store/useWorkspaceStore';
 import { FidelityReportCard } from './FidelityReportCard';
 import { FriendlyError } from './FriendlyError';
+import { Portal } from './Portal';
 import { ResultPreviewModal } from './ResultsDrawer';
 import { SupportResultNudge } from './SupportResultNudge';
 import { ToolIcon } from './ToolIcon';
@@ -574,22 +575,33 @@ export function ToolWorkspace() {
     }
   };
 
-  const moveStagedFile = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= stagedFiles.length) return;
+  const reorderStagedFile = (from: number, to: number) => {
+    if (
+      from < 0 ||
+      to < 0 ||
+      from >= stagedFiles.length ||
+      to >= stagedFiles.length ||
+      from === to
+    ) {
+      return;
+    }
     const copy = stagedFiles.slice();
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(target, 0, moved);
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
     setStagedFiles(copy);
 
     if (activeWorkFiles.length === stagedFiles.length) {
       const wfCopy = activeWorkFiles.slice();
-      const [wfMoved] = wfCopy.splice(idx, 1);
-      wfCopy.splice(target, 0, wfMoved);
+      const [wfMoved] = wfCopy.splice(from, 1);
+      wfCopy.splice(to, 0, wfMoved);
       if (wfMoved?.kind === 'pdf' || wfMoved?.kind === 'image') {
         useWorkspaceStore.getState().setCurrent(wfMoved.kind, wfCopy);
       }
     }
+  };
+
+  const moveStagedFile = (idx: number, dir: -1 | 1) => {
+    reorderStagedFile(idx, idx + dir);
   };
 
   const getFileInsertionIndex = (clientY: number) => {
@@ -1007,6 +1019,7 @@ export function ToolWorkspace() {
             onRemoveFile={handleRemoveWorkFile}
             onClearAll={handleClearWorkFiles}
             onMoveFile={isMultiListTool ? moveStagedFile : undefined}
+            onReorderFile={isMultiListTool ? reorderStagedFile : undefined}
           />
 
           {/* Tool-Specific Options */}
@@ -1022,9 +1035,9 @@ export function ToolWorkspace() {
                 <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[10px] bg-[var(--color-surface-muted)]">
                   {(
                     [
-                      ['ranges', 'Ranges'],
-                      ['selected', 'Select'],
-                      ['every-page', 'Every Page'],
+                      ['ranges', ui('Ranges')],
+                      ['selected', ui('Select')],
+                      ['every-page', ui('Every Page')],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -1096,7 +1109,7 @@ export function ToolWorkspace() {
                           : 'border-[var(--color-border)]'
                       }`}
                     >
-                      {sc === 'all' ? 'All Pages' : 'Click Thumbnails'}
+                      {sc === 'all' ? ui('All Pages') : ui('Click Thumbnails')}
                     </button>
                   ))}
                 </div>
@@ -1117,9 +1130,9 @@ export function ToolWorkspace() {
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      ['low', 'Low', 'High clarity'],
-                      ['medium', 'Medium', 'Balanced'],
-                      ['high', 'High', 'Smallest size'],
+                      ['low', ui('Low'), ui('High clarity')],
+                      ['medium', ui('Medium'), ui('Balanced')],
+                      ['high', ui('High'), ui('Smallest size')],
                     ] as const
                   ).map(([id, title, sub]) => (
                     <button
@@ -1602,7 +1615,7 @@ export function ToolWorkspace() {
                     <span>{ui("Allow modifying pages")}</span>
                   </label>
                 </div>
-                <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Uses AES-256 encryption via local qpdf-wasm — preserves selectable text and vector clarity.")} </p>
+                <p className="text-[11px] text-[var(--color-text-muted)]"> {ui("Uses AES-256 encryption via local qpdf WASM — preserves selectable text and vector clarity.")} </p>
               </div>
             )}
 
@@ -1653,7 +1666,7 @@ export function ToolWorkspace() {
                   </div>
                 ) : (
                   <label className="flex items-center justify-between rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs cursor-pointer">
-                    <span className="truncate">{wmImageName || 'Choose watermark PNG/JPG...'}</span>
+                    <span className="truncate">{wmImageName || ui('Choose watermark PNG/JPG...')}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg"
@@ -2160,10 +2173,10 @@ export function ToolWorkspace() {
           {latestResult && (
             <div className="rounded-[12px] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/6 p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   <CheckCircle2 className="w-5 h-5 text-[var(--color-primary)] shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-[var(--color-text)]">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-semibold text-[var(--color-text)] break-words">
                       {latestResult.summary}
                     </h3>
                     {latestResult.stats?.originalBytes && latestResult.stats?.outputBytes && (
@@ -2220,9 +2233,10 @@ export function ToolWorkspace() {
                 {latestResult.files.map((file, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5"
+                    data-testid="tool-result-card"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 min-w-0"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-[var(--color-text)] truncate">
                         {file.name}
                       </p>
@@ -2230,13 +2244,13 @@ export function ToolWorkspace() {
                         {formatBytes(file.bytes.byteLength)}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 sm:justify-end">
                       <button
                         type="button"
                         onClick={() => handleContinueWithResult(file)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/20 cursor-pointer"
+                        className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/20 cursor-pointer"
                       >
-                        <span>
+                        <span className="break-words text-start">
                           {continuedFileName === file.name
                             ? t.workspace.resultLoadedNotice
                             : t.workspace.continueWithResult}
@@ -2279,17 +2293,18 @@ export function ToolWorkspace() {
 
       {/* Strong Large-File Warning Modal (non-blocking) */}
       {strongModalOpen && limitCheck?.level === 'strong' && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.fileLimits.strongTitle}
-          onClick={() => setStrongModalOpen(false)}
-        >
+        <Portal>
           <div
-            className="win-card w-full max-w-md p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.fileLimits.strongTitle}
+            onClick={() => setStrongModalOpen(false)}
           >
+            <div
+              className="win-card my-auto w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto p-5 sm:p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
                 <AlertTriangle className="w-5 h-5" />
@@ -2356,8 +2371,9 @@ export function ToolWorkspace() {
                 {t.fileLimits.close}
               </button>
             </div>
+            </div>
           </div>
-        </div>
+        </Portal>
       )}
     </div>
   );

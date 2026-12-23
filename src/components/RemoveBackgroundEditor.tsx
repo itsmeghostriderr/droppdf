@@ -731,7 +731,7 @@ export function RemoveBackgroundEditor({
           </p>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={running}
@@ -774,7 +774,7 @@ export function RemoveBackgroundEditor({
       <div className="space-y-2.5">
         {hasMask && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(
                 [
                   { id: 'restore', label: t.restoreBrush, icon: Paintbrush },
@@ -802,7 +802,7 @@ export function RemoveBackgroundEditor({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 disabled={undoCount === 0}

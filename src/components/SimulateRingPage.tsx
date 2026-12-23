@@ -165,7 +165,7 @@ export function SimulateRingPage() {
                   : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/50'
               }`}
             >
-              {preset.label}
+              {ui(preset.label)}
             </button>
           ))}
         </div>
@@ -199,13 +199,13 @@ export function SimulateRingPage() {
             onPointerDown={(e) => {
               dragStartRef.current = { x: e.clientX, y: e.clientY, down: true };
             }}
-            className="win-card px-5 py-4 flex items-center gap-3 cursor-grab active:cursor-grabbing shadow-md hover:border-[var(--color-primary)] transition"
+            className="win-card max-w-[calc(100%-16px)] px-4 sm:px-5 py-4 flex items-center gap-3 cursor-grab active:cursor-grabbing shadow-md hover:border-[var(--color-primary)] transition"
           >
-            {activePreset.group === 'pdf' && <FileText className="w-6 h-6 text-[var(--color-primary)]" />}
-            {activePreset.group === 'image' && <ImageIcon className="w-6 h-6 text-[var(--color-primary)]" />}
-            {activePreset.group === 'office' && <FileSpreadsheet className="w-6 h-6 text-[var(--color-primary)]" />}
-            <div>
-              <p className="text-xs font-semibold text-[var(--color-text)]">
+            {activePreset.group === 'pdf' && <FileText className="w-6 h-6 shrink-0 text-[var(--color-primary)]" />}
+            {activePreset.group === 'image' && <ImageIcon className="w-6 h-6 shrink-0 text-[var(--color-primary)]" />}
+            {activePreset.group === 'office' && <FileSpreadsheet className="w-6 h-6 shrink-0 text-[var(--color-primary)]" />}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--color-text)] break-words">
                 {activePreset.files.map((f) => f.name).join(' + ')}
               </p>
               <p className="text-[11px] text-[var(--color-text-muted)]">
@@ -215,9 +215,9 @@ export function SimulateRingPage() {
           </div>
 
           {simResult && (
-            <div className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-xs text-[var(--color-text)] shadow-sm">
+            <div className="inline-flex max-w-[calc(100%-16px)] items-center gap-2 rounded-[10px] border border-[var(--color-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-xs text-[var(--color-text)] shadow-sm">
               <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
-              <span>{simResult}</span>
+              <span className="min-w-0 break-words">{simResult}</span>
             </div>
           )}
         </div>

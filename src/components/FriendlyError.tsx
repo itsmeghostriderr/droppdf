@@ -175,19 +175,19 @@ export function FriendlyError({ error, onOpenTool, onDismiss }: FriendlyErrorPro
   return (
     <div
       role="alert"
-      className="rounded-[12px] border border-red-300 dark:border-red-800/80 bg-red-500/8 dark:bg-red-950/35 p-4 text-left space-y-2"
+      className="rounded-[12px] border border-red-300 dark:border-red-800/80 bg-red-500/8 dark:bg-red-950/35 p-4 text-start space-y-2"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <Icon className="w-4 h-4 text-red-700 dark:text-red-300 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-red-900 dark:text-red-100">
+          <div className="space-y-1 min-w-0 flex-1">
+            <p className="text-sm font-semibold text-red-900 dark:text-red-100 break-words">
               {info.title}
             </p>
-            <p className="text-xs sm:text-[13px] text-red-800 dark:text-red-200 leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-red-800 dark:text-red-200 leading-relaxed break-words">
               {info.message}
             </p>
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed break-words">
               <strong className="text-[var(--color-text)]">{copy.whatToDoNext}</strong> {info.nextStep}
             </p>
           </div>
@@ -205,7 +205,7 @@ export function FriendlyError({ error, onOpenTool, onDismiss }: FriendlyErrorPro
       </div>
 
       {info.action && (
-        <div className="pl-6 pt-1">
+        <div className="ps-6 pt-1">
           {info.action.kind === 'unlock' && onOpenTool ? (
             <button
               type="button"

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Portal } from './Portal';
 
 interface ModalPosition {
   x: number;
@@ -29,6 +30,10 @@ export function DraggableModal({
   panelClassName = 'w-full max-w-lg p-5',
   contentClassName = 'min-h-0 flex-1 overflow-y-auto',
   backdropClassName = 'bg-black/35',
+  onKeyDown,
+  onMouseMove,
+  ariaLabel,
+  closeOnBackdropClick = true,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -38,6 +43,10 @@ export function DraggableModal({
   panelClassName?: string;
   contentClassName?: string;
   backdropClassName?: string;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  onMouseMove?: () => void;
+  ariaLabel?: string;
+  closeOnBackdropClick?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<ActivePointer | null>(null);
@@ -150,11 +159,12 @@ export function DraggableModal({
   };
 
   return (
-    <div
-      className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
+    <Portal>
+      <div
+        className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
       onClick={(event) => {
         event.stopPropagation();
-        onClose();
+        if (closeOnBackdropClick) onClose();
       }}
       onPointerDown={(event) => event.stopPropagation()}
       role="presentation"
@@ -174,8 +184,11 @@ export function DraggableModal({
         }
         onClick={(event) => event.stopPropagation()}
         onDragStart={(event) => event.preventDefault()}
+        onKeyDown={onKeyDown}
+        onMouseMove={onMouseMove}
         role="dialog"
         aria-modal="true"
+        aria-label={ariaLabel}
       >
         <div
           className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3 cursor-move touch-none"
@@ -202,6 +215,7 @@ export function DraggableModal({
         </div>
         <div className={`pt-3 ${contentClassName}`}>{children}</div>
       </div>
-    </div>
+      </div>
+    </Portal>
   );
 }

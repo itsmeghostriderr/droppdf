@@ -115,7 +115,7 @@ export function EncodeLearnView({
           <h2 className="text-xl font-bold text-[var(--color-text)]">{intro.heading}</h2>
           <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{intro.firstParagraph}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setAlgoMode('encode')}
@@ -294,7 +294,7 @@ export function EncodeLearnView({
         <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{intro.firstParagraph}</p>
       </div>
       <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-2.5 w-4 h-4 text-[var(--color-text-muted)]" />
+        <Search className="pointer-events-none absolute start-3 top-2.5 w-4 h-4 text-[var(--color-text-muted)]" />
         <input
           type="text"
           value={asciiQuery}
@@ -344,13 +344,13 @@ export function EncodeDevView({ toolId, language }: { toolId: string; language: 
           <p className="text-sm text-[var(--color-text-muted)]">
             {getUiText(language, 'A Data URI embeds a small file directly inside a URL string using the syntax below:')}
           </p>
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 font-mono text-xs text-[var(--color-text)]">
+          <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 font-mono text-xs text-[var(--color-text)] break-all">
             {DATA_URI_GUIDE.syntax}
           </div>
         </div>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-[var(--color-text)]">{tx('Common MIME types')}</h3>
-          <div className="rounded-xl border border-[var(--color-border)] overflow-hidden">
+          <div className="rounded-xl border border-[var(--color-border)] overflow-x-auto">
             <table className="w-full text-start text-xs border-collapse">
               <tbody className="divide-y divide-[var(--color-border)]/70">
                 {DATA_URI_GUIDE.mimeTypes.map((m) => (
@@ -402,7 +402,7 @@ export function EncodeDevView({ toolId, language }: { toolId: string; language: 
             key={block.title}
             className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 px-4 py-2.5">
               <div>
                 <div className="text-xs font-semibold text-[var(--color-text)]">{tx(block.title)}</div>
                 <div className="text-[11px] text-[var(--color-text-muted)]">{tx(block.description)}</div>

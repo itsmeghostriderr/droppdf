@@ -91,6 +91,14 @@ const allowedText = new Set([
   'Debian / Ubuntu (.deb)',
   'LF (\\n)',
   'CRLF (\\r\\n)',
+  'application/octet-stream',
+  'idle',
+  'PAD',
+  'Basic dXNlcjpwYTpzcyE=',
+  'https://example.com/search?q=hello',
+  '<h1>Hello from DropPDF</h1>',
+  'body { color: #0f9d8a; }',
+  'begin 644 hello.txt ... ` end',
 ]);
 
 const issues = [];
@@ -116,12 +124,31 @@ function record(value, file, node) {
   issues.push(`${path.relative(process.cwd(), file)}:${node.loc?.start.line ?? 0}: ${JSON.stringify(normalized)}`);
 }
 
+function checkVisibleExpression(expression, file) {
+  if (!expression || typeof expression !== 'object') return;
+  if (expression.type === 'StringLiteral') {
+    record(expression.value, file, expression);
+  } else if (expression.type === 'TemplateLiteral' && expression.expressions.length === 0) {
+    record(expression.quasis[0]?.value.cooked ?? '', file, expression);
+  } else if (expression.type === 'ConditionalExpression') {
+    checkVisibleExpression(expression.consequent, file);
+    checkVisibleExpression(expression.alternate, file);
+  } else if (expression.type === 'LogicalExpression' && (expression.operator === '||' || expression.operator === '??')) {
+    checkVisibleExpression(expression.right, file);
+  }
+}
+
 function visit(node, file, parentTag = '') {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'JSXElement') {
     const name = node.openingElement.name;
     const tag = name.type === 'JSXIdentifier' ? name.name : '';
-    for (const child of node.children) visit(child, file, tag);
+    for (const child of node.children) {
+      if (child.type === 'JSXExpressionContainer' && tag !== 'code' && tag !== 'pre') {
+        checkVisibleExpression(child.expression, file);
+      }
+      visit(child, file, tag);
+    }
     for (const attribute of node.openingElement.attributes) {
       if (
         attribute.type === 'JSXAttribute' &&
@@ -131,11 +158,7 @@ function visit(node, file, parentTag = '') {
         const value = attribute.value;
         if (value?.type === 'StringLiteral') record(value.value, file, value);
         if (value?.type === 'JSXExpressionContainer') {
-          const expression = value.expression;
-          if (expression.type === 'StringLiteral') record(expression.value, file, expression);
-          if (expression.type === 'TemplateLiteral' && expression.expressions.length === 0) {
-            record(expression.quasis[0]?.value.cooked ?? '', file, expression);
-          }
+          checkVisibleExpression(value.expression, file);
         }
       }
     }

@@ -1,0 +1,361 @@
+import { TOOL_FILE_LIMITS } from '../../config/fileLimits';
+import type { LocaleDocsBundle } from './types';
+
+export const DOCS_EN: LocaleDocsBundle = {
+  tools: {
+    merge: {
+      whatItDoes: 'Combines two or more PDF files into one document in the exact order you arrange.',
+      whenToUse: [
+        'Joining ID proof, address proof, and application form for a government or job upload.',
+        'Combining separate scanned chapters or monthly invoices into one shareable PDF.',
+        'Putting cover letter and resume together before emailing.',
+      ],
+      options: 'Drag files by the grip handle or use the Up/Down arrow buttons to reorder before processing.',
+      tips: 'If combined size exceeds 50 MB in the browser, merge in smaller batches first.',
+      webVsDesktop: 'Same pdf-lib engine on web and desktop; the desktop app is recommended for daily large merges.',
+    },
+    split: {
+      whatItDoes: 'Extracts specific page ranges, selected thumbnails, or bursts every page into separate PDFs.',
+      whenToUse: [
+        'Pulling just pages 2–4 out of a long contract or bank statement.',
+        'Breaking a huge PDF into smaller parts before compressing or running OCR.',
+        'Saving each page of a multi-page receipt pack as its own PDF inside a ZIP.',
+      ],
+      options: 'Mode: Ranges (e.g. 1-3, 5), Select (click thumbnails), or Every Page (with optional ZIP bundle).',
+      tips: 'Use Split first whenever another tool warns that a file is too large for browser memory.',
+      webVsDesktop: 'Same engine on both platforms; outputs save cleanly as new files.',
+    },
+    rotate: {
+      whatItDoes: 'Rotates all pages or selected page thumbnails clockwise by 90°, 180°, or 270°.',
+      whenToUse: [
+        'Fixing upside-down RTO or passport scans from a phone camera.',
+        'Rotating a single landscape table page inside a portrait report.',
+        'Correcting sideways office scanner batches.',
+      ],
+      options: 'Choose 90°/180°/270° CW for all pages, or click individual thumbnails for per-page rotation.',
+      tips: 'Rotation updates PDF page metadata without re-compressing text or images.',
+      webVsDesktop: 'Identical fast vector operation on web and desktop.',
+    },
+    reorder: {
+      whatItDoes: 'Rearranges PDF pages visually using drag-and-drop thumbnails or arrow buttons.',
+      whenToUse: [
+        'Fixing out-of-order scanned pages from an automatic document feeder.',
+        'Moving an executive summary page to the front of a proposal.',
+        'Swapping back/front order of scanned ID cards.',
+      ],
+      options: 'Drag thumbnails into place or tap the move buttons in the grid.',
+      tips: 'Original PDF is untouched; DropPDF saves a new _reordered.pdf file.',
+      webVsDesktop: 'Identical engine on web and desktop.',
+    },
+    deletePages: {
+      whatItDoes: 'Removes unwanted pages by clicking their thumbnails and saves a clean copy.',
+      whenToUse: [
+        'Deleting blank back pages from duplex scans.',
+        'Removing confidential appendix pages before sharing externally.',
+        'Trimming extra instruction sheets from downloaded forms.',
+      ],
+      options: 'Click any thumbnail to mark it for removal (at least one page must remain).',
+      tips: 'Double-check page thumbnails if the document has rotated or scanned pages.',
+      webVsDesktop: 'Identical engine on web and desktop.',
+    },
+    compress: {
+      whatItDoes: 'Shrinks PDF file size by rendering pages and re-encoding them at optimized JPEG quality.',
+      whenToUse: [
+        'Shrinking a scanned certificate or RTO document under a 200 KB or 2 MB portal upload limit.',
+        'Reducing heavy photo-filled PDFs so they send quickly over email or chat.',
+        'Trimming large presentation exports for mobile viewing.',
+      ],
+      options: 'Low (high clarity), Medium (balanced), or High (smallest size).',
+      tips: 'DropPDF never returns a compressed file larger than your original—if the result grows, it keeps the original copy automatically.',
+      webVsDesktop: 'Same engine today; desktop app is recommended for large multi-page PDFs.',
+    },
+    imagesToPdf: {
+      whatItDoes: 'Combines PNG, JPG, or WebP images into a single neatly formatted PDF.',
+      whenToUse: [
+        'Turning phone photos of receipts, forms, or whiteboards into one PDF application packet.',
+        'Creating a printable A4 or Letter PDF from scanned ID front and back photos.',
+        'Packaging portfolio images into one document.',
+      ],
+      options: 'Page size (A4, US Letter, Fit to Image), Orientation (Auto/Portrait/Landscape), and Margin (pt).',
+      tips: 'Resize huge camera images (>25 MP) first if combining dozens of photos in a browser.',
+      webVsDesktop: 'Same engine on web and desktop.',
+    },
+    officeToPdf: {
+      whatItDoes: 'Converts Word (.docx), Excel (.xlsx/.xls/.csv), and plain text (.txt/.md) files to PDF locally using docx-preview, SheetJS styled parsing, and bundled Noto/Liberation fonts.',
+      whenToUse: [
+        'Turning a styled Word resume, letter, or bordered table into a PDF without leaving your device.',
+        'Exporting a multi-sheet Excel workbook with colors, merged cells, column widths, and fit-to-one-page-wide layout.',
+        'Converting Gujarati or Hindi documents (auto-switches pages requiring complex Indic shaping to Exact mode).',
+      ],
+      options: 'Mode (Selectable Text or Exact Look Image), Page size (A4/Letter), Render DPI (150/200), optional searchable OCR layer, and Excel setup.',
+      tips: 'Review the Conversion Fidelity Report after running. Pages with complex scripts, rotated text, or gradients auto-switch to Exact mode to preserve layout.',
+      webVsDesktop: 'Rendered offline with bundled TTF fonts (zero CDN) on both web and desktop.',
+    },
+    pdfToImages: {
+      whatItDoes: 'Renders PDF pages into crisp PNG or JPG images, optionally bundled into a ZIP.',
+      whenToUse: [
+        'Uploading a PDF page to a portal or chat app that only accepts JPG/PNG.',
+        'Exporting slides or flyers as images for social media or documents.',
+        'Saving a single crisp page preview for embedding in a report.',
+      ],
+      options: 'Format (PNG/JPG), Resolution (72, 150, or 300 DPI), and ZIP bundle toggle.',
+      tips: '150 DPI is ideal for screens and most forms. Use 300 DPI only when needed—high DPI on many pages uses significant memory.',
+      webVsDesktop: 'Same rendering engine; desktop is more comfortable for long 300 DPI exports.',
+    },
+    extractText: {
+      whatItDoes: 'Extracts embedded selectable text from a PDF into a plain .txt file.',
+      whenToUse: [
+        'Copying text from a long digital report, invoice, or e-book without formatting clutter.',
+        'Archiving meeting notes or legal text in a searchable plain-text file.',
+        'Pulling content out to paste into an email or editor.',
+      ],
+      options: 'Toggle page separator headers (--- Page N ---).',
+      tips: 'Works on digital PDFs with selectable text. For scanned image PDFs, use OCR instead.',
+      webVsDesktop: 'Identical local pdf.js text extraction on web and desktop.',
+    },
+    ocr: {
+      whatItDoes: 'Recognizes printed text in scanned PDFs or images and outputs a searchable PDF and/or .txt file.',
+      whenToUse: [
+        'Making scanned English, Hindi, or Gujarati government/RTO documents searchable.',
+        'Digitizing printed bills, notices, or textbook pages taken with a phone camera.',
+        'Extracting text before converting a scan into Word.',
+      ],
+      options: 'Language: English, Hindi, Gujarati, English+Hindi, or English+Gujarati. Toggle searchable PDF and .txt outputs.',
+      tips: 'Speed is typically ~1–3 seconds per page (longer with dual languages). OCR packs are bundled locally for offline use; straight, crisp scans give the best accuracy.',
+      webVsDesktop: 'Same Tesseract WASM engine; desktop app is recommended for large batches.',
+    },
+    pdfToWord: {
+      whatItDoes: 'Converts PDF pages into editable Word (.docx) files using layout-aware modes (Auto, Hybrid, Editable, Exact, Plain) with a Fidelity Report.',
+      whenToUse: [
+        'Designed PDFs with colored boxes, logos, borders, or watermarks — choose Hybrid mode.',
+        'Text-heavy reports or simple tables — choose Editable mode for flowing paragraphs and tables.',
+        'Scanned or garbled PDFs — Auto mode triggers local OCR while optionally keeping the original scan image.',
+      ],
+      options: 'Mode selector (Auto/Hybrid/Editable/Exact/Plain), per-page overrides, Keep images separately, Keep scan behind OCR, and Visual similarity check.',
+      tips: 'Check the Fidelity Report after conversion: if similarity is below 90%, retry in Hybrid or Exact mode.',
+      webVsDesktop: 'Identical local converter with bundled fonts on web and desktop.',
+    },
+    pdfToExcel: {
+      whatItDoes: 'Detects row and column alignments from PDF text and exports them into an .xlsx workbook.',
+      whenToUse: [
+        'Pulling bank statement or invoice line items into Excel for review.',
+        'Extracting price lists or schedules from supplier PDFs.',
+        'Saving multi-page tabular reports with one sheet per page.',
+      ],
+      options: 'Toggle whether to create a separate Excel sheet per PDF page.',
+      tips: 'Columns are inferred from X/Y text positions—review numbers carefully and run OCR first on scanned tables.',
+      webVsDesktop: 'Identical local converter on web and desktop.',
+    },
+    protect: {
+      whatItDoes: 'Encrypts a PDF with AES-256 opening/owner passwords and permission flags using qpdf WASM.',
+      whenToUse: [
+        'Password-protecting payroll slips, ID scans, or tax PDFs before sharing.',
+        'Adding print/copy/modify restrictions to a draft proposal.',
+        'Securing personal archives stored on a USB drive.',
+      ],
+      options: 'Open Password (required), Owner Password (optional), plus Allow Print / Copy / Modify checkboxes.',
+      tips: 'Passwords cannot be recovered if lost—store a copy safely outside the file.',
+      webVsDesktop: 'Same qpdf WASM engine on web and desktop.',
+    },
+    unlock: {
+      whatItDoes: 'Decrypts a password-protected PDF (using the password you provide) into an open copy.',
+      whenToUse: [
+        'Removing the open password from your own bank statement so you can merge or print it.',
+        'Preparing an unlocked working copy of a form you already have permission to access.',
+        'Checking a password before archiving.',
+      ],
+      options: 'Current PDF Password.',
+      tips: 'DropPDF only unlocks files when you supply the valid password; forgotten passwords cannot be cracked.',
+      webVsDesktop: 'Same qpdf WASM engine on web and desktop.',
+    },
+    watermark: {
+      whatItDoes: 'Stamps customizable text or PNG/JPG image watermarks across every page.',
+      whenToUse: [
+        'Marking draft agreements as "CONFIDENTIAL" or "SAMPLE".',
+        'Adding a subtle company logo to proposals before sending.',
+        'Stamping "COPY" across scanned ID cards for verification submissions.',
+      ],
+      options: 'Text or image watermark, color, opacity, rotation angle, and placement (center, corners, or tiled grid).',
+      tips: 'Lower opacity (20–30%) keeps underlying text easy to read.',
+      webVsDesktop: 'Identical local pdf-lib engine on web and desktop.',
+    },
+    pageNumbers: {
+      whatItDoes: 'Adds clean, customizable page numbering in top or bottom margins.',
+      whenToUse: [
+        'Numbering a merged application packet or court bundle.',
+        'Adding "Page 1 of N" footers to printed manuals and study notes.',
+        'Starting numbering at a custom offset for chapter appendices.',
+      ],
+      options: 'Position (top/bottom, left/center/right), Format (number, Page X of Y, - X -), and Start At number.',
+      tips: 'Works cleanly on mixed A4 and Letter PDFs without disturbing existing content.',
+      webVsDesktop: 'Identical engine on web and desktop.',
+    },
+    editMetadata: {
+      whatItDoes: 'Reads and edits embedded PDF document metadata fields.',
+      whenToUse: [
+        'Setting a clean Title and Author before publishing a PDF report.',
+        'Clearing old software or author tags for privacy before sharing.',
+        'Adding searchable Subject and Keyword terms.',
+      ],
+      options: 'Title, Author, Subject, and comma-separated Keywords.',
+      tips: 'Existing fields load automatically when you open a PDF in this tool.',
+      webVsDesktop: 'Identical engine on web and desktop.',
+    },
+    flatten: {
+      whatItDoes: 'Bakes interactive AcroForm fields permanently into static page content.',
+      whenToUse: [
+        'Locking filled-in application forms so values cannot be accidentally altered.',
+        'Ensuring filled form values display reliably in every mobile PDF viewer or printer.',
+        'Preparing finalized PDFs for archival.',
+      ],
+      options: 'Toggle flattening interactive AcroForm fields.',
+      tips: 'Keep an editable copy before flattening in case you need to fix a typo later.',
+      webVsDesktop: 'Identical engine on web and desktop.',
+    },
+    annotate: {
+      whatItDoes: 'Adds drawn signatures, uploaded images, text labels, and highlights anywhere on any PDF page.',
+      whenToUse: [
+        'Signing a rental agreement, consent form, or declaration locally.',
+        'Filling in quick text answers (name, date, "APPROVED") onto a flat PDF form.',
+        'Highlighting key clauses before sending a document back for review.',
+      ],
+      options: 'Font size (6–120 px), Helvetica/Times/Courier, bold, color picker, aspect lock, rotation, zoom (50–200%), arrow-key nudging, and inline editing.',
+      tips: 'This places a visual signature image—it is NOT a cryptographic/certified digital signature (DSC/eSign).',
+      webVsDesktop: 'Exact same shared AnnotateEditor component on web and desktop.',
+    },
+    imageUtilities: {
+      whatItDoes: 'Resizes, compresses, converts formats (PNG, JPG, WebP, HEIC), and strips EXIF/GPS metadata from images.',
+      whenToUse: [
+        'Shrinking passport photos or signatures to exact pixel dimensions for online forms.',
+        'Removing camera GPS location tags before uploading photos publicly.',
+        'Converting heavy PNG screenshots into smaller WebP or JPG files.',
+      ],
+      options: 'Tabs for Resize (W/H px + aspect ratio), Compress (target MB + quality), Convert (format + quality), and EXIF strip checkbox.',
+      tips: 'HEIC decoding depends on browser support; Safari supports it natively while other browsers may need JPG/PNG input.',
+      webVsDesktop: 'Same local browser canvas pipeline on web and desktop.',
+    },
+    removeBackground: {
+      whatItDoes: 'Removes image backgrounds locally using ONNX segmentation with live mask controls and manual touch-up brushes.',
+      whenToUse: [
+        'Cleaning up a passport-style headshot or product photo without uploading it anywhere.',
+        'Restoring faint hair, glasses, or edges that an automated cutout trimmed too tightly.',
+        'Exporting transparent PNG/WebP, white/solid background, or blurred-original JPG.',
+      ],
+      options: 'Quality presets: Fast (isnet_quint8, bundled), Balanced (optional), High (optional). Preserve resolution toggle, mask refinement sliders, Restore/Erase brushes, and Before/After slider.',
+      tips: 'Runs inside a Web Worker with Cancel and friendly out-of-memory errors. Optional Balanced/High packs download only on demand.',
+      webVsDesktop: 'Same local segmentation & full-resolution mask editor on web and desktop.',
+    },
+  },
+  bigFileRows: [
+    {
+      group: 'Core PDF edits',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.merge.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.merge.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.merge.hardMB} MB`,
+      notes: 'Fast vector operations; scaled down on phones/low-RAM devices.',
+    },
+    {
+      group: 'Compress PDF',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.compress.warnMB} MB / ${TOOL_FILE_LIMITS.compress.warnPages} pages`,
+      strongWarn: `${TOOL_FILE_LIMITS.compress.strongMB} MB / ${TOOL_FILE_LIMITS.compress.strongPages} pages`,
+      hardLimit: 'Soft warning',
+      notes: 'Never returns a file larger than the original.',
+    },
+    {
+      group: 'PDF to Images',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.pdfToImages.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.warnPages} pages`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToImages.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.strongPages} pages`,
+      hardLimit: 'Soft warning',
+      notes: 'DPI > 200 increases RAM usage sharply.',
+    },
+    {
+      group: 'OCR',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.ocr.warnMB} MB / ${TOOL_FILE_LIMITS.ocr.warnPages} pages`,
+      strongWarn: `${TOOL_FILE_LIMITS.ocr.strongMB} MB / ${TOOL_FILE_LIMITS.ocr.strongPages} pages`,
+      hardLimit: 'Soft warning',
+      notes: '~1–3 seconds per page locally.',
+    },
+    {
+      group: 'Convert from PDF',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.pdfToWord.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.warnPages} pages`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToWord.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.strongPages} pages`,
+      hardLimit: 'Soft warning',
+      notes: 'Hybrid/Exact keep backgrounds behind editable text; scanned pages auto-trigger OCR.',
+    },
+    {
+      group: 'Password Security',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.protect.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.protect.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.protect.hardMB} MB`,
+      notes: 'Runs locally using qpdf WebAssembly.',
+    },
+    {
+      group: 'Images to PDF',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.imagesToPdf.warnMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.warnCount} images`,
+      strongWarn: `${TOOL_FILE_LIMITS.imagesToPdf.strongMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.strongCount} images`,
+      hardLimit: 'Soft warning',
+      notes: `Single image > ${TOOL_FILE_LIMITS.imagesToPdf.warnMegapixels} MP warns.`,
+    },
+    {
+      group: 'Image Utilities',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.imageUtilities.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.imageUtilities.strongMegapixels} MP`,
+      hardLimit: 'Soft warning',
+      notes: 'Based on image pixel count.',
+    },
+    {
+      group: 'Remove Background',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.removeBackground.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.removeBackground.strongMegapixels} MP`,
+      hardLimit: 'Soft warning',
+      notes: 'Mask upscaled onto original full-res pixels; optional quality packs.',
+    },
+    {
+      group: 'Office to PDF',
+      comfortable: `Up to ${TOOL_FILE_LIMITS.officeToPdf.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.officeToPdf.strongMB} MB`,
+      hardLimit: 'Soft warning',
+      notes: 'Local docx-preview, styled Excel sheets, bundled fonts & auto Exact fallback for Indic scripts.',
+    },
+  ],
+  landingFaq: [
+    {
+      q: 'Which Windows versions are supported?',
+      a: 'DropPDF desktop targets Windows 10 and Windows 11 (64-bit). In the browser, it also runs offline in any modern Edge, Chrome, Firefox, or Safari window and installs as a standalone web app.',
+    },
+    {
+      q: 'Is it really 100% offline?',
+      a: 'Yes. All PDF manipulation, AES-256 encryption (qpdf WASM), Tesseract OCR language packs (English, Hindi, Gujarati), and background removal models are bundled locally inside the app. Turn off Wi-Fi and every tool continues working.',
+    },
+    {
+      q: 'Why does Windows SmartScreen warn on first open?',
+      a: 'Independent desktop builds distributed without a paid enterprise EV signing certificate trigger Microsoft Defender SmartScreen on first launch. Click "More info" and then "Run anyway".',
+    },
+    {
+      q: 'Where do results go?',
+      a: 'In the browser version, processed files stay in local memory until you download them — originals are never touched. In the Windows/Linux desktop build, outputs save cleanly alongside the source file with a descriptive suffix.',
+    },
+    {
+      q: 'Is Linux supported?',
+      a: 'Yes. The desktop Tauri target builds native Linux .AppImage and .deb packages sharing the exact same interface, and Linux browsers can also install the offline web app.',
+    },
+    {
+      q: 'Is it really free?',
+      a: 'Yes. All 22 offline PDF and image tools are free to use with no account, no daily file limit, and no watermarks. Optional support helps keep the project going.',
+    },
+    {
+      q: 'Which file sizes work?',
+      a: 'Everyday PDFs and photos run smoothly right in the browser, with smart warnings scaled to your device memory before heavy jobs start. See the full per-tool guide for exact thresholds and desktop tips.',
+      linkLabel: 'Read file size limits',
+    },
+    {
+      q: 'Is there a Mac version?',
+      a: 'The website works in Mac browsers (Safari, Chrome, Edge, and Firefox) and can be installed as an offline web app. There is no standalone Mac desktop app yet.',
+    },
+    {
+      q: 'How do I report a bug?',
+      a: 'Send a short note describing what happened, your browser or desktop version, and any error message. Please avoid attaching private or sensitive files.',
+      linkLabel: 'Go to Contact page',
+    },
+  ],
+};

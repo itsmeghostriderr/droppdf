@@ -41,7 +41,7 @@ export function SiteFooter({
         className={`mx-auto ${maxWidthClass} px-4 sm:px-6 py-6 flex flex-col gap-4 text-[13px] leading-relaxed text-[var(--color-text-muted)]`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
             <span className="font-semibold text-[var(--color-text)]">DropPDF</span>
             <span className="tabular-nums">v{footerVersion}</span>
             {inTauri && isUpdateAvailable && (
@@ -82,28 +82,28 @@ export function SiteFooter({
           <a
             href="/about"
             onClick={(e) => handleLink(e, '/about')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.footer.about}
           </a>
           <a
             href="/privacy"
             onClick={(e) => handleLink(e, '/privacy')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.footer.privacy}
           </a>
           <a
             href="/terms"
             onClick={(e) => handleLink(e, '/terms')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.footer.terms}
           </a>
           <a
             href="/contact"
             onClick={(e) => handleLink(e, '/contact')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.footer.contact}
           </a>
@@ -111,7 +111,7 @@ export function SiteFooter({
             <a
               href="/download"
               onClick={(e) => handleLink(e, '/download')}
-              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
             >
               {t.landing.navDownload}
             </a>
@@ -119,7 +119,7 @@ export function SiteFooter({
           <a
             href="/docs"
             onClick={(e) => handleLink(e, '/docs')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.navDocs}
           </a>
@@ -133,7 +133,7 @@ export function SiteFooter({
                 handleLink(e, '/encode');
               }
             }}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4 whitespace-nowrap"
+            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
           >
             {t.encode.navLabel}
           </a>
@@ -141,7 +141,7 @@ export function SiteFooter({
             <button
               type="button"
               onClick={onOpenApp}
-              className="inline-flex items-center min-h-[44px] sm:min-h-0 sm:ms-auto font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 sm:ms-auto font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer text-start"
             >
               {t.common.launchWorkspace}
             </button>

@@ -52,12 +52,12 @@ export const UI_TEXT_DOCS_AND_TOOLS: Record<string, LocalizedText> = {
   'Owner Password (Optional)': { hi: 'स्वामी पासवर्ड (वैकल्पिक)', zh: '所有者密码（可选）', es: 'Contraseña de propietario (opcional)', fr: 'Mot de passe propriétaire (facultatif)', ar: 'كلمة مرور المالك (اختيارية)' },
   'Defaults to distinct owner key': { hi: 'डिफ़ॉल्ट रूप से अलग स्वामी कुंजी उपयोग होगी', zh: '默认使用独立的所有者密钥', es: 'Por defecto usa una clave de propietario distinta', fr: 'Par défaut, clé propriétaire distincte', ar: 'تُستخدم افتراضياً مفتاح مالك منفصل' },
   'Allow copying text & graphics': { hi: 'टेक्स्ट और ग्राफ़िक्स कॉपी करने की अनुमति दें', zh: '允许复制文本和图形', es: 'Permitir copiar texto y gráficos', fr: 'Autoriser la copie du texte et des graphiques', ar: 'السماح بنسخ النص والرسومات' },
-  'Uses AES-256 encryption via local qpdf-wasm — preserves selectable text and vector clarity.': {
-    hi: 'स्थानीय qpdf-wasm द्वारा AES-256 एन्क्रिप्शन का उपयोग करता है — चयन योग्य टेक्स्ट और वेक्टर स्पष्टता सुरक्षित रहती है।',
-    zh: '通过本地 qpdf-wasm 使用 AES-256 加密——保留可选文本和矢量清晰度。',
-    es: 'Usa cifrado AES-256 mediante qpdf-wasm local: conserva el texto seleccionable y la nitidez vectorial.',
-    fr: 'Utilise le chiffrement AES-256 via qpdf-wasm local — préserve le texte sélectionnable et la netteté vectorielle.',
-    ar: 'يستخدم تشفير AES-256 عبر qpdf-wasm محلياً — ويحافظ على النص القابل للتحديد ووضوح المتجهات.',
+  'Uses AES-256 encryption via local qpdf WASM — preserves selectable text and vector clarity.': {
+    hi: 'स्थानीय qpdf WASM द्वारा AES-256 एन्क्रिप्शन का उपयोग करता है — चयन योग्य टेक्स्ट और वेक्टर स्पष्टता सुरक्षित रहती है।',
+    zh: '通过本地 qpdf WASM 使用 AES-256 加密——保留可选文本和矢量清晰度。',
+    es: 'Usa cifrado AES-256 mediante qpdf WASM local: conserva el texto seleccionable y la nitidez vectorial.',
+    fr: 'Utilise le chiffrement AES-256 via qpdf WASM local — préserve le texte sélectionnable et la netteté vectorielle.',
+    ar: 'يستخدم تشفير AES-256 عبر qpdf WASM محلياً — ويحافظ على النص القابل للتحديد ووضوح المتجهات.',
   },
   'Current PDF Password': { hi: 'वर्तमान PDF पासवर्ड', zh: '当前 PDF 密码', es: 'Contraseña actual del PDF', fr: 'Mot de passe actuel du PDF', ar: 'كلمة مرور PDF الحالية' },
   'Enter password to decrypt PDF': { hi: 'PDF अनलॉक करने के लिए पासवर्ड दर्ज करें', zh: '输入用于解密 PDF 的密码', es: 'Introduce la contraseña para descifrar el PDF', fr: 'Saisissez le mot de passe pour déchiffrer le PDF', ar: 'أدخل كلمة المرور لفك تشفير PDF' },

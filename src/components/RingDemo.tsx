@@ -54,16 +54,16 @@ function DemoResultStage({
   }, [toolId]);
 
   const titles: Partial<Record<ToolId, { title: string; subtitle: string }>> = {
-    merge: { title: 'Merged.pdf', subtitle: '3 documents combined locally in 42 ms' },
+    merge: { title: 'Merged.pdf', subtitle: getUiText(language, '3 documents combined locally in 42 ms') },
     compress: { title: 'Tax papers_compressed.pdf', subtitle: '8.4 MB -> 1.2 MB (-86%)' },
-    pdfToWord: { title: 'Tax papers.docx', subtitle: 'Converted to editable Word & Excel tables' },
-    ocr: { title: 'Tax papers_ocr.pdf', subtitle: 'Scanned text lines recognized & selectable' },
-    removeBackground: { title: 'Portrait_nobg.png', subtitle: 'Background removed locally to transparent PNG' },
-    protect: { title: 'Tax papers_protected.pdf', subtitle: 'AES-256 lock applied locally via qpdf' },
-    split: { title: 'Tax papers_split_pages.zip', subtitle: 'Document separated into individual page files' },
-    imagesToPdf: { title: 'Receipts_images.pdf', subtitle: '3 photos stacked into a clean A4 PDF' },
+    pdfToWord: { title: 'Tax papers.docx', subtitle: getUiText(language, 'Converted to editable Word & Excel tables') },
+    ocr: { title: 'Tax papers_ocr.pdf', subtitle: getUiText(language, 'Scanned text lines recognized & selectable') },
+    removeBackground: { title: 'Portrait_nobg.png', subtitle: getUiText(language, 'Background removed locally to transparent PNG') },
+    protect: { title: 'Tax papers_protected.pdf', subtitle: getUiText(language, 'AES-256 lock applied locally via qpdf') },
+    split: { title: 'Tax papers_split_pages.zip', subtitle: getUiText(language, 'Document separated into individual page files') },
+    imagesToPdf: { title: 'Receipts_images.pdf', subtitle: getUiText(language, '3 photos stacked into a clean A4 PDF') },
   };
-  const copy = titles[toolId] || { title: 'Output.pdf', subtitle: 'Processed locally' };
+  const copy = titles[toolId] || { title: 'Output.pdf', subtitle: getUiText(language, 'Processed locally') };
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -85,7 +85,7 @@ function DemoResultStage({
       <div
         style={{ left: clampedX, top: clampedY }}
         onClick={(e) => e.stopPropagation()}
-        className="win-card win-glass fixed -translate-x-1/2 -translate-y-1/2 w-[min(92vw,312px)] flex flex-col items-center justify-center text-center py-5 px-4 shadow-2xl animate-[fadeOnlyIn_180ms_ease-out]"
+        className="win-card win-glass fixed -translate-x-1/2 -translate-y-1/2 w-[min(92vw,312px)] max-h-[calc(100dvh-24px)] overflow-y-auto flex flex-col items-center justify-center text-center py-5 px-4 shadow-2xl animate-[fadeOnlyIn_180ms_ease-out]"
         aria-live="polite"
       >
         {/* Per-tool visual scene */}
@@ -396,7 +396,7 @@ export function RingDemo() {
       {/* Fake Desktop / File Explorer Demo Stage */}
       <div className="win-card relative overflow-hidden min-h-[420px] flex flex-col select-none">
         {/* Fake Explorer Window Bar */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/70">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/70">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text)]">
             <FolderOpen className="w-4 h-4 text-[var(--color-primary)]" />
             <span>{uiCopy.ringDemoExplorer}</span>
@@ -420,7 +420,7 @@ export function RingDemo() {
           </div>
 
           {/* Interactive Stage */}
-          <div className="md:col-span-9 relative flex items-center justify-center p-8 bg-[var(--color-bg)]/35 min-h-[360px]">
+          <div className="md:col-span-9 relative flex items-center justify-center p-4 sm:p-8 bg-[var(--color-bg)]/35 min-h-[360px]">
             <div className="relative flex flex-col items-center">
               {!state.hasInteracted && (
                 <div className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3 py-1 text-xs font-semibold text-[#1B2A2A] shadow-sm animate-bounce motion-reduce:animate-none">
@@ -435,7 +435,7 @@ export function RingDemo() {
                 onPointerDown={handleCardPointerDown}
                 onKeyDown={handleCardKeyDown}
                 aria-label={uiCopy.ringDemoAria.replace('{filename}', 'Tax papers.pdf')}
-                className={`relative z-20 w-44 rounded-[14px] border-2 border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-md hover:border-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] transition-transform touch-none ${
+                className={`relative z-20 w-44 rounded-[14px] border-2 border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-start shadow-md hover:border-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] transition-transform touch-none ${
                   isDragging ? 'cursor-grabbing opacity-20' : 'cursor-grab'
                 }`}
               >
@@ -548,7 +548,7 @@ export function RingDemo() {
           <button
             type="button"
             onClick={() => realInputRef.current?.click()}
-            className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer whitespace-nowrap"
+            className="max-w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer text-center"
           >
             {getUiText(language, 'Choose a real file')}
           </button>

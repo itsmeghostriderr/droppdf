@@ -1,7 +1,7 @@
 {
   "name": "droppdf",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.1.9",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -12,12 +12,14 @@
     "build": "tsx scripts/build-seo.ts --pre && vite build && tsx scripts/build-seo.ts --post",
     "postbuild": "node scripts/check-dist.mjs && node -e \"require('fs').copyFileSync('dist/app/index.html','dist/app-shell.html')\"",
     "check:dist": "node scripts/check-dist.mjs",
+    "check:version": "node scripts/check-version.mjs",
     "check:i18n": "tsx scripts/check-i18n.mjs && node scripts/check-hardcoded-ui.mjs",
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of['dist','server.js'])fs.rmSync(p,{recursive:true,force:true})})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/ringPart2.test.ts tests/annotate.test.ts tests/fileLimits.test.ts tests/maskProcessing.test.ts tests/base64.test.ts tests/pdfToWord.test.ts tests/officeToPdf.test.ts tests/workspace.test.ts tests/encode.test.ts tests/routes.test.ts tests/siteUrl.test.ts tests/support.test.ts tests/githubSweep.test.ts tests/part3.test.ts tests/part4.test.ts tests/wrangler.test.ts tests/distGuard.test.ts tests/i18n.test.ts tests/settingsWorker.test.ts tests/toolPagesLocalization.test.ts",
-    "check:localized-routes": "node scripts/check-localized-routes.mjs"
+    "test": "node scripts/check-version.mjs && tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/ringPart2.test.ts tests/annotate.test.ts tests/fileLimits.test.ts tests/maskProcessing.test.ts tests/base64.test.ts tests/pdfToWord.test.ts tests/officeToPdf.test.ts tests/workspace.test.ts tests/encode.test.ts tests/routes.test.ts tests/siteUrl.test.ts tests/support.test.ts tests/githubSweep.test.ts tests/part3.test.ts tests/part4.test.ts tests/wrangler.test.ts tests/distGuard.test.ts tests/i18n.test.ts tests/settingsWorker.test.ts tests/toolPagesLocalization.test.ts",
+    "check:localized-routes": "node scripts/check-localized-routes.mjs",
+    "check:layout": "node scripts/check-layout.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

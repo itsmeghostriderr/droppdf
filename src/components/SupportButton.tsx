@@ -15,8 +15,8 @@ export function SupportButton({
   const setSupportOpen = useAppStore((s) => s.setSupportOpen);
   const text = label || getTranslations(language).support.buttonLabel;
 
-  const base =
-    'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors';
+  const hasDisplay = /\b(hidden|block|inline-block|flex|inline-flex|grid)\b/.test(className);
+  const base = `${hasDisplay ? '' : 'inline-flex '}items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors`;
   const styles =
     variant === 'primary'
       ? 'rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-4 py-2 text-xs font-semibold text-white'
@@ -30,7 +30,7 @@ export function SupportButton({
     <button
       type="button"
       onClick={() => setSupportOpen(true)}
-      className={`${base} ${styles} ${className}`}
+      className={`${base} ${styles} ${className}`.trim()}
     >
       <Heart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>{text}</span>

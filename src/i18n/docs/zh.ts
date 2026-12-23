@@ -1,0 +1,361 @@
+import { TOOL_FILE_LIMITS } from '../../config/fileLimits';
+import type { LocaleDocsBundle } from './types';
+
+export const DOCS_ZH: LocaleDocsBundle = {
+  tools: {
+    merge: {
+      whatItDoes: '按您排列的精确顺序将两个或多个 PDF 合并为单个文档。',
+      whenToUse: [
+        '将身份证明、地址证明和申请表合并为一个上传文件。',
+        '将多份扫描章节或月度发票整合为一份可分享的 PDF。',
+        '在发送邮件前将求职信和简历合并在一起。',
+      ],
+      options: '处理前可拖动手柄或使用上/下箭头按钮调整文件顺序。',
+      tips: '如果浏览器中总大小超过 50 MB，请先分批合并。',
+      webVsDesktop: '网页版和桌面版使用相同的 pdf-lib 引擎；日常大文件合并建议使用桌面应用。',
+    },
+    split: {
+      whatItDoes: '提取指定页码范围、勾选缩略图，或将每页拆分为单独的 PDF。',
+      whenToUse: [
+        '从长合同或银行账单中仅提取第 2–4 页。',
+        '在压缩或运行 OCR 之前将超大 PDF 拆分为较小部分。',
+        '将多页收据的每一页保存为 ZIP 内的独立 PDF。',
+      ],
+      options: '模式：范围（如 1-3, 5）、选择（点击缩略图）或每页独立（可选 ZIP 打包）。',
+      tips: '每当其他工具提示文件对浏览器内存过大时，请先使用拆分工具。',
+      webVsDesktop: '双端相同引擎；输出自动保存为新文件。',
+    },
+    rotate: {
+      whatItDoes: '将全部页面或所选页面顺时针旋转 90°、180° 或 270°。',
+      whenToUse: [
+        '校正手机拍摄的倒置证件或护照扫描件。',
+        '在纵向报告中旋转单页横向表格。',
+        '批量修正扫描方向错误的文件。',
+      ],
+      options: '为全部页面选择 90°/180°/270° 顺时针旋转，或点击单个缩略图分别旋转。',
+      tips: '旋转仅更新 PDF 页面元数据，不会重新压缩文本或图像。',
+      webVsDesktop: '网页版与桌面版均为相同的快速矢量操作。',
+    },
+    reorder: {
+      whatItDoes: '通过拖动缩略图或箭头按钮直观调整 PDF 页面顺序。',
+      whenToUse: [
+        '修正自动进纸扫描仪造成的页面乱序。',
+        '将执行摘要移到方案首页。',
+        '对调扫描证件的正反面顺序。',
+      ],
+      options: '拖动缩略图到目标位置，或点击网格中的移动按钮。',
+      tips: '原始 PDF 不会被修改；DropPDF 会保存新的 _reordered.pdf 文件。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    deletePages: {
+      whatItDoes: '点击缩略图删除不需要的页面并保存干净副本。',
+      whenToUse: [
+        '删除双面扫描产生的空白背面页。',
+        '对外分享前删除机密附录页。',
+        '去掉下载表单中多余的说明页。',
+      ],
+      options: '点击任意缩略图标记删除（至少需保留一页）。',
+      tips: '如果文档包含旋转页或扫描页，请仔细核对缩略图。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    compress: {
+      whatItDoes: '渲染页面并以优化的 JPEG 质量重新编码，从而缩小 PDF 文件体积。',
+      whenToUse: [
+        '将扫描证书压缩至 200 KB 或 2 MB 上传限制以内。',
+        '减小含大量图片的 PDF 以便通过邮件或聊天快速发送。',
+        '缩减大型演示文稿以便在手机上浏览。',
+      ],
+      options: '低（高清晰度）、中（均衡）或高（最小体积）。',
+      tips: 'DropPDF 绝不会返回比原文件更大的压缩结果；若变大则自动保留原文件。',
+      webVsDesktop: '目前相同引擎；处理大页数 PDF 建议使用桌面应用。',
+    },
+    imagesToPdf: {
+      whatItDoes: '将 PNG、JPG 或 WebP 图片合并为排版整洁的单个 PDF。',
+      whenToUse: [
+        '将收据、表单或白板照片合成一份 PDF 申请材料。',
+        '将证件正反面照片生成可打印的 A4 或 Letter PDF。',
+        '将作品集图片打包为单个文档。',
+      ],
+      options: '页面大小（A4、US Letter、适应图片）、方向（自动/纵向/横向）和页边距（pt）。',
+      tips: '如果在浏览器中合并大量超大照片（>25 MP），请先调整尺寸。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    officeToPdf: {
+      whatItDoes: '使用 docx-preview、SheetJS 和内置 Noto/Liberation 字体在本地将 Word、Excel 和文本转换为 PDF。',
+      whenToUse: [
+        '无需上传即可将 Word 简历、信件或表格转换为 PDF。',
+        '导出包含颜色、合并单元格和列宽的多工作表 Excel 工作簿。',
+        '转换印地语或古吉拉特语文档（复杂文字页面自动切换为精确模式）。',
+      ],
+      options: '模式（可选文本或精确图像）、纸张大小、DPI（150/200）、可选 OCR 层和 Excel 选项。',
+      tips: '运行后请查看还原度报告；含复杂脚本或渐变的页面会自动切换至精确模式以保留外观。',
+      webVsDesktop: '双端均使用内置 TTF 字体离线渲染（零 CDN）。',
+    },
+    pdfToImages: {
+      whatItDoes: '将 PDF 页面渲染为清晰的 PNG 或 JPG 图片，可选打包为 ZIP。',
+      whenToUse: [
+        '向仅接受 JPG/PNG 的平台或聊天应用上传 PDF 页面。',
+        '将幻灯片或传单导出为图片用于社交媒体。',
+        '保存单页高清预览用于插入报告。',
+      ],
+      options: '格式（PNG/JPG）、分辨率（72、150 或 300 DPI）和 ZIP 打包开关。',
+      tips: '屏幕查看选 150 DPI 最为合适；仅在需要时使用 300 DPI 以避免内存占用过高。',
+      webVsDesktop: '渲染引擎相同；长文档 300 DPI 导出建议用桌面版。',
+    },
+    extractText: {
+      whatItDoes: '将 PDF 中内嵌的可选文本提取为纯文本 .txt 文件。',
+      whenToUse: [
+        '从长报告、发票或电子书中无格式 clutter 地复制文本。',
+        '将会议纪要或法律文本归档为可搜索的纯文本。',
+        '提取内容并粘贴至邮件或编辑器。',
+      ],
+      options: '切换分页分隔标题（--- Page N ---）。',
+      tips: '适用于带可选文本的数字 PDF；扫描图像 PDF 请改用 OCR。',
+      webVsDesktop: '双端使用相同的本地 pdf.js 文本提取。',
+    },
+    ocr: {
+      whatItDoes: '识别扫描 PDF 或图片中的印刷文字，输出可搜索 PDF 和/或 .txt 文件。',
+      whenToUse: [
+        '让扫描的英语、印地语或古吉拉特语文件变得可搜索。',
+        '数字化手机拍摄的账单、通知或课本页面。',
+        '在转换为 Word 之前先提取扫描件文字。',
+      ],
+      options: '语言：英语、印地语、古吉拉特语、英语+印地语或英语+古吉拉特语；可选 PDF 与 .txt 输出。',
+      tips: '通常每页约需 1–3 秒（双语更久）。OCR 语言包本地内置；端正清晰的扫描件准确率最高。',
+      webVsDesktop: '相同的 Tesseract WASM 引擎；大批量任务推荐桌面应用。',
+    },
+    pdfToWord: {
+      whatItDoes: '使用版面感知模式（自动/混合/可编辑/精确/纯文本）及还原度报告将 PDF 转为 Word（.docx）。',
+      whenToUse: [
+        '带色块、徽标、边框或水印的设计型 PDF 请选混合模式。',
+        '以文字为主的报告或简单表格请选可编辑模式。',
+        '扫描或乱码 PDF：自动模式会触发本地 OCR 并可选保留原扫描图。',
+      ],
+      options: '模式选择、按页覆盖、保留独立图片、OCR 后保留扫描底图以及视觉相似度检查。',
+      tips: '转换后请查看还原度报告：若相似度低于 90%，请改用混合或精确模式重试。',
+      webVsDesktop: '双端均使用带内置字体的相同本地转换器。',
+    },
+    pdfToExcel: {
+      whatItDoes: '检测 PDF 文本中的行列对齐并导出为 .xlsx 工作簿。',
+      whenToUse: [
+        '将银行账单或发票明细导入 Excel 核对。',
+        '从供应商 PDF 中提取价格表或日程表。',
+        '将多页表格报告保存为每页一个工作表。',
+      ],
+      options: '选择是否为每个 PDF 页面创建单独的 Excel 工作表。',
+      tips: '列宽根据 X/Y 坐标推断——请仔细核对数字，扫描表格建议先运行 OCR。',
+      webVsDesktop: '网页版与桌面版使用相同本地转换器。',
+    },
+    protect: {
+      whatItDoes: '通过 qpdf WASM 使用 AES-256 打开/所有者密码和权限标记加密 PDF。',
+      whenToUse: [
+        '分享前为工资单、证件扫描或税务 PDF 加密。',
+        '为方案草稿添加禁止打印/复制/修改限制。',
+        '保护存放在 U 盘中的个人档案。',
+      ],
+      options: '打开密码（必填）、所有者密码（可选），以及允许打印/复制/修改选项。',
+      tips: '密码一旦丢失无法找回，请另行妥善保管。',
+      webVsDesktop: '双端使用相同的 qpdf WASM 引擎。',
+    },
+    unlock: {
+      whatItDoes: '使用您提供的有效密码将加密 PDF 解密为未加密副本。',
+      whenToUse: [
+        '移除本人银行账单的打开密码以便合并或打印。',
+        '为您有权访问的表单制作未加密工作副本。',
+        '归档前验证 PDF 密码是否正确。',
+      ],
+      options: '当前 PDF 密码。',
+      tips: 'DropPDF 仅在提供正确密码时解锁，无法破解忘记的密码。',
+      webVsDesktop: '双端使用相同的 qpdf WASM 引擎。',
+    },
+    watermark: {
+      whatItDoes: '在每一页上添加可自定义的文本或 PNG/JPG 图片水印。',
+      whenToUse: [
+        '将草稿合同标记为“CONFIDENTIAL”或“SAMPLE”。',
+        '发送方案前添加低调的公司徽标。',
+        '在用于核验的证件扫描件上盖章“COPY”。',
+      ],
+      options: '文本或图片水印、颜色、不透明度、旋转角度和位置（居中、角落或平铺）。',
+      tips: '较低的不透明度（20–30%）有助于保持正文清晰可读。',
+      webVsDesktop: '双端使用相同的本地 pdf-lib 引擎。',
+    },
+    pageNumbers: {
+      whatItDoes: '在顶部或底部页边距添加整洁可定制的页码。',
+      whenToUse: [
+        '为合并后的申请材料或卷宗编排页码。',
+        '为打印手册和学习资料添加“第 1 页 / 共 N 页”页脚。',
+        '为附录章节设置自定义起始页码。',
+      ],
+      options: '位置（上/下、左/中/右）、格式及起始页码。',
+      tips: '支持混合 A4 与 Letter 页面，不会破坏原有内容。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    editMetadata: {
+      whatItDoes: '读取并编辑内嵌的 PDF 文档元数据字段。',
+      whenToUse: [
+        '发布报告前设置清晰的标题和作者信息。',
+        '对外分享前清除旧软件或作者标签以保护隐私。',
+        '添加便于检索的主题和关键词。',
+      ],
+      options: '标题、作者、主题和以逗号分隔的关键词。',
+      tips: '打开 PDF 后会自动加载现有元数据字段。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    flatten: {
+      whatItDoes: '将交互式 AcroForm 表单域永久合并为静态页面内容。',
+      whenToUse: [
+        '锁定已填写的申请表，防止内容被误改。',
+        '确保所有手机阅读器和打印机都能正确显示填写内容。',
+        '准备用于长期归档的定稿 PDF。',
+      ],
+      options: '切换是否拼合交互式 AcroForm 表单域。',
+      tips: '建议在拼合前保留一份可编辑副本以备日后修改。',
+      webVsDesktop: '网页版与桌面版使用相同引擎。',
+    },
+    annotate: {
+      whatItDoes: '在任意 PDF 页面上添加手绘签名、图片、文本标签和高亮标注。',
+      whenToUse: [
+        '在本地签署租房合同、同意书或声明。',
+        '在平面 PDF 表单上快速填写姓名、日期或“APPROVED”。',
+        '在回传审核前高亮重点条款。',
+      ],
+      options: '字号（6–120 px）、字体、加粗、颜色选择、锁定比例、旋转、缩放（50–200%）、方向键微调及双击编辑。',
+      tips: '此工具放置的是可视化签名图像，并非加密/认证数字签名（DSC/eSign）。',
+      webVsDesktop: '网页版与桌面版共用完全相同的 AnnotateEditor 组件。',
+    },
+    imageUtilities: {
+      whatItDoes: '调整图片尺寸、压缩体积、转换格式（PNG/JPG/WebP/HEIC）并清除 EXIF/GPS 元数据。',
+      whenToUse: [
+        '将证件照或签名缩小至在线表单要求的精确像素。',
+        '公开发布前移除照片中的相机 GPS 定位标签。',
+        '将体积较大的 PNG 截图转换为更小的 WebP 或 JPG。',
+      ],
+      options: '调整大小（宽/高 px + 比例）、压缩（目标大小 + 质量）、格式转换和清除 EXIF 勾选项。',
+      tips: 'HEIC 解码取决于浏览器支持；Safari 原生支持，其他浏览器可先提供 JPG/PNG。',
+      webVsDesktop: '双端使用相同的本地浏览器 Canvas 处理管线。',
+    },
+    removeBackground: {
+      whatItDoes: '使用本地 ONNX 分割模型移除图片背景，并提供实时蒙版微调和手动修补画笔。',
+      whenToUse: [
+        '无需上传即可处理证件照或商品图背景。',
+        '恢复被自动抠图误裁的发丝、眼镜或边缘。',
+        '导出透明 PNG/WebP、纯白/纯色背景或模糊原背景 JPG。',
+      ],
+      options: '质量预设：快速（内置）、均衡（可选）、高质（可选）。保留原分辨率开关、蒙版滑块、恢复/擦除画笔及前后对比滑块。',
+      tips: '在 Web Worker 中运行并支持取消和友好内存提示。可选模型仅在需要时按需下载。',
+      webVsDesktop: '双端共用相同的本地分割模型和全分辨率蒙版编辑器。',
+    },
+  },
+  bigFileRows: [
+    {
+      group: '核心 PDF 编辑',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.merge.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.merge.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.merge.hardMB} MB`,
+      notes: '快速矢量操作；手机或低内存设备会自动下调阈值。',
+    },
+    {
+      group: '压缩 PDF',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.compress.warnMB} MB / ${TOOL_FILE_LIMITS.compress.warnPages} 页`,
+      strongWarn: `${TOOL_FILE_LIMITS.compress.strongMB} MB / ${TOOL_FILE_LIMITS.compress.strongPages} 页`,
+      hardLimit: '软警告',
+      notes: '绝不会返回比原文件更大的结果。',
+    },
+    {
+      group: 'PDF 转图片',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.pdfToImages.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.warnPages} 页`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToImages.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.strongPages} 页`,
+      hardLimit: '软警告',
+      notes: 'DPI > 200 会显著增加内存占用。',
+    },
+    {
+      group: 'OCR 文字识别',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.ocr.warnMB} MB / ${TOOL_FILE_LIMITS.ocr.warnPages} 页`,
+      strongWarn: `${TOOL_FILE_LIMITS.ocr.strongMB} MB / ${TOOL_FILE_LIMITS.ocr.strongPages} 页`,
+      hardLimit: '软警告',
+      notes: '本地每页约需 1–3 秒。',
+    },
+    {
+      group: '从 PDF 转换',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.pdfToWord.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.warnPages} 页`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToWord.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.strongPages} 页`,
+      hardLimit: '软警告',
+      notes: '混合/精确模式在可编辑文字下保留背景；扫描页自动触发 OCR。',
+    },
+    {
+      group: '密码安全',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.protect.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.protect.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.protect.hardMB} MB`,
+      notes: '通过本地 qpdf WebAssembly 运行。',
+    },
+    {
+      group: '图片转 PDF',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.imagesToPdf.warnMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.warnCount} 张图片`,
+      strongWarn: `${TOOL_FILE_LIMITS.imagesToPdf.strongMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.strongCount} 张图片`,
+      hardLimit: '软警告',
+      notes: `单张图片 > ${TOOL_FILE_LIMITS.imagesToPdf.warnMegapixels} MP 时提示。`,
+    },
+    {
+      group: '图片工具',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.imageUtilities.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.imageUtilities.strongMegapixels} MP`,
+      hardLimit: '软警告',
+      notes: '按图片总像素数判断。',
+    },
+    {
+      group: '背景移除',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.removeBackground.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.removeBackground.strongMegapixels} MP`,
+      hardLimit: '软警告',
+      notes: '蒙版放大回原图全分辨率；可选更高画质模型包。',
+    },
+    {
+      group: 'Office 转 PDF',
+      comfortable: `不超过 ${TOOL_FILE_LIMITS.officeToPdf.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.officeToPdf.strongMB} MB`,
+      hardLimit: '软警告',
+      notes: '本地 docx-preview、带样式 Excel、内置字体及印度文字自动精确模式回退。',
+    },
+  ],
+  landingFaq: [
+    {
+      q: '支持哪些 Windows 版本？',
+      a: 'DropPDF 桌面版支持 Windows 10 与 Windows 11（64 位）。在浏览器中，它也能在现代 Edge、Chrome、Firefox 或 Safari 中离线运行并安装为独立网页应用。',
+    },
+    {
+      q: '真的 100% 离线吗？',
+      a: '是的。所有 PDF 处理、AES-256 加密（qpdf WASM）、Tesseract OCR 语言包（英语、印地语、古吉拉特语）及背景移除模型均本地内置。断开 Wi-Fi 后每个工具仍可继续工作。',
+    },
+    {
+      q: '为什么首次打开时 Windows SmartScreen 会提示警告？',
+      a: '未使用付费企业 EV 代码签名证书的独立桌面应用在首次启动时会触发 Microsoft Defender SmartScreen。请点击“更多信息”，然后选择“仍要运行”。',
+    },
+    {
+      q: '处理结果保存到哪里？',
+      a: '在网页版中，处理后的文件保存在本地内存直至您下载——原文件不会被修改。在 Windows/Linux 桌面版中，结果会直接保存到原文件旁并附带清晰的后缀。',
+    },
+    {
+      q: '支持 Linux 吗？',
+      a: '支持。Tauri 桌面目标会构建界面完全一致的原生 Linux .AppImage 和 .deb 安装包，Linux 浏览器也可安装离线网页应用。',
+    },
+    {
+      q: '真的完全免费吗？',
+      a: '是的。全部 22 款离线 PDF 和图片工具均免费使用，无需账号、没有每日数量限制，也没有水印。自愿支持有助于项目持续更新。',
+    },
+    {
+      q: '支持多大的文件？',
+      a: '日常 PDF 和照片可在浏览器中流畅处理，大任务开始前会按设备内存给出智能提示。详细阈值与桌面建议请参阅完整指南。',
+      linkLabel: '查看文件大小限制',
+    },
+    {
+      q: '有 Mac 版本吗？',
+      a: '网站可在 Mac 浏览器（Safari、Chrome、Edge 和 Firefox）中正常使用，并可安装为离线网页应用。目前暂无独立 Mac 桌面客户端。',
+    },
+    {
+      q: '如何报告问题？',
+      a: '请简要说明遇到的问题、浏览器或桌面版版本号以及任何错误提示。请勿附带私人或敏感文件。',
+      linkLabel: '前往联系页面',
+    },
+  ],
+};

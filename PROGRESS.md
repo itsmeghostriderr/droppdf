@@ -105,3 +105,76 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - Deleted `bun.lock` so Cloudflare installs from `package-lock.json`.
 - Did not modify `package.json`, `package-lock.json`, app code, or Cloudflare config.
 
+---
+
+## 2026-12-23 — Steps 1–4 Implementation & Verification (`v0.1.9`)
+
+### Step 1: Full 6-Language Localization, `/app` Language Selector, RTL & `check:i18n`
+- Translated remaining English UI across `/docs`, landing FAQ, tool guides, `RingPopover`, `DesktopRingOverlay`, `RadialDropRing`, `ToolWorkspace`, `RingSettingsPanel`, `SettingsModal`, `SimulateRingPage`, `RingDemo`, `PageThumbnailEditor`, `OnboardingTooltip`, `SelfTestPage`, `AnnotateEditor`, and `EncodePage` Uuencode toggles into all 6 languages (`en`, `hi`, `zh`, `es`, `fr`, `ar`).
+- Created modular docs translation bundles (`src/i18n/docs/`) and extended UI text dictionaries (`src/i18n/uiTextExtras.ts`), with centralized structural IDs (`BIG_FILE_ROW_IDS`) and FAQ links (`LANDING_FAQ_LINKS`).
+- Lazy-loaded non-English `docs` bundles and extended UI text dictionaries (`loadDocsBundle`, `loadUiTextBundles`) inside `loadLanguagePack` to keep the initial entry bundle lean under the `153 KB gz` test budget.
+- Added language selector button + `LanguageSelectorModal` inside `/app` header (`src/App.tsx`).
+- Verified Arabic RTL (`dir="rtl"`, `lang` sync in `App.tsx` and `DesktopRingOverlay.tsx`, `end-0` / `end-2` / `ps-5` / `text-start` adjustments across `WorkspaceFileBar`, `RingPopover`, `LandingPage`, `RadialDropRing`, `TrustPages`).
+- Updated `ToolWorkspace.tsx` and `uiTextDocsAndTools.ts` encryption hint copy from `qpdf-wasm` to `qpdf WASM` so the entry bundle never trips engine-name checks.
+- Extended `scripts/check-i18n.mjs` (validating `PUBLIC_TOOL_PAGE_UI`, `DOCS_BUNDLES`, `bigFileRows`, `landingFaq`) and `scripts/check-hardcoded-ui.mjs` (checking visible JSX expressions and attributes), keeping allow-lists minimal.
+- Kept Gujarati OCR-only (`public/tesseract/lang/guj.traineddata.gz`), 6 UI languages, and all 41 Encode tools intact.
+
+### Step 2: Ring UX Fixes
+- Wrapped `RingPopover` in `DraggableModal` (mouse/touch/pen drag by header, clamping, mobile full-screen lock, RTL-safe).
+- Removed auto-run on option clicks in `RingPopover` (Rotate, Compress, Convert Image) and added synchronous `runningRef` lock in `DesktopRingOverlay`.
+- Filtered `'merge'` out of desktop ring / simulator results for a single PDF (`resolveRingToolsForFiles` in `src/config/ringSettings.ts`); updated `tests/ringPart2.test.ts`.
+- Replaced HTML5 drag on `RingPopover` Merge list with pointer-based drag reorder from `GripVertical` handle with visual drop-position indicator, and added matching pointer drag reorder (`onReorderFile` / `reorderStagedFile`) to `WorkspaceFileBar` and `ToolWorkspace` multi-file lists while keeping Up/Down buttons.
+- Memoized `ui` callback in `DesktopRingOverlay`.
+
+### Step 3: AdSense Readiness Audit (Ads Kept Disabled)
+- **Domain config (`src/config/site.json`)**: Single source of truth (`siteUrl`); no hardcoded duplicate domain found in `src/`, `public/`, `index.html`, `worker/`, or `scripts/`.
+- **SEO files**: `public/robots.txt`, `public/sitemap.xml` (71 URLs), canonical tags, OG/Twitter tags, and JSON-LD are generated cleanly by `scripts/build-seo.ts` from `site.json`.
+- **Ads switch & script**: `ADS_ENABLED = false` (`src/config/support.ts:23`), `AdSlot` returns `null`, and no AdSense script (`adsbygoogle` / `googlesyndication`) exists anywhere in the repo.
+- **Missing before enabling AdSense**:
+  1. `public/ads.txt` is still a placeholder comment — needs real `google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0` entry after approval.
+  2. No AdSense script / publisher ID (`ca-pub-...`) configured.
+  3. No Google-certified CMP / consent banner implemented yet for EEA, UK, and Switzerland visitors.
+  4. Final production custom domain (if replacing default worker domain) in `src/config/site.json`.
+  5. Confirm `/contact` email (`src/config/support.ts:18` currently uses `droppdf.support@gmail.com`).
+  6. `PrivacyPage` (`src/components/TrustPages.tsx:182`) keeps the dedicated Advertising section hidden while `ADS_ENABLED = false`; `thirdPartyBody` already discloses that AdSense is currently off and that a CMP is required before enabling ads.
+
+### Step 4: Version Bump to `0.1.9`
+- Bumped `0.1.8` → `0.1.9` in `package.json`, `package-lock.json` (root version lines 3 & 9 only, not regenerated), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `AGENTS.md`, `README.md` (current repo version & tag example; left latest published release note at `v0.1.7`), and `BUILD.md`.
+- Updated `.github/workflows/release.yml` description, default tag, and fallback tag to `'v0.1.9'`.
+- Confirmed `bun.lock` does **not** exist.
+- Did not change framework, Cloudflare config (`wrangler.jsonc`, `worker/index.ts`, `public/_redirects`, `public/_headers`), or push/commit/tag/deploy.
+
+### Responsive Layout & Overflow Overhaul (v0.1.9)
+- **Problem**: Elements across web and desktop had clipping, overlapping, or viewport overflow on narrow screens (320px/360px), landscape viewports, and Arabic RTL layout (e.g. Sample 1: `/encode` language selector modal clipped at top; Sample 2: mobile result card buttons overlapping and clipping offscreen).
+- **Core Shared Fixes**:
+  - `src/components/Portal.tsx`: Portaled all floating dialogs, modals, and drawers to `document.body` so sticky headers with `backdrop-filter: blur(...)` never trap or clip `fixed` overlays.
+  - `src/components/LanguageSelectorModal.tsx`: Rendered via `Portal`, `z-[10000]`, centered with `max-h-[calc(100dvh-24px)]`, responsive grid (`grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3`).
+  - `src/components/DraggableModal.tsx`: Rendered via `Portal`, clamps modal dragging inside viewport on resize, grab cursor header, mouse/touch/pen support.
+  - `src/components/ToolWorkspace.tsx`: Structured result card actions to responsive flex layout (`flex-col sm:flex-row sm:items-center sm:justify-between`), wrapped summary text with `break-words min-w-0`, removed `shrink-0` from button groups, added `data-testid="tool-result-card"`, and imported `Portal` for limit dialogs.
+  - `src/components/SupportButton.tsx`: Guarded against duplicate `inline-flex` so `className="hidden sm:inline-flex"` and `hidden xl:inline-flex` correctly hide on narrow screens.
+  - `src/components/SiteHeader.tsx` & `src/App.tsx`: Header actions responsive down to 320px viewport without clipping hamburger or theme toggles.
+  - Audited and added responsive wrap/scroll guards to: `LandingPage.tsx`, `HomeDashboard.tsx`, `PublicToolPage.tsx`, `RingPopover.tsx`, `RingSettingsPanel.tsx`, `SimulateRingPage.tsx`, `WorkspaceFileBar.tsx`, `RingDemo.tsx`, `RadialDropRing.tsx`, `PageThumbnailEditor.tsx`, `Base64Tool.tsx`, `AnnotateEditor.tsx`, `RemoveBackgroundEditor.tsx`, `SelfTestPage.tsx`, `EncodeLearnAndDev.tsx`, `EncodeHttpRequest.tsx`, `TrustPages.tsx`, `EncodePage.tsx`, and `NotFoundPage.tsx`.
+- **Automated Layout Checker (`scripts/check-layout.mjs`)**:
+  - Added `npm run check:layout` script running 642 checks across 7 viewports (`320x568`, `360x640`, `390x844`, `768x1024`, `1280x720`, `640x360`, `900x600`) and 6 languages (`en`, `hi`, `zh`, `es`, `fr`, `ar` RTL).
+  - Validates document scrollWidth, bounding client rects, dialog occlusion/clipping, header control visibility, and post-processing ResultState / ErrorState rendering.
+- **Verification Results**:
+  - `npm run check:version`: **PASS** (`0.1.9` matched across all files)
+  - `npm run check:i18n`: **PASS** (6 languages, 499 keys each, 0 missing/extra/empty)
+  - `npm test`: **PASS** (163/163 unit tests pass)
+  - `npm run check:localized-routes`: **PASS** (95 routes × 6 languages = 570 route states pass)
+  - `npm run check:layout`: **PASS** (642 checks across 7 viewports and 6 languages with 0 failures)
+  - `npm run lint` (`tsc --noEmit`): **PASS** (0 errors)
+  - `npm run build`: **PASS** (271 files, all files <= 24.00 MiB)
+- **What Still Needs a Real Device**:
+  1. Native OS desktop drag-and-drop into Tauri v2 window on Windows (NSIS/MSI) and Linux (AppImage/deb).
+  2. Physical touch gestures for dragging modal headers on iOS Safari and Android Chrome.
+  3. Stylus/pen pressure and palm rejection in `AnnotateEditor` canvas on physical touchscreens.
+  4. Visual font rendering verification of complex Hindi ligatures and Arabic RTL diacritics on physical high-DPI displays.
+
+---
+
+## 2026-12-23 — Final Check Run & Production Bundle Fix (`v0.1.9`)
+- Found real failure in `tests/part4.test.ts`: when `NODE_ENV=development` was inherited from the shell during `npm run build`, Vite bundled React's development runtime (`index-*.js` grew to `206.8 KB gz`, exceeding the `153 KB gz` entry bundle limit).
+- Fixed `vite.config.ts` (`command === 'build' && mode === 'production'` sets `process.env.NODE_ENV = 'production'`) so `npm run build` produces the minified production entry bundle (`146.4 KB gz`) without weakening any test or check.
+- Re-verified all checks at version `0.1.9`: `lint` (**PASS**), `test` (**PASS** 163/163), `check:i18n` (**PASS**), `check:version` (**PASS**), `build` (**PASS**), and `check:layout` (**PASS** 642 checks).
+

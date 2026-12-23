@@ -167,7 +167,7 @@ export function EncodeHttpRequest({
           </button>
         </div>
         {headers.map((h, idx) => (
-          <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+          <div key={idx} className="grid grid-cols-1 min-[420px]:grid-cols-[1fr_1fr_auto] gap-2">
             <input
               type="text"
               placeholder={tx('Header name')}
@@ -201,7 +201,7 @@ export function EncodeHttpRequest({
       {/* Body */}
       {method !== 'GET' && (
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-[var(--color-text-muted)]">{tx('Body format:')}</span>
             {(['text', 'json', 'base64'] as const).map((m) => (
               <button
@@ -311,7 +311,7 @@ export function EncodeHttpRequest({
             </pre>
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-text-muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
               <span>{tx('Base64 of response body')}</span>
               <button
                 type="button"
@@ -331,7 +331,7 @@ export function EncodeHttpRequest({
       {/* Generated snippets */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2">
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-          <div className="flex items-center justify-between bg-[var(--color-surface-muted)]/60 px-3 py-1.5 text-[11px] font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--color-surface-muted)]/60 px-3 py-1.5 text-[11px] font-semibold">
             <span>{tx('fetch snippet')}</span>
             <button type="button" onClick={() => copy('fetch', snippets.fetchSnippet)} className="cursor-pointer underline">
               {copiedKey === 'fetch' ? tx('Copied') : tx('Copy')}
@@ -340,7 +340,7 @@ export function EncodeHttpRequest({
           <pre className="overflow-x-auto p-3 text-[11px] font-mono">{snippets.fetchSnippet}</pre>
         </div>
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-          <div className="flex items-center justify-between bg-[var(--color-surface-muted)]/60 px-3 py-1.5 text-[11px] font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--color-surface-muted)]/60 px-3 py-1.5 text-[11px] font-semibold">
             <span>{tx('cURL snippet')}</span>
             <button type="button" onClick={() => copy('curl', snippets.curlSnippet)} className="cursor-pointer underline">
               {copiedKey === 'curl' ? tx('Copied') : tx('Copy')}

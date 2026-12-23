@@ -1,8 +1,9 @@
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Clock, FilePlus2, FileText, Image as ImageIcon, RefreshCw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Clock, FilePlus2, FileText, GripVertical, Image as ImageIcon, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ToolDefinition } from '../engine/toolsCatalog';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import {
   filterCompatibleRecents,
@@ -33,6 +34,8 @@ export interface WorkspaceFileBarProps {
   onClearAll: () => void;
   /** Called to move an item up/down inside a multi-file list. */
   onMoveFile?: (index: number, dir: -1 | 1) => void;
+  /** Called to reorder an item via drag-and-drop inside a multi-file list. */
+  onReorderFile?: (from: number, to: number) => void;
 }
 
 export function WorkspaceFileBar({
@@ -47,6 +50,7 @@ export function WorkspaceFileBar({
   onRemoveFile,
   onClearAll,
   onMoveFile,
+  onReorderFile,
 }: WorkspaceFileBarProps) {
   const language = useAppStore((s) => s.language);
   const translations = getTranslations(language);
@@ -58,7 +62,62 @@ export function WorkspaceFileBar({
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const appendInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const dragPointerIdRef = useRef<number | null>(null);
   const [recentOpen, setRecentOpen] = useState(false);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
+
+  const handleRowPointerDown = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    if (!onReorderFile) return;
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    dragPointerIdRef.current = event.pointerId;
+    setDragIdx(idx);
+    setDropTargetIdx(idx);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleRowPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (dragPointerIdRef.current !== event.pointerId || dragIdx === null) return;
+    event.stopPropagation();
+    const listEl = listRef.current;
+    if (!listEl) return;
+    const rows = Array.from(listEl.querySelectorAll<HTMLElement>('[data-file-row]'));
+    if (rows.length === 0) return;
+    let nextTarget = rows.length - 1;
+    for (let i = 0; i < rows.length; i += 1) {
+      const rect = rows[i].getBoundingClientRect();
+      if (event.clientY < rect.top + rect.height / 2) {
+        nextTarget = i;
+        break;
+      }
+    }
+    setDropTargetIdx(nextTarget);
+  };
+
+  const finishRowPointerDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (dragPointerIdRef.current !== event.pointerId) return;
+    event.stopPropagation();
+    if (
+      onReorderFile &&
+      dragIdx !== null &&
+      dropTargetIdx !== null &&
+      dragIdx !== dropTargetIdx
+    ) {
+      onReorderFile(dragIdx, dropTargetIdx);
+    }
+    dragPointerIdRef.current = null;
+    setDragIdx(null);
+    setDropTargetIdx(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
 
   useEffect(() => {
     if (!recentOpen) return;
@@ -105,7 +164,7 @@ export function WorkspaceFileBar({
       {recentOpen && (
         <div
           role="listbox"
-          className="absolute right-0 top-full z-40 mt-1.5 w-64 max-h-60 overflow-y-auto rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg p-1"
+          className="absolute end-0 top-full z-40 mt-1.5 w-64 max-w-[calc(100vw-48px)] max-h-60 overflow-y-auto rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg p-1"
         >
           {compatibleRecents.length === 0 ? (
             <div className="px-2.5 py-2 text-[11px] text-[var(--color-text-muted)]">
@@ -272,60 +331,90 @@ export function WorkspaceFileBar({
         </div>
       ) : (
         /* Multi-file list */
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pe-1">
-          {workFiles.map((file, idx) => (
-            <div
-              key={file.id}
-              className={`flex items-center justify-between gap-2 rounded-[10px] border px-3 py-2 ${
-                file.missing
-                  ? 'border-amber-500/40 bg-amber-500/8'
-                  : 'border-[var(--color-border)] bg-[var(--color-bg)]'
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-[var(--color-text)] truncate">
-                  {file.name}
-                </p>
-                <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                  {formatBytes(file.size)}
-                  {file.pageCount ? ` · ${file.pageCount} ${ws.pagesLabel}` : ''}
-                  {file.missing ? ` · ${ws.fileNotFound}` : ''}
-                </p>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {onMoveFile && workFiles.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => onMoveFile(idx, -1)}
-                      className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label={copy.moveUp}
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === workFiles.length - 1}
-                      onClick={() => onMoveFile(idx, 1)}
-                      className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label={copy.moveDown}
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                  </>
+        <div ref={listRef} className="space-y-1.5 max-h-48 overflow-y-auto pe-1">
+          {workFiles.map((file, idx) => {
+            const isDragging = dragIdx === idx;
+            const showDropBefore =
+              dragIdx !== null && dropTargetIdx === idx && idx < dragIdx;
+            const showDropAfter =
+              dragIdx !== null && dropTargetIdx === idx && idx > dragIdx;
+            return (
+              <div key={file.id} data-file-row={idx} className="relative">
+                {showDropBefore && (
+                  <div className="absolute inset-x-0 -top-1 h-0.5 rounded-full bg-[var(--color-primary)] pointer-events-none z-10" />
                 )}
-                <button
-                  type="button"
-                  onClick={() => onRemoveFile(file.id)}
-                  className="rounded p-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer"
-                  aria-label={ws.remove}
+                <div
+                  className={`flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 transition-opacity ${
+                    isDragging ? 'opacity-50' : ''
+                  } ${
+                    file.missing
+                      ? 'border-amber-500/40 bg-amber-500/8'
+                      : 'border-[var(--color-border)] bg-[var(--color-bg)]'
+                  }`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                  {onReorderFile && workFiles.length > 1 && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => handleRowPointerDown(e, idx)}
+                      onPointerMove={handleRowPointerMove}
+                      onPointerUp={finishRowPointerDrag}
+                      onPointerCancel={finishRowPointerDrag}
+                      className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] cursor-grab active:cursor-grabbing touch-none shrink-0"
+                      aria-label={getUiText(language, 'Drag to reorder')}
+                      title={getUiText(language, 'Drag to reorder')}
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-[var(--color-text)] truncate">
+                      {file.name}
+                    </p>
+                    <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                      {formatBytes(file.size)}
+                      {file.pageCount ? ` · ${file.pageCount} ${ws.pagesLabel}` : ''}
+                      {file.missing ? ` · ${ws.fileNotFound}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {onMoveFile && workFiles.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => onMoveFile(idx, -1)}
+                          className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
+                          aria-label={copy.moveUp}
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === workFiles.length - 1}
+                          onClick={() => onMoveFile(idx, 1)}
+                          className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
+                          aria-label={copy.moveDown}
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onRemoveFile(file.id)}
+                      className="rounded p-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer"
+                      aria-label={ws.remove}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {showDropAfter && (
+                  <div className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[var(--color-primary)] pointer-events-none z-10" />
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
           {workFiles.length > 1 && (
             <div className="flex justify-end pt-0.5">
               <button

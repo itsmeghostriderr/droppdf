@@ -1,6 +1,8 @@
+import { loadDocsBundle } from './docs';
 import { DEFAULT_LANGUAGE, isUiLanguage, type UiLanguage } from './languages';
 import { en } from './locales/en';
 import type { TranslationPack } from './types';
+import { loadUiTextBundles } from './uiText';
 
 export {
   ALLOWED_LANGUAGES,
@@ -46,8 +48,12 @@ export async function loadLanguagePack(lang: unknown): Promise<TranslationPack> 
   const existing = inflightLoads[lang];
   if (existing) return existing;
 
-  const promise = LOCALE_LOADERS[lang]()
-    .then((pack) => {
+  const promise = Promise.all([
+    LOCALE_LOADERS[lang](),
+    loadDocsBundle(lang),
+    loadUiTextBundles(),
+  ])
+    .then(([pack]) => {
       loadedPacks[lang] = pack;
       return pack;
     })

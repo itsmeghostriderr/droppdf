@@ -26,6 +26,7 @@ import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
+import { Portal } from './Portal';
 
 export interface DownloadPageProps {
   onNavigate: (path: string) => void;
@@ -275,14 +276,14 @@ export function DownloadPage({
                   <a
                     href={item.url}
                     download={item.filename}
-                    className={`inline-flex items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-semibold transition whitespace-nowrap ${
+                    className={`inline-flex max-w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-center text-sm font-semibold transition ${
                       item.id === 'exe'
                         ? 'bg-[var(--color-accent)] hover:brightness-95 text-[#1B2A2A]'
                         : 'border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] text-[var(--color-text)]'
                     }`}
                   >
                     <Download className="w-4 h-4 shrink-0" />
-                    <span>{copy.downloadFile.replace('{filename}', item.filename)}</span>
+                    <span className="break-words">{copy.downloadFile.replace('{filename}', item.filename)}</span>
                   </a>
                 </div>
               );
@@ -430,30 +431,32 @@ export function DownloadPage({
       </main>
 
       {showIOSGuide && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 text-left"
-          onClick={() => setShowIOSGuide(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={copy.iosInstallLabel}
-        >
-          <div className="win-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-[var(--color-text)]">
-              {copy.iosDialogTitle}
-            </h3>
-            <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              {copy.iosShare}<br />
-              {copy.iosAddHome}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowIOSGuide(false)}
-              className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              {copy.close}
-            </button>
+        <Portal>
+          <div
+            className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-4 text-start"
+            onClick={() => setShowIOSGuide(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={copy.iosInstallLabel}
+          >
+            <div className="win-card my-auto w-full max-w-sm max-h-[calc(100dvh-24px)] overflow-y-auto p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-base font-semibold text-[var(--color-text)] break-words">
+                {copy.iosDialogTitle}
+              </h3>
+              <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed break-words">
+                {copy.iosShare}<br />
+                {copy.iosAddHome}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowIOSGuide(false)}
+                className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                {copy.close}
+              </button>
+            </div>
           </div>
-        </div>
+        </Portal>
       )}
 
       <SiteFooter

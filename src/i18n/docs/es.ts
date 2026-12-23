@@ -1,0 +1,361 @@
+import { TOOL_FILE_LIMITS } from '../../config/fileLimits';
+import type { LocaleDocsBundle } from './types';
+
+export const DOCS_ES: LocaleDocsBundle = {
+  tools: {
+    merge: {
+      whatItDoes: 'Combina dos o más archivos PDF en un solo documento en el orden exacto que elijas.',
+      whenToUse: [
+        'Unir documento de identidad, comprobante de domicilio y formulario para una solicitud.',
+        'Combinar capítulos escaneados o facturas mensuales en un PDF fácil de compartir.',
+        'Juntar carta de presentación y currículum antes de enviar por correo.',
+      ],
+      options: 'Arrastra archivos desde el asa o usa las flechas Arriba/Abajo para reordenar antes de procesar.',
+      tips: 'Si el tamaño combinado supera los 50 MB en el navegador, une en grupos más pequeños primero.',
+      webVsDesktop: 'Mismo motor pdf-lib en web y escritorio; se recomienda la app de escritorio para uniones grandes diarias.',
+    },
+    split: {
+      whatItDoes: 'Extrae rangos de páginas específicos, miniaturas seleccionadas o separa cada página en su propio PDF.',
+      whenToUse: [
+        'Extraer solo las páginas 2–4 de un contrato largo o extracto bancario.',
+        'Dividir un PDF enorme en partes más pequeñas antes de comprimir o aplicar OCR.',
+        'Guardar cada página de un paquete de recibos como PDF individual dentro de un ZIP.',
+      ],
+      options: 'Modo: Rangos (ej. 1-3, 5), Seleccionar (clic en miniaturas) o Cada página (con ZIP opcional).',
+      tips: 'Usa Dividir primero cuando otra herramienta avise que el archivo es demasiado grande para la memoria.',
+      webVsDesktop: 'Mismo motor en ambas plataformas; las salidas se guardan como archivos nuevos.',
+    },
+    rotate: {
+      whatItDoes: 'Gira todas las páginas o las miniaturas seleccionadas 90°, 180° o 270° en sentido horario.',
+      whenToUse: [
+        'Corregir escaneos al revés de pasaportes o documentos tomados con el móvil.',
+        'Girar una sola página de tabla horizontal dentro de un informe vertical.',
+        'Ajustar lotes escaneados de lado en la oficina.',
+      ],
+      options: 'Elige 90°/180°/270° horario para todas las páginas o pulsa miniaturas individuales.',
+      tips: 'La rotación actualiza metadatos del PDF sin recomprimir texto ni imágenes.',
+      webVsDesktop: 'Operación vectorial rápida idéntica en web y escritorio.',
+    },
+    reorder: {
+      whatItDoes: 'Reordena visualmente páginas PDF arrastrando miniaturas o con botones de flecha.',
+      whenToUse: [
+        'Corregir páginas desordenadas procedentes de un escáner automático.',
+        'Mover el resumen ejecutivo al inicio de una propuesta.',
+        'Intercambiar el anverso y reverso de identificaciones escaneadas.',
+      ],
+      options: 'Arrastra las miniaturas a su sitio o usa los botones de mover en la cuadrícula.',
+      tips: 'El PDF original queda intacto; DropPDF guarda un archivo nuevo _reordered.pdf.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    deletePages: {
+      whatItDoes: 'Elimina páginas no deseadas haciendo clic en sus miniaturas y guarda una copia limpia.',
+      whenToUse: [
+        'Borrar reversos en blanco de escaneos a doble cara.',
+        'Quitar apéndices confidenciales antes de compartir externamente.',
+        'Recortar hojas de instrucciones sobrantes de formularios descargados.',
+      ],
+      options: 'Haz clic en cualquier miniatura para marcarla para borrar (debe quedar al menos una página).',
+      tips: 'Revisa bien las miniaturas si el documento tiene páginas giradas o escaneadas.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    compress: {
+      whatItDoes: 'Reduce el peso del PDF renderizando páginas y recodificándolas con calidad JPEG optimizada.',
+      whenToUse: [
+        'Reducir certificados escaneados para cumplir límites de 200 KB o 2 MB.',
+        'Aligerar PDF con muchas fotos para enviarlos rápido por correo o chat.',
+        'Optimizar presentaciones pesadas para verlas en el móvil.',
+      ],
+      options: 'Baja (alta claridad), Media (equilibrada) o Alta (menor tamaño).',
+      tips: 'DropPDF nunca devuelve un archivo mayor que el original: si crece, conserva automáticamente la copia original.',
+      webVsDesktop: 'Mismo motor hoy; se recomienda la app de escritorio para PDF grandes.',
+    },
+    imagesToPdf: {
+      whatItDoes: 'Combina imágenes PNG, JPG o WebP en un único PDF bien formateado.',
+      whenToUse: [
+        'Convertir fotos de recibos, formularios o pizarras en un solo PDF.',
+        'Crear un PDF A4 o Carta imprimible con el anverso y reverso de un documento.',
+        'Agrupar imágenes de portafolio en un solo archivo.',
+      ],
+      options: 'Tamaño de página (A4, US Letter, Ajustar), Orientación (Auto/Vertical/Horizontal) y Margen.',
+      tips: 'Redimensiona fotos enormes (>25 MP) antes de combinar decenas en el navegador.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    officeToPdf: {
+      whatItDoes: 'Convierte Word (.docx), Excel (.xlsx/.xls/.csv) y texto (.txt/.md) a PDF localmente con fuentes incluidas.',
+      whenToUse: [
+        'Pasar un currículum, carta o tabla de Word a PDF sin salir de tu equipo.',
+        'Exportar libros de Excel con colores, celdas combinadas y anchos de columna.',
+        'Convertir documentos en hindi o guyaratí (cambia automáticamente a modo Exacto).',
+      ],
+      options: 'Modo (Texto seleccionable o Imagen exacta), Tamaño, DPI (150/200), OCR opcional y ajustes de Excel.',
+      tips: 'Revisa el Informe de Fidelidad tras convertir; las páginas complejas usan modo Exacto automáticamente.',
+      webVsDesktop: 'Renderizado sin conexión con fuentes TTF integradas (sin CDN) en web y escritorio.',
+    },
+    pdfToImages: {
+      whatItDoes: 'Renderiza páginas PDF como imágenes PNG o JPG nítidas, con opción de agrupar en ZIP.',
+      whenToUse: [
+        'Subir una página PDF a portales o chats que solo aceptan JPG/PNG.',
+        'Exportar diapositivas o folletos como imágenes para redes sociales.',
+        'Guardar una vista previa de página para insertarla en un informe.',
+      ],
+      options: 'Formato (PNG/JPG), Resolución (72, 150 o 300 DPI) y opción de paquete ZIP.',
+      tips: '150 DPI es ideal para pantallas. Usa 300 DPI solo cuando sea necesario para cuidar la memoria.',
+      webVsDesktop: 'Mismo motor; la app de escritorio resulta más cómoda para exportaciones largas a 300 DPI.',
+    },
+    extractText: {
+      whatItDoes: 'Extrae texto seleccionable integrado de un PDF a un archivo .txt sin formato.',
+      whenToUse: [
+        'Copiar texto de informes largos, facturas o libros sin formato molesto.',
+        'Archivar actas o textos legales en un archivo de texto buscable.',
+        'Extraer contenido para pegarlo en un correo o editor.',
+      ],
+      options: 'Activar o desactivar encabezados separadores (--- Página N ---).',
+      tips: 'Funciona con PDF digitales con texto seleccionable. Para escaneos usa OCR.',
+      webVsDesktop: 'Extracción local pdf.js idéntica en web y escritorio.',
+    },
+    ocr: {
+      whatItDoes: 'Reconoce texto impreso en PDF escaneados o imágenes y genera PDF buscable y/o .txt.',
+      whenToUse: [
+        'Hacer buscables documentos escaneados en inglés, hindi o guyaratí.',
+        'Digitalizar facturas, avisos o páginas de libros fotografiadas con el móvil.',
+        'Extraer texto antes de convertir un escaneo a Word.',
+      ],
+      options: 'Idioma: inglés, hindi, guyaratí, inglés+hindi o inglés+guyaratí. Salida PDF y/o .txt.',
+      tips: 'Tarda unos 1–3 segundos por página. Los paquetes OCR están integrados; escaneos rectos dan mejor precisión.',
+      webVsDesktop: 'Mismo motor Tesseract WASM; la app de escritorio va mejor con lotes grandes.',
+    },
+    pdfToWord: {
+      whatItDoes: 'Convierte PDF a Word (.docx) editable con modos según diseño (Auto, Híbrido, Editable, Exacto, Plano) e informe.',
+      whenToUse: [
+        'PDF diseñados con colores, logos o marcos: elige el modo Híbrido.',
+        'Informes de texto o tablas sencillas: elige el modo Editable.',
+        'PDF escaneados: el modo Auto activa OCR local conservando opcionalmente el escaneo.',
+      ],
+      options: 'Selector de modo, ajustes por página, conservar imágenes aparte y comprobación visual.',
+      tips: 'Consulta el Informe de Fidelidad: si la similitud es menor al 90%, prueba Híbrido o Exacto.',
+      webVsDesktop: 'Mismo convertidor local con fuentes integradas en web y escritorio.',
+    },
+    pdfToExcel: {
+      whatItDoes: 'Detecta filas y columnas en texto PDF y los exporta a un libro .xlsx.',
+      whenToUse: [
+        'Llevar movimientos bancarios o líneas de factura a Excel para revisarlas.',
+        'Extraer listas de precios u horarios desde PDF de proveedores.',
+        'Guardar informes con tablas usando una hoja por página.',
+      ],
+      options: 'Elige si crear una hoja de Excel separada por cada página del PDF.',
+      tips: 'Las columnas se deducen por posición X/Y: revisa las cifras y aplica OCR antes en tablas escaneadas.',
+      webVsDesktop: 'Mismo convertidor local en web y escritorio.',
+    },
+    protect: {
+      whatItDoes: 'Cifra un PDF con AES-256, contraseñas de apertura/propietario y permisos usando qpdf WASM.',
+      whenToUse: [
+        'Proteger nóminas, copias de identidad o PDF fiscales antes de compartir.',
+        'Restringir impresión, copia o modificación en propuestas.',
+        'Asegurar archivos personales guardados en memorias USB.',
+      ],
+      options: 'Contraseña de apertura (obligatoria), de propietario (opcional) y casillas de permisos.',
+      tips: 'Las contraseñas perdidas no pueden recuperarse: guarda una copia segura aparte.',
+      webVsDesktop: 'Mismo motor qpdf WASM en web y escritorio.',
+    },
+    unlock: {
+      whatItDoes: 'Descifra un PDF protegido (usando la contraseña que aportas) en una copia abierta.',
+      whenToUse: [
+        'Quitar la contraseña de tu propio extracto bancario para unirlo o imprimirlo.',
+        'Crear una copia de trabajo desbloqueada de un formulario autorizado.',
+        'Comprobar una contraseña antes de archivar.',
+      ],
+      options: 'Contraseña actual del PDF.',
+      tips: 'DropPDF solo desbloquea con la contraseña válida; no descifra contraseñas olvidadas.',
+      webVsDesktop: 'Mismo motor qpdf WASM en web y escritorio.',
+    },
+    watermark: {
+      whatItDoes: 'Estampa marcas de agua personalizables de texto o imagen PNG/JPG en cada página.',
+      whenToUse: [
+        'Marcar borradores como «CONFIDENTIAL» o «SAMPLE».',
+        'Añadir un logotipo sutil en propuestas antes de enviarlas.',
+        'Estampar «COPY» sobre documentos de identidad escaneados.',
+      ],
+      options: 'Texto o imagen, color, opacidad, ángulo de giro y ubicación (centro, esquinas o mosaico).',
+      tips: 'Una opacidad baja (20–30%) mantiene legible el texto inferior.',
+      webVsDesktop: 'Mismo motor pdf-lib local en web y escritorio.',
+    },
+    pageNumbers: {
+      whatItDoes: 'Añade numeración de páginas limpia y configurable en márgenes superiores o inferiores.',
+      whenToUse: [
+        'Numerar paquetes de solicitud o expedientes combinados.',
+        'Añadir pies «Página 1 de N» a manuales y apuntes impresos.',
+        'Iniciar numeración con un número personalizado para apéndices.',
+      ],
+      options: 'Posición (arriba/abajo, izquierda/centro/derecha), formato y número inicial.',
+      tips: 'Funciona sin problemas con mezclas de A4 y Carta sin alterar el contenido.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    editMetadata: {
+      whatItDoes: 'Lee y edita los campos de metadatos incrustados en el documento PDF.',
+      whenToUse: [
+        'Configurar Título y Autor claros antes de publicar un informe.',
+        'Borrar etiquetas antiguas por privacidad antes de compartir.',
+        'Añadir Asunto y Palabras clave buscables.',
+      ],
+      options: 'Título, Autor, Asunto y Palabras clave separadas por comas.',
+      tips: 'Los campos actuales se cargan automáticamente al abrir un PDF.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    flatten: {
+      whatItDoes: 'Convierte campos interactivos AcroForm permanentemente en contenido estático de página.',
+      whenToUse: [
+        'Bloquear formularios rellenados para evitar cambios accidentales.',
+        'Asegurar que los datos se vean igual en cualquier visor móvil o impresora.',
+        'Preparar PDF definitivos para archivo.',
+      ],
+      options: 'Activar el aplanado de campos AcroForm interactivos.',
+      tips: 'Conserva una copia editable por si necesitas corregir un dato más adelante.',
+      webVsDesktop: 'Mismo motor en web y escritorio.',
+    },
+    annotate: {
+      whatItDoes: 'Añade firmas dibujadas, imágenes, etiquetas de texto y resaltados en cualquier página PDF.',
+      whenToUse: [
+        'Firmar localmente contratos de alquiler, consentimientos o declaraciones.',
+        'Rellenar respuestas breves (nombre, fecha, «APPROVED») en formularios planos.',
+        'Resaltar cláusulas clave antes de devolver un documento.',
+      ],
+      options: 'Tamaño de texto (6–120 px), fuentes, negrita, color, bloqueo de proporción, giro, zoom (50–200%) y edición en línea.',
+      tips: 'Coloca una imagen visual de firma; NO es una firma digital criptográfica certificada (DSC/eSign).',
+      webVsDesktop: 'Exactamente el mismo componente AnnotateEditor en web y escritorio.',
+    },
+    imageUtilities: {
+      whatItDoes: 'Redimensiona, comprime, convierte formatos (PNG, JPG, WebP, HEIC) y elimina metadatos EXIF/GPS.',
+      whenToUse: [
+        'Ajustar fotos de pasaporte o firmas a píxeles exactos para trámites.',
+        'Quitar coordenadas GPS de la cámara antes de publicar fotos.',
+        'Convertir capturas PNG pesadas en WebP o JPG más ligeros.',
+      ],
+      options: 'Pestañas para Redimensionar, Comprimir, Convertir y casilla para quitar EXIF.',
+      tips: 'La lectura de HEIC depende del navegador; fuera de Safari puede requerir JPG o PNG.',
+      webVsDesktop: 'Misma canalización local en canvas en web y escritorio.',
+    },
+    removeBackground: {
+      whatItDoes: 'Elimina fondos de imagen localmente con segmentación ONNX, controles en vivo y pinceles manuales.',
+      whenToUse: [
+        'Limpiar fondos de fotos de retrato o producto sin subir nada a la red.',
+        'Recuperar cabello fino, gafas o bordes recortados en exceso.',
+        'Exportar PNG/WebP transparente, fondo blanco/sólido o JPG con fondo desenfocado.',
+      ],
+      options: 'Calidad: Rápido (integrado), Equilibrado (opcional) y Alto (opcional). Controles de máscara, pinceles Restaurar/Borrar y comparador.',
+      tips: 'Funciona en un Web Worker con Cancelar y avisos claros de memoria. Los modelos opcionales se descargan bajo demanda.',
+      webVsDesktop: 'Misma segmentación local y editor de máscara a resolución completa en web y escritorio.',
+    },
+  },
+  bigFileRows: [
+    {
+      group: 'Edición básica de PDF',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.merge.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.merge.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.merge.hardMB} MB`,
+      notes: 'Operaciones vectoriales rápidas; escaladas en móviles o poca RAM.',
+    },
+    {
+      group: 'Comprimir PDF',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.compress.warnMB} MB / ${TOOL_FILE_LIMITS.compress.warnPages} páginas`,
+      strongWarn: `${TOOL_FILE_LIMITS.compress.strongMB} MB / ${TOOL_FILE_LIMITS.compress.strongPages} páginas`,
+      hardLimit: 'Aviso suave',
+      notes: 'Nunca devuelve un archivo mayor que el original.',
+    },
+    {
+      group: 'PDF a imágenes',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.pdfToImages.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.warnPages} páginas`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToImages.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToImages.strongPages} páginas`,
+      hardLimit: 'Aviso suave',
+      notes: 'DPI > 200 aumenta mucho el uso de RAM.',
+    },
+    {
+      group: 'OCR',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.ocr.warnMB} MB / ${TOOL_FILE_LIMITS.ocr.warnPages} páginas`,
+      strongWarn: `${TOOL_FILE_LIMITS.ocr.strongMB} MB / ${TOOL_FILE_LIMITS.ocr.strongPages} páginas`,
+      hardLimit: 'Aviso suave',
+      notes: '~1–3 segundos por página en local.',
+    },
+    {
+      group: 'Convertir desde PDF',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.pdfToWord.warnMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.warnPages} páginas`,
+      strongWarn: `${TOOL_FILE_LIMITS.pdfToWord.strongMB} MB / ${TOOL_FILE_LIMITS.pdfToWord.strongPages} páginas`,
+      hardLimit: 'Aviso suave',
+      notes: 'Híbrido/Exacto conservan el fondo tras el texto editable; escaneos activan OCR.',
+    },
+    {
+      group: 'Seguridad con contraseña',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.protect.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.protect.strongMB} MB`,
+      hardLimit: `${TOOL_FILE_LIMITS.protect.hardMB} MB`,
+      notes: 'Se ejecuta localmente con qpdf WebAssembly.',
+    },
+    {
+      group: 'Imágenes a PDF',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.imagesToPdf.warnMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.warnCount} imágenes`,
+      strongWarn: `${TOOL_FILE_LIMITS.imagesToPdf.strongMB} MB / ${TOOL_FILE_LIMITS.imagesToPdf.strongCount} imágenes`,
+      hardLimit: 'Aviso suave',
+      notes: `Una sola imagen > ${TOOL_FILE_LIMITS.imagesToPdf.warnMegapixels} MP muestra aviso.`,
+    },
+    {
+      group: 'Utilidades de imagen',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.imageUtilities.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.imageUtilities.strongMegapixels} MP`,
+      hardLimit: 'Aviso suave',
+      notes: 'Basado en la cantidad de píxeles de la imagen.',
+    },
+    {
+      group: 'Quitar fondo',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.removeBackground.warnMegapixels} MP`,
+      strongWarn: `${TOOL_FILE_LIMITS.removeBackground.strongMegapixels} MP`,
+      hardLimit: 'Aviso suave',
+      notes: 'Máscara escalada a la resolución original; paquetes de calidad opcionales.',
+    },
+    {
+      group: 'Office a PDF',
+      comfortable: `Hasta ${TOOL_FILE_LIMITS.officeToPdf.warnMB} MB`,
+      strongWarn: `${TOOL_FILE_LIMITS.officeToPdf.strongMB} MB`,
+      hardLimit: 'Aviso suave',
+      notes: 'docx-preview local, hojas Excel con estilo, fuentes integradas y respaldo Exacto.',
+    },
+  ],
+  landingFaq: [
+    {
+      q: '¿Qué versiones de Windows son compatibles?',
+      a: 'DropPDF escritorio funciona en Windows 10 y Windows 11 (64 bits). En el navegador también funciona sin conexión en Edge, Chrome, Firefox o Safari y se instala como app web independiente.',
+    },
+    {
+      q: '¿De verdad funciona 100% sin conexión?',
+      a: 'Sí. Toda la edición PDF, cifrado AES-256 (qpdf WASM), paquetes OCR (inglés, hindi, guyaratí) y modelos de borrado de fondo están integrados localmente. Desactiva el Wi-Fi y todo seguirá funcionando.',
+    },
+    {
+      q: '¿Por qué Windows SmartScreen muestra un aviso la primera vez?',
+      a: 'Las apps independientes sin un certificado EV de pago activan Microsoft Defender SmartScreen al abrirse por primera vez. Pulsa «Más información» y luego «Ejecutar de todas formas».',
+    },
+    {
+      q: '¿Dónde se guardan los resultados?',
+      a: 'En la versión web, los archivos procesados permanecen en la memoria local hasta que los descargas; los originales nunca cambian. En escritorio se guardan junto al archivo original con un sufijo claro.',
+    },
+    {
+      q: '¿Es compatible con Linux?',
+      a: 'Sí. El destino Tauri compila paquetes nativos Linux .AppImage y .deb con la misma interfaz, y los navegadores Linux también permiten instalar la app web sin conexión.',
+    },
+    {
+      q: '¿Es realmente gratis?',
+      a: 'Sí. Las 22 herramientas offline de PDF e imagen son gratuitas, sin cuenta, sin límite diario y sin marcas de agua. El apoyo voluntario ayuda a mantener el proyecto.',
+    },
+    {
+      q: '¿Qué tamaños de archivo funcionan?',
+      a: 'Los PDF y fotos cotidianos funcionan con fluidez en el navegador, con avisos inteligentes ajustados a la memoria del dispositivo. Consulta la guía completa para ver los umbrales exactos.',
+      linkLabel: 'Leer límites de tamaño',
+    },
+    {
+      q: '¿Hay versión para Mac?',
+      a: 'La web funciona en navegadores de Mac (Safari, Chrome, Edge y Firefox) y puede instalarse como app web offline. Aún no existe una app independiente de escritorio para Mac.',
+    },
+    {
+      q: '¿Cómo informo de un error?',
+      a: 'Envía una breve nota describiendo lo ocurrido, tu navegador o versión de escritorio y cualquier mensaje de error. Evita adjuntar archivos privados o confidenciales.',
+      linkLabel: 'Ir a la página de contacto',
+    },
+  ],
+};

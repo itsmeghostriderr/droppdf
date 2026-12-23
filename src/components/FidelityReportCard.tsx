@@ -15,13 +15,13 @@ export function FidelityReportCard({ report }: FidelityReportCardProps) {
   return (
     <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 text-xs space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-semibold text-[var(--color-text)]">
-          <CheckCircle2 className="h-4 w-4 text-[var(--color-primary)]" />
+        <div className="flex items-center gap-1.5 font-semibold text-[var(--color-text)] min-w-0 break-words">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
           <span>{dc.fidelityTitle}</span>
         </div>
         {report.avgSimilarityPct !== undefined && (
           <span
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums shrink-0 ${
               hasSimWarning
                 ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                 : 'bg-[var(--color-primary)]/15 text-[var(--color-primary)]'
@@ -113,7 +113,7 @@ export function FidelityReportCard({ report }: FidelityReportCardProps) {
       {/* Per-page breakdown */}
       {report.pages.length > 0 && (
         <div className="max-h-44 overflow-auto rounded-lg border border-[var(--color-border)]">
-          <table className="w-full text-left text-[11px]">
+          <table className="w-full text-start text-[11px]">
             <thead className="sticky top-0 bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]">
               <tr>
                 <th className="px-2.5 py-1.5 font-medium">{dc.fidelityColPage}</th>

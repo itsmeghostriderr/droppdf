@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+
+function getChromiumLaunchOptions() {
+  const candidates = [
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell',
+    '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) {
+      return { headless: true, executablePath: c };
+    }
+  }
+  return { headless: true };
+}
 
 const languageSettings = {
   themeMode: 'light',
@@ -47,7 +62,7 @@ try {
     { code: 'ar', htmlLang: 'ar', dir: 'rtl' },
   ];
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch(getChromiumLaunchOptions());
   const page = await browser.newPage({ viewport: viewports[0] });
   const runtimeErrors = [];
   page.on('pageerror', (error) => runtimeErrors.push(error.message));
@@ -61,6 +76,19 @@ try {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ settings: { ...languageSettings, language: routeLanguage } }),
+    });
+  });
+
+  await page.route('https://api.github.com/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        tag_name: 'v0.1.9',
+        name: 'DropPDF v0.1.9',
+        published_at: new Date().toISOString(),
+        assets: [],
+      }),
     });
   });
 

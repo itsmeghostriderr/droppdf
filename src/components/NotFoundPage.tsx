@@ -39,18 +39,18 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]">
       <header className="border-b border-[var(--color-border)] win-glass">
-        <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1040px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
           <a
             href={PAGE_ROUTES.home.path}
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="text-lg font-bold tracking-tight text-[var(--color-text)] hover:text-[var(--color-primary)]"
+            className="text-base sm:text-lg font-bold tracking-tight text-[var(--color-text)] hover:text-[var(--color-primary)] whitespace-nowrap shrink-0"
           >
             DropPDF
           </a>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <SupportButton variant="ghost" className="hidden sm:inline-flex" />
             <a
               href={PAGE_ROUTES.home.path}
@@ -58,9 +58,9 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
                 e.preventDefault();
                 onNavigate('/');
               }}
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium hover:border-[var(--color-primary)]"
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 sm:px-3 py-1.5 text-xs font-medium hover:border-[var(--color-primary)] whitespace-nowrap shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>{t.backHome}</span>
             </a>
           </div>
@@ -83,7 +83,7 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
         {/* Client-side route search */}
         <div className="max-w-lg mx-auto space-y-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)]" />
             <input
               type="search"
               value={query}
@@ -111,11 +111,11 @@ export function NotFoundPage({ onNavigate, onOpenEncode }: NotFoundPageProps) {
                     }}
                     className="block px-4 py-2.5 hover:bg-[var(--color-surface-muted)] transition-colors"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-[var(--color-text)]">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                      <span className="text-sm font-medium text-[var(--color-text)] min-w-0 break-words">
                         {item.name}
                       </span>
-                      <span className="text-[11px] font-mono text-[var(--color-text-muted)]">
+                      <span className="text-[11px] font-mono text-[var(--color-text-muted)] break-all">
                         {item.path}
                       </span>
                     </div>

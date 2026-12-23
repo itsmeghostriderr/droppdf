@@ -9,9 +9,8 @@ import {
   GripVertical,
   Lock,
   Unlock,
-  X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { RingToolKey } from '../config/ringSettings';
 import type { CompressionLevel, OcrLanguage } from '../engine/types';
 import { formatComponentFileLimit } from '../i18n/componentCopy';
@@ -25,6 +24,7 @@ import {
   validateProtectPasswords,
   validateUnlockPassword,
 } from '../utils/ringHelpers';
+import { DraggableModal } from './DraggableModal';
 
 export interface RingPopoverValues {
   // Protect / Unlock (never saved!)
@@ -101,10 +101,13 @@ export function RingPopover({
   const [showPwd, setShowPwd] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
+  const mergeListRef = useRef<HTMLDivElement>(null);
+  const dragPointerIdRef = useRef<number | null>(null);
 
   const primaryName = files.length > 0 ? fileNameOf(files[0]) : '';
   const displayFileLabel =
-    files.length > 1 ? `${files.length} files (${primaryName}, ...)` : primaryName;
+    files.length > 1 ? `${files.length} ${ui('files (')}${primaryName}, ...)` : primaryName;
 
   const update = (patch: Partial<RingPopoverValues>) => {
     onActivity();
@@ -187,34 +190,70 @@ export function RingPopover({
     update({ mergePaths: list });
   };
 
+  const handleMergeHandlePointerDown = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    onActivity();
+    dragPointerIdRef.current = event.pointerId;
+    setDragIdx(idx);
+    setDropTargetIdx(idx);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleMergeHandlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (dragPointerIdRef.current !== event.pointerId || dragIdx === null) return;
+    event.stopPropagation();
+    onActivity();
+    const listEl = mergeListRef.current;
+    if (!listEl) return;
+    const rows = Array.from(listEl.querySelectorAll<HTMLElement>('[data-merge-row]'));
+    if (rows.length === 0) return;
+    let nextTarget = rows.length - 1;
+    for (let i = 0; i < rows.length; i += 1) {
+      const rect = rows[i].getBoundingClientRect();
+      if (event.clientY < rect.top + rect.height / 2) {
+        nextTarget = i;
+        break;
+      }
+    }
+    setDropTargetIdx(nextTarget);
+  };
+
+  const finishMergePointerDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (dragPointerIdRef.current !== event.pointerId) return;
+    event.stopPropagation();
+    if (dragIdx !== null && dropTargetIdx !== null && dragIdx !== dropTargetIdx) {
+      moveMergeItem(dragIdx, dropTargetIdx);
+    }
+    dragPointerIdRef.current = null;
+    setDragIdx(null);
+    setDropTargetIdx(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   return (
-    <div
-      className="win-card win-glass w-full max-w-[360px] p-4 shadow-2xl space-y-3 border border-[var(--color-border)]"
+    <DraggableModal
+      title={<span className="truncate block">{title}</span>}
+      subtitle={
+        displayFileLabel ? (
+          <span className="truncate block text-[11px]">{displayFileLabel}</span>
+        ) : undefined
+      }
+      closeLabel={ui('Close')}
+      ariaLabel={title}
+      onClose={onClose}
       onKeyDown={handleKeyDown}
       onMouseMove={onActivity}
-      role="dialog"
-      aria-label={title}
+      panelClassName="w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]"
+      contentClassName="min-h-0 flex-1 overflow-y-auto space-y-3"
+      backdropClassName="bg-black/25"
     >
-      {/* Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{title}</h3>
-          {displayFileLabel && (
-            <p className="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
-              {displayFileLabel}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer shrink-0"
-          aria-label={ui("Close")}
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
       {/* Protect PDF */}
       {toolId === 'protect' && (
         <div className="space-y-2.5">
@@ -231,8 +270,8 @@ export function RingPopover({
             <button
               type="button"
               onClick={() => setShowPwd((s) => !s)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-              aria-label={showPwd ? 'Hide password' : 'Show password'}
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+              aria-label={showPwd ? ui('Hide password') : ui('Show password')}
             >
               {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
@@ -306,8 +345,8 @@ export function RingPopover({
             <button
               type="button"
               onClick={() => setShowPwd((s) => !s)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-              aria-label={showPwd ? 'Hide password' : 'Show password'}
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+              aria-label={showPwd ? ui('Hide password') : ui('Show password')}
             >
               {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
@@ -322,9 +361,9 @@ export function RingPopover({
             <div className="space-y-1.5">
               {(
                 [
-                  { id: 'ranges', label: 'Extract these pages as one file' },
-                  { id: 'per-range', label: 'One file per range' },
-                  { id: 'every-page', label: 'Every page' },
+                  { id: 'ranges', label: ui('Extract these pages as one file') },
+                  { id: 'per-range', label: ui('One file per range') },
+                  { id: 'every-page', label: ui('Every page') },
                 ] as const
               ).map((m) => (
                 <button
@@ -344,7 +383,7 @@ export function RingPopover({
           )}
           {!(toolId === 'split' && values.splitMode === 'every-page') && (
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--color-text-muted)]">
                 <span>{ui("Pages")}</span>
                 {pdfPageCount !== null && (
                   <span className="tabular-nums font-medium">({pdfPageCount} {ui("pages)")}</span>
@@ -376,9 +415,7 @@ export function RingPopover({
                 type="button"
                 disabled={running}
                 onClick={() => {
-                  const isAll = !values.rotatePages.trim() || values.rotatePages.trim().toLowerCase() === 'all';
                   update({ rotateAngle: deg });
-                  if (isAll) onRun({ rotateAngle: deg });
                 }}
                 className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer transition ${
                   values.rotateAngle === deg
@@ -391,7 +428,7 @@ export function RingPopover({
             ))}
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--color-text-muted)]">
               <span>{ui("Pages (default: all)")}</span>
               {pdfPageCount !== null && <span className="tabular-nums">({pdfPageCount} {ui("pages)")}</span>}
             </div>
@@ -409,7 +446,7 @@ export function RingPopover({
         </div>
       )}
 
-      {/* Compress PDF (click chip runs immediately) */}
+      {/* Compress PDF (select option, then press Run) */}
       {toolId === 'compress' && (
         <div className="grid grid-cols-3 gap-1.5">
           {(['low', 'medium', 'high'] as CompressionLevel[]).map((lvl) => (
@@ -419,15 +456,14 @@ export function RingPopover({
               disabled={running}
               onClick={() => {
                 update({ compressLevel: lvl });
-                onRun({ compressLevel: lvl });
               }}
-              className={`rounded-lg border py-2 text-xs font-semibold capitalize cursor-pointer transition ${
+              className={`rounded-lg border py-2 text-xs font-semibold cursor-pointer transition ${
                 values.compressLevel === lvl
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                   : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]'
               }`}
             >
-              {lvl}
+              {lvl === 'low' ? ui('Low') : lvl === 'medium' ? ui('Medium') : ui('High')}
             </button>
           ))}
         </div>
@@ -478,7 +514,7 @@ export function RingPopover({
         </select>
       )}
 
-      {/* Convert Image (one click converts) */}
+      {/* Convert Image (select format, then press Run) */}
       {toolId === 'imageConvert' && (
         <div className="grid grid-cols-3 gap-1.5">
           {(['png', 'jpg', 'webp'] as const).map((fmt) => (
@@ -488,7 +524,6 @@ export function RingPopover({
               disabled={running}
               onClick={() => {
                 update({ imgFormat: fmt });
-                onRun({ imgFormat: fmt });
               }}
               className={`rounded-lg border py-2 text-xs font-semibold uppercase cursor-pointer transition ${
                 values.imgFormat === fmt
@@ -528,20 +563,20 @@ export function RingPopover({
             <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums"> {ui("Current:")} <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} {ui("px")}</strong> · {formatBytes(imageMeta.bytes)}
             </p>
           )}
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1">
             {(
               [
                 { id: 'percent', label: '%' },
-                { id: 'width', label: 'Width' },
-                { id: 'height', label: 'Height' },
-                { id: 'longest', label: 'Longest' },
+                { id: 'width', label: ui('Width') },
+                { id: 'height', label: ui('Height') },
+                { id: 'longest', label: ui('Longest') },
               ] as const
             ).map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => update({ resizeMode: m.id })}
-                className={`rounded-md border py-1 text-[10px] font-semibold cursor-pointer ${
+                className={`min-w-0 truncate rounded-md border px-1 py-1 text-[10px] font-semibold cursor-pointer ${
                   values.resizeMode === m.id
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                     : 'border-[var(--color-border)] text-[var(--color-text)]'
@@ -578,7 +613,7 @@ export function RingPopover({
               min={1}
               value={values.resizeValue}
               onChange={(e) => update({ resizeValue: e.target.value })}
-              placeholder={values.resizeMode === 'percent' ? 'Percent (e.g. 50)' : 'Pixels (e.g. 1920)'}
+              placeholder={values.resizeMode === 'percent' ? ui('Percent (e.g. 50)') : ui('Pixels (e.g. 1920)')}
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
             />
             {(values.resizeMode === 'width' || values.resizeMode === 'height') && (
@@ -603,7 +638,7 @@ export function RingPopover({
               min={1}
               value={values.resizeSecondaryValue}
               onChange={(e) => update({ resizeSecondaryValue: e.target.value })}
-              placeholder={values.resizeMode === 'width' ? 'Height (px)' : 'Width (px)'}
+              placeholder={values.resizeMode === 'width' ? ui('Height (px)') : ui('Width (px)')}
               className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
             />
           )}
@@ -647,30 +682,48 @@ export function RingPopover({
         </div>
       )}
 
-      {/* Merge List with drag reorder */}
+      {/* Merge List with pointer drag reorder */}
       {toolId === 'merge' && (
         <div className="space-y-2">
-          <div className="max-h-36 overflow-y-auto space-y-1 pe-0.5">
-            {values.mergePaths.map((p, idx) => (
-              <div
-                key={`${p}_${idx}`}
-                draggable
-                onDragStart={() => setDragIdx(idx)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (dragIdx !== null && dragIdx !== idx) moveMergeItem(dragIdx, idx);
-                  setDragIdx(null);
-                }}
-                onDragEnd={() => setDragIdx(null)}
-                className={`flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] bg-[var(--color-surface)] ${
-                  dragIdx === idx ? 'border-[var(--color-primary)] opacity-60' : 'border-[var(--color-border)]'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <GripVertical className="w-3 h-3 text-[var(--color-text-muted)] shrink-0 cursor-grab" />
-                  <span className="truncate text-[var(--color-text)]">{idx + 1}. {fileNameOf(p)}</span>
-                </div>
-                <div className="flex items-center gap-0.5 shrink-0">
+          <div ref={mergeListRef} className="max-h-36 overflow-y-auto space-y-1 pe-0.5">
+            {values.mergePaths.map((p, idx) => {
+              const showDropBefore = dragIdx !== null && dropTargetIdx === idx && dragIdx > idx;
+              const showDropAfter = dragIdx !== null && dropTargetIdx === idx && dragIdx < idx;
+              return (
+                <div key={`${p}_${idx}`} data-merge-row className="relative py-0.5">
+                  {showDropBefore && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 -top-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
+                    />
+                  )}
+                  <div
+                    className={`flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] bg-[var(--color-surface)] ${
+                      dragIdx === idx
+                        ? 'border-[var(--color-primary)] opacity-60'
+                        : 'border-[var(--color-border)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onPointerDown={(e) => handleMergeHandlePointerDown(e, idx)}
+                        onPointerMove={handleMergeHandlePointerMove}
+                        onPointerUp={finishMergePointerDrag}
+                        onPointerCancel={finishMergePointerDrag}
+                        onLostPointerCapture={() => {
+                          dragPointerIdRef.current = null;
+                          setDragIdx(null);
+                          setDropTargetIdx(null);
+                        }}
+                        aria-label={ui('Drag to reorder')}
+                        className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] shrink-0 cursor-grab active:cursor-grabbing touch-none"
+                      >
+                        <GripVertical className="w-3 h-3" />
+                      </button>
+                      <span className="truncate text-[var(--color-text)]">{idx + 1}. {fileNameOf(p)}</span>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -689,9 +742,17 @@ export function RingPopover({
                   >
                     <ArrowDown className="w-3 h-3" />
                   </button>
+                    </div>
+                  </div>
+                  {showDropAfter && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
+                    />
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <input
             type="text"
@@ -714,7 +775,7 @@ export function RingPopover({
       )}
 
       {/* Footer Actions */}
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <button
           type="button"
           onClick={onOpenInApp}
@@ -726,9 +787,9 @@ export function RingPopover({
           onClick={() => onRun()}
           className="rounded-lg bg-[#FFB020] hover:bg-[#e89f15] disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-slate-950 cursor-pointer transition"
         >
-          {running ? 'Running...' : 'Run'}
+          {running ? ui('Running...') : ui('Run')}
         </button>
       </div>
-    </div>
+    </DraggableModal>
   );
 }

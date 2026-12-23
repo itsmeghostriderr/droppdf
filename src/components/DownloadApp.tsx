@@ -14,6 +14,7 @@ import { useLatestVersion } from '../hooks/useLatestVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
+import { Portal } from './Portal';
 
 export interface DownloadAppProps {
   label?: string;
@@ -105,7 +106,7 @@ export function DownloadApp({
             type="button"
             disabled
             title={ui('Desktop installer is not configured yet')}
-            className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-surface-muted)] border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text-muted)] cursor-not-allowed whitespace-nowrap ${className}`}
+            className={`inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--color-surface-muted)] border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text-muted)] cursor-not-allowed text-center ${className}`}
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>{ui('Coming soon')}</span>
@@ -122,7 +123,7 @@ export function DownloadApp({
                 Boolean(release && release.assets.exeBytes !== null),
               )
             }
-            className={`inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] hover:brightness-95 px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] ${className}`}
+            className={`inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] hover:brightness-95 px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm transition text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] ${className}`}
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>{label}</span>
@@ -260,30 +261,32 @@ export function DownloadApp({
       </p>
 
       {showIOSGuide && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 text-start"
-          onClick={() => setShowIOSGuide(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={ui('Install DropPDF as web app on iOS')}
-        >
-          <div className="win-card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-[var(--color-text)]">
-              {ui('Install DropPDF as web app')}
-            </h3>
-            <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed">
-              {ui('1. Tap')} <strong>{ui('Share')}</strong> {ui('in Safari.')}<br />
-              {ui('2. Tap')} <strong>{ui('Add to Home Screen')}</strong>.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowIOSGuide(false)}
-              className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              {ui('Close')}
-            </button>
+        <Portal>
+          <div
+            className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-4 text-start"
+            onClick={() => setShowIOSGuide(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={ui('Install DropPDF as web app on iOS')}
+          >
+            <div className="win-card my-auto w-full max-w-sm max-h-[calc(100dvh-24px)] overflow-y-auto p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-base font-semibold text-[var(--color-text)] break-words">
+                {ui('Install DropPDF as web app')}
+              </h3>
+              <p className="mt-2 text-xs text-[var(--color-text-muted)] leading-relaxed break-words">
+                {ui('1. Tap')} <strong>{ui('Share')}</strong> {ui('in Safari.')}<br />
+                {ui('2. Tap')} <strong>{ui('Add to Home Screen')}</strong>.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowIOSGuide(false)}
+                className="mt-4 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                {ui('Close')}
+              </button>
+            </div>
           </div>
-        </div>
+        </Portal>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
-import { ArrowLeft, Moon, ShieldCheck, Sun, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Globe, Moon, ShieldCheck, Sun, UploadCloud } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { LanguageSelectorModal } from './components/LanguageSelectorModal';
 import { OnboardingTooltip } from './components/OnboardingTooltip';
 import { OfflineStatusNotice, PWAInstallButton, PWAUpdateNotice } from './components/PWAInstallButton';
 import { SiteFooter } from './components/SiteFooter';
@@ -167,6 +168,7 @@ export default function App() {
   const themeMode = useAppStore((s) => s.themeMode);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const language = useAppStore((s) => s.language);
+  const setLanguage = useAppStore((s) => s.setLanguage);
   const activeToolId = useAppStore((s) => s.activeToolId);
   const goHome = useAppStore((s) => s.goHome);
   const openTool = useAppStore((s) => s.openTool);
@@ -192,6 +194,7 @@ export default function App() {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [showFirstRunAutostart, setShowFirstRunAutostart] = useState(false);
   const [encodeDialogOpen, setEncodeDialogOpen] = useState(false);
+  const [langModalOpen, setLangModalOpen] = useState(false);
   const [globalHotkey, setGlobalHotkey] = useState(DEFAULT_RING_SETTINGS.hotkey);
   const hydrateSettingsFromServer = useAppStore((s) => s.hydrateSettingsFromServer);
   const dragCounter = useRef(0);
@@ -800,24 +803,24 @@ export default function App() {
             <a href="#main-content" className="skip-to-content">
               {t.a11y.skipToContent}
             </a>
-            <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
+            <div className="mx-auto max-w-[1040px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => navigateTo('/')}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>{t.common.overview}</span>
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{t.common.overview}</span>
                 </button>
-                <span className="text-base font-bold tracking-tight">{t.common.ringSimulator}</span>
+                <span className="text-sm sm:text-base font-bold tracking-tight truncate min-w-0">{t.common.ringSimulator}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
                   aria-label={t.common.toggleTheme}
-                  className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                  className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer shrink-0"
                 >
                   <Sun className="w-4 h-4 hidden dark:block" />
                   <Moon className="w-4 h-4 block dark:hidden" />
@@ -828,7 +831,7 @@ export default function App() {
                     goHome();
                     navigateTo('/app');
                   }}
-                  className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                  className="rounded-[10px] bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {t.common.openWorkspace}
                 </button>
@@ -850,16 +853,16 @@ export default function App() {
             <a href="#main-content" className="skip-to-content">
               {t.a11y.skipToContent}
             </a>
-            <div className="mx-auto max-w-[1320px] px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
+            <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
               <button
                 type="button"
                 onClick={handleGoHomeWorkspace}
-                className="text-lg font-bold tracking-tight text-[var(--color-text)] hover:text-[var(--color-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-base sm:text-lg font-bold tracking-tight text-[var(--color-text)] hover:text-[var(--color-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 DropPDF
               </button>
 
-              <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--color-text-muted)]">
+              <nav className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-[var(--color-text-muted)]">
                 <button
                   type="button"
                   onClick={handleGoHomeWorkspace}
@@ -905,6 +908,15 @@ export default function App() {
               </nav>
 
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLangModalOpen(true)}
+                  aria-label={t.common.selectLanguage}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Globe className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">{langMeta.nativeName}</span>
+                </button>
                 <SupportButton variant="ghost" className="hidden sm:inline-flex" />
                 <button
                   type="button"
@@ -927,7 +939,7 @@ export default function App() {
                 <span>{t.privacyBadge}</span>
               </div>
 
-              <div className="flex md:hidden items-center gap-4 text-xs font-medium text-[var(--color-text-muted)]">
+              <div className="flex lg:hidden flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                 <button type="button" onClick={handleGoHomeWorkspace} className="hover:text-[var(--color-text)] cursor-pointer">
                   {t.navTools}
                 </button>
@@ -966,7 +978,7 @@ export default function App() {
       {/* Drag-over Drop Backdrop */}
       {isDraggingOver && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-primary)]/12 backdrop-blur-[2px] border-4 border-dashed border-[var(--color-accent)]">
-          <div className="win-card win-glass px-8 py-6 text-center shadow-2xl">
+          <div className="win-card win-glass max-w-[calc(100vw-32px)] px-6 sm:px-8 py-5 sm:py-6 text-center shadow-2xl">
             <UploadCloud className="w-10 h-10 mx-auto text-[var(--color-accent)]" />
             <p className="mt-2 text-base font-semibold text-[var(--color-text)]">
               {(route.kind === 'app' || route.kind === 'tool') && activeToolId
@@ -1019,6 +1031,13 @@ export default function App() {
           />
         </Suspense>
       )}
+      <LanguageSelectorModal
+        open={langModalOpen}
+        value={language}
+        uiLanguage={language}
+        onSelect={(nextLang) => setLanguage(nextLang)}
+        onClose={() => setLangModalOpen(false)}
+      />
     </>
   );
 }

@@ -10,6 +10,7 @@ import { getRingToolsForDroppedFiles } from '../config/ringTools';
 import { TOOLS_CATALOG } from '../engine/toolsCatalog';
 import type { ToolId } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
 import { DraggableModal } from './DraggableModal';
@@ -56,6 +57,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
   const openTool = useAppStore((s) => s.openTool);
   const language = useAppStore((s) => s.language);
   const t = getTranslations(language);
+  const ui = (text: string) => getUiText(language, text);
 
   const [showAllTools, setShowAllTools] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);
@@ -192,16 +194,16 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
           subtitle={
             <span className="tabular-nums">
               {ring.files.length > 0
-                ? `${ring.files.length} file(s) · ${formatBytes(totalBytes)}`
+                ? `${ring.files.length} ${ui('file(s)')} · ${formatBytes(totalBytes)}`
                 : t.ringHint}
             </span>
           }
           closeLabel={t.ringCancel}
           onClose={handleClose}
-          panelClassName="w-full max-w-[720px] p-6"
+          panelClassName="w-full max-w-[720px] p-4 sm:p-6"
           backdropClassName="bg-transparent"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 gap-2.5">
             {TOOLS_CATALOG.map((tool) => {
               const label = t.tools[tool.id]?.name || tool.name;
               return (
@@ -209,7 +211,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
                   key={tool.id}
                   type="button"
                   onClick={() => handleSelectTool(tool.id)}
-                  className="flex items-center gap-2.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-left text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer"
+                  className="flex items-center gap-2.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-start text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-muted)] text-[var(--color-primary)]">
                     <ToolIcon toolId={tool.id} className="w-4 h-4" />
@@ -249,8 +251,8 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
                 : ring.files.length === 1
                   ? ring.files[0].name
                   : ring.files.length > 1
-                    ? `${ring.files.length} files`
-                    : 'DropPDF Ring'}
+                    ? `${ring.files.length} ${ui('files')}`
+                    : ui('DropPDF Ring')}
             </span>
             <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums mt-0.5 truncate max-w-full">
               {demoMode
@@ -268,10 +270,10 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
               <button
                 type="button"
                 onClick={() => setShowAllTools(true)}
-                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] cursor-pointer whitespace-nowrap"
+                className="mt-1.5 inline-flex max-w-full items-center justify-center gap-0.5 text-[10px] leading-tight font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] cursor-pointer text-center"
               >
-                <span>{t.ringAllTools}</span>
-                <ArrowRight className="w-3 h-3" />
+                <span className="break-words">{t.ringAllTools}</span>
+                <ArrowRight className="w-3 h-3 shrink-0" />
               </button>
             )}
             <button
@@ -340,7 +342,7 @@ export function RadialDropRing<T extends RingToolKey = RingToolKey>({
                     isHighlighted ? 'text-white' : 'text-[var(--color-text)]'
                   }`}
                 >
-                  {tool.shortName}
+                  {language === 'en' ? tool.shortName : label}
                 </span>
               </button>
             );

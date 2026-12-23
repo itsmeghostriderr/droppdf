@@ -206,7 +206,7 @@ export function SiteHeader({
                       <div
                         role="menu"
                         aria-label={t.common.allToolsMenuAria}
-                        className="absolute start-0 top-full mt-2 w-[680px] max-w-[90vw] rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xl z-40"
+                        className="absolute start-0 top-full mt-2 w-[680px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-80px)] overflow-y-auto rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-xl z-40"
                       >
                         <div className="grid grid-cols-3 gap-x-5 gap-y-4">
                           {toolGroups.map((group) => (
@@ -300,7 +300,7 @@ export function SiteHeader({
         {/* Mobile Drawer */}
         {drawerOpen && (
           <div
-            className="lg:hidden border-t border-[var(--color-border)] bg-[var(--color-surface)] max-h-[80vh] overflow-y-auto"
+            className="lg:hidden border-t border-[var(--color-border)] bg-[var(--color-surface)] max-h-[calc(100dvh-56px)] overflow-y-auto"
             role="dialog"
             aria-label={t.common.mobileNavAria}
           >
@@ -371,12 +371,12 @@ export function SiteHeader({
                   <span className="text-xs text-[var(--color-text-muted)]">{langMeta.englishName}</span>
                 </button>
 
-                <div className="flex items-center gap-2 px-1">
-                  <SupportButton variant="outline" className="min-h-[44px] flex-1 justify-center" />
+                <div className="flex flex-wrap items-center gap-2 px-1">
+                  <SupportButton variant="outline" className="min-h-[44px] flex-1 min-w-[130px] justify-center" />
                   <a
                     href="/app"
                     onClick={handleOpenAppClick}
-                    className="min-h-[44px] flex-1 inline-flex items-center justify-center rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-4 text-sm font-semibold text-white whitespace-nowrap"
+                    className="min-h-[44px] flex-1 min-w-[130px] inline-flex items-center justify-center rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 px-4 text-center text-sm font-semibold text-white"
                   >
                     {t.landing.openApp}
                   </a>

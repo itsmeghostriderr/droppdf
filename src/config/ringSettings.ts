@@ -586,12 +586,19 @@ export function resolveRingToolsForFiles(
   const group = detectRingFileGroup(files) ?? 'pdf';
   const multiRule = detectMultiFileRuleKey(files);
 
+  const pdfCount = files.reduce(
+    (count, f) => count + (detectFileKind(f.name, f.mimeType || '') === 'pdf' ? 1 : 0),
+    0,
+  );
+
   let ids: RingToolKey[];
   if (multiRule) {
     const configured = settings.multiFileRules?.[multiRule] ?? DEFAULT_MULTI_FILE_RULES[multiRule];
     ids = [...sanitizeRuleList(configured, DEFAULT_MULTI_FILE_RULES[multiRule])];
   } else {
-    ids = [...sanitizeGroupTools(group, settings.toolsByGroup[group])];
+    ids = sanitizeGroupTools(group, settings.toolsByGroup[group]).filter(
+      (id) => !(id === 'merge' && pdfCount < 2),
+    );
   }
 
   const tools = ids

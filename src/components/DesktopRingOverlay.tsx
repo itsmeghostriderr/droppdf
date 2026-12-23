@@ -18,6 +18,7 @@ import { getRingPopoverSchema } from '../config/ringTools';
 import { getPdfEngine } from '../engine';
 import type { EngineFileInput, EngineResult } from '../engine/types';
 import { getPlatform } from '../platform';
+import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { detectFileKind } from '../engine/toolsCatalog';
@@ -138,17 +139,30 @@ function defaultPopoverValues(settings: RingSettings, files: string[]): RingPopo
   };
 }
 
-function formatGroupCountLabel(files: string[], group: RingFileGroup): string {
+function formatGroupCountLabel(
+  files: string[],
+  group: RingFileGroup,
+  ui: (text: string) => string,
+): string {
   const count = files.length;
-  if (count === 0) return 'Drop files here';
-  if (group === 'pdf') return `${count} PDF${count === 1 ? '' : 's'}`;
-  if (group === 'image') return `${count} image${count === 1 ? '' : 's'}`;
-  return `${count} Office file${count === 1 ? '' : 's'}`;
+  if (count === 0) return ui('Drop files here');
+  if (group === 'pdf') {
+    return ui(count === 1 ? '{count} PDF' : '{count} PDFs').replace('{count}', String(count));
+  }
+  if (group === 'image') {
+    return ui(count === 1 ? '{count} image' : '{count} images').replace('{count}', String(count));
+  }
+  return ui(count === 1 ? '{count} Office file' : '{count} Office files').replace(
+    '{count}',
+    String(count),
+  );
 }
 
 export function DesktopRingOverlay() {
   const language = useAppStore((s) => s.language);
-  const ui = (text: string) => getUiText(language, text);
+  const langMeta = getLanguageMeta(language);
+  const t = getTranslations(language);
+  const ui = useCallback((text: string) => getUiText(language, text), [language]);
   const platform = getPlatform();
   const [session, setSession] = useState<OverlaySession>({
     files: [],
@@ -180,6 +194,12 @@ export function DesktopRingOverlay() {
     document.body.style.background = 'transparent';
     document.body.style.overflow = 'hidden';
   }, []);
+
+  // Sync <html lang="..." dir="..."> in overlay window for Arabic RTL
+  useEffect(() => {
+    document.documentElement.lang = langMeta.htmlLang;
+    document.documentElement.dir = langMeta.dir;
+  }, [langMeta.htmlLang, langMeta.dir]);
 
   const fileStubs = useMemo(
     () =>
@@ -227,6 +247,7 @@ export function DesktopRingOverlay() {
   const toolIdsRef = useRef(toolIds);
   const ringLayoutRef = useRef(ringLayout);
   const droppingRef = useRef(false);
+  const runningRef = useRef(false);
   const lastHighlightDiagRef = useRef<string | null>(null);
   const lastActivityMsRef = useRef<number>(Date.now());
   const resultShownAtMsRef = useRef<number | null>(null);
@@ -418,6 +439,7 @@ export function DesktopRingOverlay() {
 
   const executeToolOnPaths = useCallback(
     async (toolId: RingToolKey, paths: string[], vals: RingPopoverValues) => {
+      if (runningRef.current) return;
       if (
         paths.length === 0 ||
         (paths.length === 1 && paths[0] === 'Sample_Tax_Return.pdf')
@@ -441,10 +463,11 @@ export function DesktopRingOverlay() {
         }
       }
 
+      runningRef.current = true;
       const activeSettings = sessionRef.current.settings;
       setRunning(true);
       setErrorMsg(null);
-      setStatusMessage('Running locally...');
+      setStatusMessage(ui('Running locally...'));
       await platform.setOverlayState?.('running', false).catch(() => {});
 
       const optionNames = sanitizeOptionNamesForDiagnostics(
@@ -473,7 +496,7 @@ export function DesktopRingOverlay() {
           for (let i = 0; i < inputs.length; i++) {
             const inp = inputs[i];
             if (inputs.length > 1) {
-              setStatusMessage(`Resizing ${i + 1} of ${inputs.length}...`);
+              setStatusMessage(`${ui('Resizing')} ${i + 1} ${ui('of')} ${inputs.length}...`);
             }
             const bitmap = await createImageBitmap(
               new Blob([new Uint8Array(inp.bytes)], { type: inp.mimeType || 'image/png' }),
@@ -740,11 +763,12 @@ export function DesktopRingOverlay() {
         await platform.setOverlayState?.('popover-open', false).catch(() => {});
         setErrorMsg(msg);
       } finally {
+        runningRef.current = false;
         setRunning(false);
         setStatusMessage(null);
       }
     },
-    [platform, openInMainApp, persistLastUsed, buildMainWindowOptions],
+    [platform, openInMainApp, persistLastUsed, buildMainWindowOptions, ui],
   );
 
   const handleSegmentActivated = useCallback(
@@ -976,17 +1000,19 @@ export function DesktopRingOverlay() {
     };
   }, [platform, closeAndReset, resetOverlayState, reportHighlight]);
 
-  const countTitle = formatGroupCountLabel(session.files, resolved.group);
+  const countTitle = formatGroupCountLabel(session.files, resolved.group, ui);
   const subtitle = running
-    ? statusMessage || 'Processing...'
+    ? statusMessage || ui('Processing...')
     : centerHighlighted
-      ? 'Release to open app'
+      ? ui('Release to open app')
       : highlightedToolId
-        ? 'Release to run'
-        : 'Drop on a tool';
+        ? ui('Release to run')
+        : ui('Drop on a tool');
 
   const popoverTitle = popoverToolId
-    ? getRingPopoverSchema(popoverToolId)?.title || popoverToolId
+    ? (t.tools as Record<string, { name?: string }>)[popoverToolId]?.name ||
+      getRingPopoverSchema(popoverToolId)?.title ||
+      popoverToolId
     : '';
   const showErrorCard = Boolean(errorMsg) && !popoverToolId && !toast && !running;
 
@@ -1004,7 +1030,7 @@ export function DesktopRingOverlay() {
             centerHighlighted,
             centerTitle: countTitle,
             centerSubtitle: subtitle,
-            privacyLine: '100% Offline',
+            privacyLine: ui('100% Offline'),
             sizePreset: session.settings.ringSize,
             animationsEnabled: session.settings.animationsEnabled,
             onHoverTool: (id) => setHighlightedToolId(id),
@@ -1021,7 +1047,7 @@ export function DesktopRingOverlay() {
 
       {showErrorCard && (
         <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3">
+          <div className="win-card win-glass w-full max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto p-4 shadow-2xl space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
                 <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
@@ -1057,31 +1083,29 @@ export function DesktopRingOverlay() {
       )}
 
       {popoverToolId && !toast && (
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <RingPopover
-            toolId={popoverToolId}
-            title={popoverTitle}
-            files={session.files}
-            pdfPageCount={pdfPageCount}
-            imageMeta={imageMeta}
-            values={popoverValues}
-            running={running}
-            progressText={statusMessage}
-            errorMsg={errorMsg}
-            onChange={(patch) => setPopoverValues((prev) => ({ ...prev, ...patch }))}
-            onRun={(override) => {
-              const merged = override ? { ...popoverValuesRef.current, ...override } : popoverValuesRef.current;
-              setPopoverValues(merged);
-              executeToolRef.current(popoverToolId, session.files, merged);
-            }}
-            onOpenInApp={() => openInMainApp(popoverToolId, session.files, popoverValuesRef.current)}
-            onClose={() => closeAndReset('cancel')}
-            onActivity={() => {
-              lastActivityMsRef.current = Date.now();
-              platform.recordPopoverActivity?.();
-            }}
-          />
-        </div>
+        <RingPopover
+          toolId={popoverToolId}
+          title={popoverTitle}
+          files={session.files}
+          pdfPageCount={pdfPageCount}
+          imageMeta={imageMeta}
+          values={popoverValues}
+          running={running}
+          progressText={statusMessage}
+          errorMsg={errorMsg}
+          onChange={(patch) => setPopoverValues((prev) => ({ ...prev, ...patch }))}
+          onRun={(override) => {
+            const merged = override ? { ...popoverValuesRef.current, ...override } : popoverValuesRef.current;
+            setPopoverValues(merged);
+            executeToolRef.current(popoverToolId, session.files, merged);
+          }}
+          onOpenInApp={() => openInMainApp(popoverToolId, session.files, popoverValuesRef.current)}
+          onClose={() => closeAndReset('cancel')}
+          onActivity={() => {
+            lastActivityMsRef.current = Date.now();
+            platform.recordPopoverActivity?.();
+          }}
+        />
       )}
 
       {toast && (
@@ -1096,7 +1120,7 @@ export function DesktopRingOverlay() {
               resultShownAtMsRef.current = Date.now();
               platform.setOverlayState?.('result', false);
             }}
-            className="win-card win-glass w-full max-w-[340px] p-4 shadow-2xl space-y-3"
+            className="win-card win-glass w-full max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto p-4 shadow-2xl space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">

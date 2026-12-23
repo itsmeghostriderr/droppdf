@@ -397,10 +397,14 @@ test('multi-file rules engine classifies pdfs, images, mixed, office, and preser
     ['officeToPdf'],
   );
 
-  // Single file still shows full configured per-group ring
+  // Single PDF hides Merge (needs 2+ PDFs) while keeping all other configured PDF tools
   const singlePdf = resolveRingToolsForFiles([{ name: 'one.pdf' }], DEFAULT_RING_SETTINGS);
   assert.equal(singlePdf.multiFileRule, null);
-  assert.equal(singlePdf.tools.length, DEFAULT_RING_SETTINGS.toolsByGroup.pdf.length);
+  assert.equal(singlePdf.tools.some((t) => t.id === 'merge'), false);
+  assert.deepEqual(
+    singlePdf.tools.map((t) => t.id),
+    DEFAULT_RING_SETTINGS.toolsByGroup.pdf.filter((id) => id !== 'merge'),
+  );
 
   // Custom extra tools added to multi-file rule are respected
   const customSettings = normalizeRingSettings({

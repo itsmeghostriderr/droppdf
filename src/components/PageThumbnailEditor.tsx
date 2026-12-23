@@ -226,7 +226,7 @@ export function PageThumbnailEditor({
         )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[62vh] overflow-y-auto pr-1">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[62vh] overflow-y-auto pe-1">
         {displayOrder.map((pageNum, idx) => {
           const isSelected = selectedSet.has(pageNum);
           const rot = perPageRotations?.[pageNum] || 0;
@@ -261,7 +261,7 @@ export function PageThumbnailEditor({
             >
               <LazyPdfThumb pageNum={pageNum} rotation={rot} renderPage={renderPage} />
 
-              <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[var(--color-text)] tabular-nums">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium text-[var(--color-text)] tabular-nums">
                 <span>{ui('Page')} {pageNum}</span>
                 {mode === 'reorder' && (
                   <div className="flex items-center gap-0.5">
@@ -273,7 +273,7 @@ export function PageThumbnailEditor({
                         moveItem(idx, idx - 1);
                       }}
                       className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label={`Move page ${pageNum} left`}
+                      aria-label={ui('Move page {num} left').replace('{num}', String(pageNum))}
                     >
                       <ArrowLeft className="w-3 h-3" />
                     </button>
@@ -285,7 +285,7 @@ export function PageThumbnailEditor({
                         moveItem(idx, idx + 1);
                       }}
                       className="rounded p-1 hover:bg-[var(--color-surface-muted)] disabled:opacity-30 cursor-pointer"
-                      aria-label={`Move page ${pageNum} right`}
+                      aria-label={ui('Move page {num} right').replace('{num}', String(pageNum))}
                     >
                       <ArrowRight className="w-3 h-3" />
                     </button>

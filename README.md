@@ -5,7 +5,7 @@
 
 Files never leave your device. Every operation runs locally inside Web Workers and bundled WebAssembly (`pdf-lib`, `pdfjs-dist`, `qpdf-wasm`, Tesseract OCR with `eng`/`hin`/`guj` packs, and on-device ONNX background removal) or via the Tauri v2 desktop wrapper.
 
-- **Current repo version**: `0.1.8`
+- **Current repo version**: `0.1.9`
 - **Latest published release**: `v0.1.7`
 
 ---
@@ -66,6 +66,9 @@ npm run build
 # Verify localized routes in dist/
 npm run check:localized-routes
 
+# Automated multi-viewport layout & overflow check
+npm run check:layout
+
 # Standalone dist size/file-count guard
 npm run check:dist
 
@@ -92,7 +95,7 @@ For Tauri desktop compilation and manual offline checklists (including `/selftes
 2. In GitHub: **Repo Settings → Actions → General → Workflow permissions → Read and write**.
 3. Create and push a release tag (e.g. for the next release after `v0.1.7`):
    ```bash
-   git tag v0.1.8 && git push origin v0.1.8
+   git tag v0.1.9 && git push origin v0.1.9
    ```
 4. The **Release Desktop Installers** GitHub Actions workflow builds and publishes `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 

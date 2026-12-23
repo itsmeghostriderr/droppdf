@@ -1,0 +1,242 @@
+import type { LocalizedText } from './uiText';
+
+/**
+ * Genuine 6-language translations (hi, zh, es, fr, ar) for remaining UI controls,
+ * ring popover, desktop overlay, settings bundles, simulator presets, demos, and dev labels.
+ */
+export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
+  // DocsPage /encode loading & offline notice
+  'You appear to be offline. The full /encode sub-tool list loads when connected to the internet; all 22 core tools above work offline.': {
+    hi: 'आप अभी ऑफ़लाइन प्रतीत होते हैं। /encode उप-टूल की पूरी सूची इंटरनेट से जुड़ने पर लोड होती है; ऊपर दिए सभी 22 मुख्य टूल ऑफ़लाइन काम करते हैं।',
+    zh: '您当前似乎处于离线状态。完整的 /encode 子工具列表将在联网时加载；上方全部 22 个核心工具均可离线使用。',
+    es: 'Parece que estás sin conexión. La lista completa de subherramientas de /encode se carga al conectarse a internet; las 22 herramientas principales anteriores funcionan sin conexión.',
+    fr: 'Vous semblez hors ligne. La liste complète des sous-outils /encode se charge avec une connexion internet ; les 22 outils principaux ci-dessus fonctionnent hors ligne.',
+    ar: 'يبدو أنك غير متصل بالإنترنت. يتم تحميل القائمة الكاملة لأدوات /encode الفرعية عند الاتصال؛ بينما تعمل جميع الأدوات الأساسية الـ 22 أعلاه دون اتصال.',
+  },
+  'Loading /encode sub-tool list...': {
+    hi: '/encode उप-टूल सूची लोड हो रही है...',
+    zh: '正在加载 /encode 子工具列表...',
+    es: 'Cargando la lista de subherramientas de /encode...',
+    fr: 'Chargement de la liste des sous-outils /encode...',
+    ar: 'جارٍ تحميل قائمة أدوات /encode الفرعية...',
+  },
+
+  // RingPopover
+  'files (': { hi: 'फ़ाइलें (', zh: '个文件（', es: 'archivos (', fr: 'fichiers (', ar: 'ملفات (' },
+  'Hide password': { hi: 'पासवर्ड छिपाएँ', zh: '隐藏密码', es: 'Ocultar contraseña', fr: 'Masquer le mot de passe', ar: 'إخفاء كلمة المرور' },
+  'Show password': { hi: 'पासवर्ड दिखाएँ', zh: '显示密码', es: 'Mostrar contraseña', fr: 'Afficher le mot de passe', ar: 'إظهار كلمة المرور' },
+  'Extract these pages as one file': {
+    hi: 'इन पेजों को एक फ़ाइल में निकालें',
+    zh: '将这些页面提取为单个文件',
+    es: 'Extraer estas páginas en un solo archivo',
+    fr: 'Extraire ces pages dans un seul fichier',
+    ar: 'استخراج هذه الصفحات كملف واحد',
+  },
+  'One file per range': { hi: 'प्रत्येक रेंज के लिए एक फ़ाइल', zh: '每个范围生成一个文件', es: 'Un archivo por rango', fr: 'Un fichier par plage', ar: 'ملف واحد لكل نطاق' },
+  'Every page': { hi: 'प्रत्येक पेज', zh: '每一页', es: 'Cada página', fr: 'Chaque page', ar: 'كل صفحة' },
+  'Low': { hi: 'कम', zh: '低', es: 'Baja', fr: 'Faible', ar: 'منخفض' },
+  'Medium': { hi: 'मध्यम', zh: '中', es: 'Media', fr: 'Moyen', ar: 'متوسط' },
+  'High': { hi: 'उच्च', zh: '高', es: 'Alta', fr: 'Élevé', ar: 'مرتفع' },
+  'High clarity': { hi: 'उच्च स्पष्टता', zh: '高清晰度', es: 'Alta claridad', fr: 'Haute netteté', ar: 'وضوح عالٍ' },
+  'Balanced': { hi: 'संतुलित', zh: '均衡', es: 'Equilibrada', fr: 'Équilibré', ar: 'متوازن' },
+  'Smallest size': { hi: 'सबसे छोटा आकार', zh: '最小体积', es: 'Tamaño mínimo', fr: 'Taille minimale', ar: 'أصغر حجم' },
+  'Width': { hi: 'चौड़ाई', zh: '宽度', es: 'Ancho', fr: 'Largeur', ar: 'العرض' },
+  'Height': { hi: 'ऊँचाई', zh: '高度', es: 'Alto', fr: 'Hauteur', ar: 'الارتفاع' },
+  'Longest': { hi: 'सबसे लंबी भुजा', zh: '最长边', es: 'Lado mayor', fr: 'Plus grand côté', ar: 'الضلع الأطول' },
+  'Percent (e.g. 50)': { hi: 'प्रतिशत (जैसे 50)', zh: '百分比（如 50）', es: 'Porcentaje (ej. 50)', fr: 'Pourcentage (ex. 50)', ar: 'نسبة مئوية (مثال: 50)' },
+  'Pixels (e.g. 1920)': { hi: 'पिक्सेल (जैसे 1920)', zh: '像素（如 1920）', es: 'Píxeles (ej. 1920)', fr: 'Pixels (ex. 1920)', ar: 'بكسل (مثال: 1920)' },
+  'Running...': { hi: 'चल रहा है...', zh: '正在运行...', es: 'Ejecutando...', fr: 'Exécution...', ar: 'جارٍ التشغيل...' },
+  'Run': { hi: 'चलाएँ', zh: '运行', es: 'Ejecutar', fr: 'Lancer', ar: 'تشغيل' },
+  'Drag to reorder': { hi: 'क्रम बदलने के लिए खींचें', zh: '拖动以重新排序', es: 'Arrastrar para reordenar', fr: 'Glisser pour réordonner', ar: 'اسحب لإعادة الترتيب' },
+
+  // DesktopRingOverlay
+  'Drop files here': { hi: 'यहाँ फ़ाइलें छोड़ें', zh: '将文件拖放到此处', es: 'Suelta archivos aquí', fr: 'Déposez des fichiers ici', ar: 'أفلت الملفات هنا' },
+  'PDF file': { hi: 'PDF फ़ाइल', zh: 'PDF 文件', es: 'Archivo PDF', fr: 'Fichier PDF', ar: 'ملف PDF' },
+  'PDF files': { hi: 'PDF फ़ाइलें', zh: 'PDF 文件', es: 'Archivos PDF', fr: 'Fichiers PDF', ar: 'ملفات PDF' },
+  'Image': { hi: 'छवि', zh: '图像', es: 'Imagen', fr: 'Image', ar: 'صورة' },
+  'Office file': { hi: 'Office फ़ाइल', zh: 'Office 文件', es: 'Archivo de Office', fr: 'Fichier Office', ar: 'ملف Office' },
+  'Office files': { hi: 'Office फ़ाइलें', zh: 'Office 文件', es: 'Archivos de Office', fr: 'Fichiers Office', ar: 'ملفات Office' },
+  'Processing...': { hi: 'प्रोसेस हो रहा है...', zh: '正在处理...', es: 'Procesando...', fr: 'Traitement...', ar: 'جارٍ المعالجة...' },
+  'Release to open app': { hi: 'ऐप खोलने के लिए छोड़ें', zh: '松开以打开应用', es: 'Suelta para abrir la app', fr: 'Relâchez pour ouvrir l’app', ar: 'أفلت لفتح التطبيق' },
+  'Release to run': { hi: 'चलाने के लिए छोड़ें', zh: '松开以运行', es: 'Suelta para ejecutar', fr: 'Relâchez pour lancer', ar: 'أفلت للتشغيل' },
+  'Drop on a tool': { hi: 'किसी टूल पर छोड़ें', zh: '放到某个工具上', es: 'Suelta sobre una herramienta', fr: 'Déposez sur un outil', ar: 'أفلت فوق أداة' },
+  'Running locally...': { hi: 'स्थानीय रूप से चल रहा है...', zh: '正在本地运行...', es: 'Ejecutando localmente...', fr: 'Exécution locale...', ar: 'جارٍ التشغيل محلياً...' },
+  'Resizing': { hi: 'आकार बदला जा रहा है', zh: '正在调整大小', es: 'Redimensionando', fr: 'Redimensionnement', ar: 'جارٍ تغيير الحجم' },
+  '{count} PDF': { hi: '{count} PDF', zh: '{count} 个 PDF', es: '{count} PDF', fr: '{count} PDF', ar: '{count} ملف PDF' },
+  '{count} PDFs': { hi: '{count} PDF', zh: '{count} 个 PDF', es: '{count} archivos PDF', fr: '{count} fichiers PDF', ar: '{count} ملفات PDF' },
+  '{count} image': { hi: '{count} छवि', zh: '{count} 张图像', es: '{count} imagen', fr: '{count} image', ar: '{count} صورة' },
+  '{count} images': { hi: '{count} छवियाँ', zh: '{count} 张图像', es: '{count} imágenes', fr: '{count} images', ar: '{count} صور' },
+  '{count} Office file': { hi: '{count} Office फ़ाइल', zh: '{count} 个 Office 文件', es: '{count} archivo Office', fr: '{count} fichier Office', ar: '{count} ملف Office' },
+  '{count} Office files': { hi: '{count} Office फ़ाइलें', zh: '{count} 个 Office 文件', es: '{count} archivos Office', fr: '{count} fichiers Office', ar: '{count} ملفات Office' },
+
+  // RadialDropRing
+  'file(s)': { hi: 'फ़ाइलें', zh: '个文件', es: 'archivo(s)', fr: 'fichier(s)', ar: 'ملف' },
+  'files': { hi: 'फ़ाइलें', zh: '个文件', es: 'archivos', fr: 'fichiers', ar: 'ملفات' },
+  'DropPDF Ring': { hi: 'DropPDF रिंग', zh: 'DropPDF 环形菜单', es: 'Anillo DropPDF', fr: 'Anneau DropPDF', ar: 'حلقة DropPDF' },
+
+  // ToolWorkspace
+  'Ranges': { hi: 'रेंज', zh: '范围', es: 'Rangos', fr: 'Plages', ar: 'نطاقات' },
+  'Select': { hi: 'चुनें', zh: '选择', es: 'Seleccionar', fr: 'Sélectionner', ar: 'تحديد' },
+  'Every Page': { hi: 'प्रत्येक पेज', zh: '每一页', es: 'Cada página', fr: 'Chaque page', ar: 'كل صفحة' },
+  'All Pages': { hi: 'सभी पेज', zh: '所有页面', es: 'Todas las páginas', fr: 'Toutes les pages', ar: 'كل الصفحات' },
+  'Click Thumbnails': { hi: 'थंबनेल चुनें', zh: '点击缩略图', es: 'Elegir miniaturas', fr: 'Cliquer sur les vignettes', ar: 'انقر على الصور المصغرة' },
+
+  // RingSettingsPanel
+  'Word / Excel files': { hi: 'Word / Excel फ़ाइलें', zh: 'Word / Excel 文件', es: 'Archivos Word / Excel', fr: 'Fichiers Word / Excel', ar: 'ملفات Word / Excel' },
+  'Automatic': { hi: 'स्वचालित', zh: '自动', es: 'Automático', fr: 'Automatique', ar: 'تلقائي' },
+  'Hold Alt': { hi: 'Alt दबाए रखें', zh: '按住 Alt', es: 'Mantener Alt', fr: 'Maintenir Alt', ar: 'الضغط مع الاستمرار على Alt' },
+  'Hold Ctrl': { hi: 'Ctrl दबाए रखें', zh: '按住 Ctrl', es: 'Mantener Ctrl', fr: 'Maintenir Ctrl', ar: 'الضغط مع الاستمرار على Ctrl' },
+  'Hold Shift': { hi: 'Shift दबाए रखें', zh: '按住 Shift', es: 'Mantener Shift', fr: 'Maintenir Shift', ar: 'الضغط مع الاستمرار على Shift' },
+  'Small': { hi: 'छोटा', zh: '小', es: 'Pequeño', fr: 'Petit', ar: 'صغير' },
+  'Large': { hi: 'बड़ा', zh: '大', es: 'Grande', fr: 'Grand', ar: 'كبير' },
+  'Simple (5)': { hi: 'सरल (5)', zh: '简洁（5）', es: 'Simple (5)', fr: 'Simple (5)', ar: 'بسيط (5)' },
+  'Standard (7)': { hi: 'मानक (7)', zh: '标准（7）', es: 'Estándar (7)', fr: 'Standard (7)', ar: 'قياسي (7)' },
+  'All (up to 8)': { hi: 'सभी (अधिकतम 8)', zh: '全部（最多 8）', es: 'Todas (hasta 8)', fr: 'Tous (jusqu’à 8)', ar: 'الكل (حتى 8)' },
+  'Reset': { hi: 'रीसेट करें', zh: '重置', es: 'Restablecer', fr: 'Réinitialiser', ar: 'إعادة ضبط' },
+  'Showing ring...': { hi: 'रिंग दिखाई जा रही है...', zh: '正在显示环形菜单...', es: 'Mostrando anillo...', fr: 'Affichage de l’anneau...', ar: 'جارٍ إظهار الحلقة...' },
+  'Test ring now': { hi: 'रिंग अभी जाँचें', zh: '立即测试环形菜单', es: 'Probar anillo ahora', fr: 'Tester l’anneau', ar: 'اختبار الحلقة الآن' },
+  'Copied!': { hi: 'कॉपी हो गया!', zh: '已复制！', es: '¡Copiado!', fr: 'Copié !', ar: 'تم النسخ!' },
+  'Copy diagnostics': { hi: 'डायग्नोस्टिक्स कॉपी करें', zh: '复制诊断信息', es: 'Copiar diagnóstico', fr: 'Copier les diagnostics', ar: 'نسخ بيانات التشخيص' },
+  'Running': { hi: 'चल रहा है', zh: '运行中', es: 'En ejecución', fr: 'En cours', ar: 'قيد التشغيل' },
+  'Stopped': { hi: 'रुका हुआ', zh: '已停止', es: 'Detenido', fr: 'Arrêté', ar: 'متوقف' },
+  'Installed': { hi: 'इंस्टॉल है', zh: '已安装', es: 'Instalado', fr: 'Installé', ar: 'مثبّت' },
+  'Not active': { hi: 'सक्रिय नहीं', zh: '未激活', es: 'Inactivo', fr: 'Inactif', ar: 'غير نشط' },
+  'Created': { hi: 'निर्मित', zh: '已创建', es: 'Creado', fr: 'Créé', ar: 'تم الإنشاء' },
+  'Enabled': { hi: 'सक्षम', zh: '已启用', es: 'Activado', fr: 'Activé', ar: 'مفعّل' },
+  'Disabled': { hi: 'अक्षम', zh: '已禁用', es: 'Desactivado', fr: 'Désactivé', ar: 'معطّل' },
+  'None recorded yet': { hi: 'अभी कुछ दर्ज नहीं हुआ', zh: '尚无记录', es: 'Aún sin registros', fr: 'Aucun enregistrement', ar: 'لا توجد سجلات بعد' },
+  'Not available': { hi: 'उपलब्ध नहीं', zh: '不可用', es: 'No disponible', fr: 'Indisponible', ar: 'غير متوفر' },
+  'None': { hi: 'कोई नहीं', zh: '无', es: 'Ninguno', fr: 'Aucun', ar: 'لا شيء' },
+  'Move {name} up': { hi: '{name} को ऊपर ले जाएँ', zh: '将 {name} 上移', es: 'Subir {name}', fr: 'Monter {name}', ar: 'تحريك {name} للأعلى' },
+  'Move {name} down': { hi: '{name} को नीचे ले जाएँ', zh: '将 {name} 下移', es: 'Bajar {name}', fr: 'Descendre {name}', ar: 'تحريك {name} للأسفل' },
+
+  // SettingsModal offline bundle labels
+  'qpdf WASM (AES-256 Encrypt / Decrypt)': {
+    hi: 'qpdf WASM (AES-256 एन्क्रिप्ट / डिक्रिप्ट)',
+    zh: 'qpdf WASM（AES-256 加密/解密）',
+    es: 'qpdf WASM (cifrado/descifrado AES-256)',
+    fr: 'qpdf WASM (chiffrement/déchiffrement AES-256)',
+    ar: 'qpdf WASM (تشفير / فك تشفير AES-256)',
+  },
+  'Tesseract OCR Engine & Core WASM': {
+    hi: 'Tesseract OCR इंजन और कोर WASM',
+    zh: 'Tesseract OCR 引擎与核心 WASM',
+    es: 'Motor Tesseract OCR y núcleo WASM',
+    fr: 'Moteur Tesseract OCR et cœur WASM',
+    ar: 'محرك Tesseract OCR ونواة WASM',
+  },
+  'OCR Pack: English (eng)': { hi: 'OCR पैक: अंग्रेज़ी (eng)', zh: 'OCR 语言包：英语 (eng)', es: 'Paquete OCR: inglés (eng)', fr: 'Pack OCR : anglais (eng)', ar: 'حزمة OCR: الإنجليزية (eng)' },
+  'OCR Pack: Hindi (hin)': { hi: 'OCR पैक: हिन्दी (hin)', zh: 'OCR 语言包：印地语 (hin)', es: 'Paquete OCR: hindi (hin)', fr: 'Pack OCR : hindi (hin)', ar: 'حزمة OCR: الهندية (hin)' },
+  'OCR Pack: Gujarati (guj)': { hi: 'OCR पैक: गुजराती (guj)', zh: 'OCR 语言包：古吉拉特语 (guj)', es: 'Paquete OCR: guyaratí (guj)', fr: 'Pack OCR : gujarati (guj)', ar: 'حزمة OCR: الغوجاراتية (guj)' },
+  'Background Removal (ISNet ONNX + WASM)': {
+    hi: 'पृष्ठभूमि हटाना (ISNet ONNX + WASM)',
+    zh: '移除背景（ISNet ONNX + WASM）',
+    es: 'Quitar fondo (ISNet ONNX + WASM)',
+    fr: 'Suppression d’arrière-plan (ISNet ONNX + WASM)',
+    ar: 'إزالة الخلفية (ISNet ONNX + WASM)',
+  },
+
+  // SimulateRingPage sample presets
+  '1 PDF (Tax papers.pdf)': { hi: '1 PDF (टैक्स पेपर.pdf)', zh: '1 个 PDF（Tax papers.pdf）', es: '1 archivo PDF (Tax papers.pdf)', fr: '1 fichier PDF (Tax papers.pdf)', ar: '1 ملف PDF (Tax papers.pdf)' },
+  '2 PDFs (Triggers Merge)': { hi: '2 PDF (मर्ज सक्रिय होता है)', zh: '2 个 PDF（触发合并）', es: '2 PDF (activa Combinar)', fr: '2 PDF (active Fusionner)', ar: 'ملفا PDF (يُظهر الدمج)' },
+  '1 Image (Portrait.png)': { hi: '1 छवि (Portrait.png)', zh: '1 张图像（Portrait.png）', es: '1 imagen (Portrait.png)', fr: '1 image (Portrait.png)', ar: 'صورة واحدة (Portrait.png)' },
+  '2 Images (Triggers Images to PDF)': {
+    hi: '2 छवियाँ (छवियों से PDF सक्रिय)',
+    zh: '2 张图像（触发图像转 PDF）',
+    es: '2 imágenes (activa Imágenes a PDF)',
+    fr: '2 images (active Images vers PDF)',
+    ar: 'صورتان (يُظهر الصور إلى PDF)',
+  },
+  'Word / Excel (.xlsx)': { hi: 'Word / Excel (.xlsx)', zh: 'Word / Excel（.xlsx）', es: 'Word / Excel (.xlsx)', fr: 'Word / Excel (.xlsx)', ar: 'Word / Excel (.xlsx)' },
+
+  // RingDemo result preview subtitles
+  '3 documents combined locally in 42 ms': {
+    hi: '3 दस्तावेज़ स्थानीय रूप से 42 ms में जोड़े गए',
+    zh: '3 个文档已在本地合并，用时 42 毫秒',
+    es: '3 documentos combinados localmente en 42 ms',
+    fr: '3 documents fusionnés localement en 42 ms',
+    ar: 'تم دمج 3 مستندات محلياً خلال 42 مللي ثانية',
+  },
+  'Converted to editable Word & Excel tables': {
+    hi: 'संपादन योग्य Word और Excel तालिकाओं में बदला गया',
+    zh: '已转换为可编辑的 Word 和 Excel 表格',
+    es: 'Convertido a tablas editables de Word y Excel',
+    fr: 'Converti en tableaux Word et Excel modifiables',
+    ar: 'تم التحويل إلى جداول Word وExcel قابلة للتحرير',
+  },
+  'Scanned text lines recognized & selectable': {
+    hi: 'स्कैन किया गया टेक्स्ट पहचाना गया और चयन योग्य है',
+    zh: '扫描文本已识别并可选择',
+    es: 'Líneas de texto escaneadas reconocidas y seleccionables',
+    fr: 'Texte numérisé reconnu et sélectionnable',
+    ar: 'تم التعرّف على النص الممسوح ضوئياً وأصبح قابلاً للتحديد',
+  },
+  'Background removed locally to transparent PNG': {
+    hi: 'पृष्ठभूमि स्थानीय रूप से हटाकर पारदर्शी PNG बनाई गई',
+    zh: '已在本地移除背景并导出为透明 PNG',
+    es: 'Fondo eliminado localmente a PNG transparente',
+    fr: 'Arrière-plan supprimé localement en PNG transparent',
+    ar: 'تمت إزالة الخلفية محلياً إلى صورة PNG شفافة',
+  },
+  'AES-256 lock applied locally via qpdf': {
+    hi: 'qpdf द्वारा स्थानीय रूप से AES-256 लॉक लगाया गया',
+    zh: '已通过 qpdf 在本地应用 AES-256 加密',
+    es: 'Bloqueo AES-256 aplicado localmente con qpdf',
+    fr: 'Verrouillage AES-256 appliqué localement via qpdf',
+    ar: 'تم تطبيق قفل AES-256 محلياً عبر qpdf',
+  },
+  'Document separated into individual page files': {
+    hi: 'दस्तावेज़ को अलग-अलग पेज फ़ाइलों में बाँटा गया',
+    zh: '文档已拆分为单页文件',
+    es: 'Documento separado en archivos de página individuales',
+    fr: 'Document séparé en fichiers de page individuels',
+    ar: 'تم فصل المستند إلى ملفات صفحات منفردة',
+  },
+  '3 photos stacked into a clean A4 PDF': {
+    hi: '3 फ़ोटो को एक साफ़ A4 PDF में जोड़ा गया',
+    zh: '3 张照片已合并为整洁的 A4 PDF',
+    es: '3 fotos reunidas en un PDF A4 limpio',
+    fr: '3 photos assemblées dans un PDF A4 propre',
+    ar: 'تم جمع 3 صور في ملف PDF بحجم A4 منسّق',
+  },
+  'Processed locally': { hi: 'स्थानीय रूप से प्रोसेस किया गया', zh: '已在本地处理', es: 'Procesado localmente', fr: 'Traité localement', ar: 'تمت المعالجة محلياً' },
+
+  // PageThumbnailEditor & OnboardingTooltip
+  'Move page {num} left': { hi: 'पेज {num} बाएँ ले जाएँ', zh: '将第 {num} 页左移', es: 'Mover página {num} a la izquierda', fr: 'Déplacer la page {num} à gauche', ar: 'تحريك الصفحة {num} لليمين' },
+  'Move page {num} right': { hi: 'पेज {num} दाएँ ले जाएँ', zh: '将第 {num} 页右移', es: 'Mover página {num} a la derecha', fr: 'Déplacer la page {num} à droite', ar: 'تحريك الصفحة {num} لليسار' },
+  'Step {num}': { hi: 'चरण {num}', zh: '步骤 {num}', es: 'Paso {num}', fr: 'Étape {num}', ar: 'الخطوة {num}' },
+
+  // SelfTestPage
+  'Running {count} Tools...': { hi: '{count} टूल चल रहे हैं...', zh: '正在运行 {count} 个工具...', es: 'Ejecutando {count} herramientas...', fr: 'Exécution de {count} outils...', ar: 'جارٍ تشغيل {count} أداة...' },
+  'Run All {count} Tools': { hi: 'सभी {count} टूल चलाएँ', zh: '运行全部 {count} 个工具', es: 'Ejecutar las {count} herramientas', fr: 'Lancer les {count} outils', ar: 'تشغيل جميع الأدوات ({count})' },
+  'Running 150p Bench...': { hi: '150 पेज बेंचमार्क चल रहा है...', zh: '正在运行 150 页基准测试...', es: 'Ejecutando prueba de 150 págs...', fr: 'Benchmark 150 p. en cours...', ar: 'جارٍ اختبار 150 صفحة...' },
+  'Run 150-Page Benchmark': { hi: '150-पेज बेंचमार्क चलाएँ', zh: '运行 150 页基准测试', es: 'Ejecutar prueba de 150 páginas', fr: 'Lancer le benchmark 150 pages', ar: 'تشغيل اختبار 150 صفحة' },
+  'Running Encode Tests...': { hi: 'Encode परीक्षण चल रहे हैं...', zh: '正在运行 Encode 测试...', es: 'Ejecutando pruebas de Encode...', fr: 'Exécution des tests Encode...', ar: 'جارٍ تشغيل اختبارات Encode...' },
+  'Run Encode Toolkit Self-Test': { hi: 'Encode टूलकिट सेल्फ़-टेस्ट चलाएँ', zh: '运行 Encode 工具箱自测', es: 'Ejecutar autodiagnóstico de Encode', fr: 'Lancer l’autotest Encode', ar: 'تشغيل الاختبار الذاتي لـ Encode' },
+  'Dynamically loads /encode helpers to test every sub-tool without bundling them into the main offline app.': {
+    hi: 'मुख्य ऑफ़लाइन ऐप में बंडल किए बिना हर उप-टूल की जाँच के लिए /encode हेल्पर डायनेमिक रूप से लोड करता है।',
+    zh: '动态加载 /encode 辅助模块以测试每个子工具，而无需将其打包进主离线应用。',
+    es: 'Carga dinámicamente los asistentes de /encode para probar cada subherramienta sin incluirlos en la app principal sin conexión.',
+    fr: 'Charge dynamiquement les modules /encode pour tester chaque sous-outil sans les inclure dans l’application hors ligne principale.',
+    ar: 'يحمّل وحدات /encode المساعدة ديناميكياً لاختبار كل أداة فرعية دون تضمينها في التطبيق الأساسي دون اتصال.',
+  },
+
+  // AnnotateEditor, RingSettingsPanel, ToolWorkspace additions
+  'Image / Signature': { hi: 'छवि / हस्ताक्षर', zh: '图像 / 签名', es: 'Imagen / Firma', fr: 'Image / Signature', ar: 'صورة / توقيع' },
+  'Ratio locked': { hi: 'अनुपात लॉक है', zh: '已锁定比例', es: 'Proporción bloqueada', fr: 'Ratio verrouillé', ar: 'النسبة مقفلة' },
+  'Free resize': { hi: 'मुक्त आकार परिवर्तन', zh: '自由缩放', es: 'Tamaño libre', fr: 'Redimensionnement libre', ar: 'تغيير حجم حر' },
+  'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Explorer right-click menu.': {
+    hi: 'ग्लोबल माउस हुक इंस्टॉल नहीं हो सका। आप फिर भी हॉटकी या Explorer राइट-क्लिक मेनू से रिंग खोल सकते हैं।',
+    zh: '无法安装全局鼠标钩子。你仍可使用快捷键或资源管理器右键菜单打开环形菜单。',
+    es: 'No se pudo instalar el gancho global del ratón. Aún puedes abrir el anillo con el atajo o el menú contextual del Explorador.',
+    fr: 'Le crochet souris global n’a pas pu être installé. Vous pouvez toujours ouvrir l’anneau avec le raccourci ou le menu contextuel.',
+    ar: 'تعذّر تثبيت خطاف الماوس العام. لا يزال بإمكانك فتح الحلقة عبر الاختصار أو قائمة النقر بزر الماوس الأيمن في المستكشف.',
+  },
+  'Choose watermark PNG/JPG...': {
+    hi: 'वॉटरमार्क PNG/JPG चुनें...',
+    zh: '选择水印 PNG/JPG...',
+    es: 'Elegir marca de agua PNG/JPG...',
+    fr: 'Choisir un filigrane PNG/JPG...',
+    ar: 'اختر علامة مائية PNG/JPG...',
+  },
+};

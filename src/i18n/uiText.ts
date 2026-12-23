@@ -1,5 +1,4 @@
 import type { UiLanguage } from './languages';
-import { UI_TEXT_DOCS_AND_TOOLS } from './uiTextDocsAndTools';
 
 export type LocalizedText = {
   hi: string;
@@ -322,13 +321,41 @@ export const UI_TEXT: Record<string, LocalizedText> = {
   'Open in app instead': { hi: 'इसके बजाय ऐप में खोलें', zh: '改在应用中打开', es: 'Abrir en la app', fr: 'Ouvrir dans l’app', ar: 'فتح في التطبيق بدلاً من ذلك' },
 };
 
-export const ALL_UI_TEXT: Record<string, LocalizedText> = {
-  ...UI_TEXT,
-  ...UI_TEXT_DOCS_AND_TOOLS,
-};
+let mergedUiText: Record<string, LocalizedText> = { ...UI_TEXT };
+let extrasLoaded = false;
+let inflightUiTextLoad: Promise<Record<string, LocalizedText>> | null = null;
+
+/**
+ * Dynamically loads extended non-English UI text dictionaries (docs, tools,
+ * ring popover, desktop overlay, and settings bundles) and merges them into
+ * the runtime lookup table. English always resolves directly to the key.
+ */
+export async function loadUiTextBundles(): Promise<Record<string, LocalizedText>> {
+  if (extrasLoaded) return mergedUiText;
+  if (inflightUiTextLoad) return inflightUiTextLoad;
+
+  inflightUiTextLoad = Promise.all([
+    import('./uiTextDocsAndTools'),
+    import('./uiTextExtras'),
+  ])
+    .then(([docsMod, extrasMod]) => {
+      mergedUiText = {
+        ...UI_TEXT,
+        ...docsMod.UI_TEXT_DOCS_AND_TOOLS,
+        ...extrasMod.UI_TEXT_EXTRAS,
+      };
+      extrasLoaded = true;
+      return mergedUiText;
+    })
+    .finally(() => {
+      inflightUiTextLoad = null;
+    });
+
+  return inflightUiTextLoad;
+}
 
 export function getUiText(language: UiLanguage, english: string): string {
   if (language === 'en') return english;
-  const entry = ALL_UI_TEXT[english];
+  const entry = mergedUiText[english];
   return entry ? entry[language] : english;
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getTranslations } from '../i18n/translations';
 import { useAppStore } from '../store/useAppStore';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { Portal } from './Portal';
 
 export function PWAInstallButton({ label }: { label?: string }) {
   const language = useAppStore((state) => state.language);
@@ -40,27 +41,29 @@ export function PWAInstallButton({ label }: { label?: string }) {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="win-card w-full max-w-sm p-6">
-              <h3 className="text-base font-semibold text-[var(--color-text)]">
-                {t.common.pwaIosTitle}
-              </h3>
-              <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed">
-                {t.common.pwaIosDescription}
-              </p>
-              <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed">
-                {t.common.iosShare}<br />
-                {t.common.iosAddHome}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2.5 text-sm font-medium text-white hover:brightness-110 transition-colors cursor-pointer"
-              >
-                {t.common.close}
-              </button>
+          <Portal>
+            <div className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-4">
+              <div className="win-card my-auto w-full max-w-sm max-h-[calc(100dvh-24px)] overflow-y-auto p-5 sm:p-6">
+                <h3 className="text-base font-semibold text-[var(--color-text)] break-words">
+                  {t.common.pwaIosTitle}
+                </h3>
+                <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed break-words">
+                  {t.common.pwaIosDescription}
+                </p>
+                <p className="mt-2 text-sm text-[var(--color-text-muted)] leading-relaxed break-words">
+                  {t.common.iosShare}<br />
+                  {t.common.iosAddHome}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowIOSGuide(false)}
+                  className="mt-5 w-full rounded-[10px] bg-[var(--color-primary-dark)] py-2.5 text-sm font-medium text-white hover:brightness-110 transition-colors cursor-pointer"
+                >
+                  {t.common.close}
+                </button>
+              </div>
             </div>
-          </div>
+          </Portal>
         )}
       </>
     );
@@ -77,10 +80,10 @@ export function OfflineStatusNotice() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] shadow-md"
+      className="fixed bottom-4 start-4 z-40 flex max-w-[calc(100vw-32px)] items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-text)] shadow-md"
     >
-      <WifiOff className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-      <span>{getTranslations(language).common.readyOffline}</span>
+      <WifiOff className="w-3.5 h-3.5 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+      <span className="break-words min-w-0">{getTranslations(language).common.readyOffline}</span>
     </div>
   );
 }
@@ -153,13 +156,13 @@ export function PWAUpdateNotice({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-primary)]/50 bg-[var(--color-surface)] px-4 py-3 text-xs sm:text-[13px] font-medium text-[var(--color-text)] shadow-lg"
+      className="fixed bottom-4 end-4 z-50 flex max-w-[calc(100vw-32px)] flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-primary)]/50 bg-[var(--color-surface)] px-4 py-3 text-xs sm:text-[13px] font-medium text-[var(--color-text)] shadow-lg"
     >
-      <span>{displayMessage}</span>
+      <span className="min-w-0 break-words">{displayMessage}</span>
       <button
         type="button"
         onClick={handleRefresh}
-        className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--color-primary-dark)] hover:brightness-110 px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--color-primary-dark)] hover:brightness-110 px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white cursor-pointer shrink-0"
       >
         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
         <span>{displayRefreshLabel}</span>

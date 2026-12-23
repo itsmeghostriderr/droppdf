@@ -5,7 +5,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && mode === 'production') {
+    process.env.NODE_ENV = 'production';
+  }
   const packageJson = JSON.parse(
     fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8'),
   ) as { version: string };

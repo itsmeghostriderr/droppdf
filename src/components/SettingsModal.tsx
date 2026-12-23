@@ -8,9 +8,11 @@ import {
 } from '../config/bgModels';
 import { isTauriRuntime } from '../engine/native';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { type ThemeMode, useAppStore, type UserSettings } from '../store/useAppStore';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import { LanguageSelectorModal } from './LanguageSelectorModal';
+import { Portal } from './Portal';
 import { AboutSafetyPanel, RingSettingsPanel } from './RingSettingsPanel';
 import { SupportButton } from './SupportButton';
 
@@ -259,34 +261,35 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        onClick={handleCancel}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.settingsTitle}
-      >
+      <Portal>
         <div
-          className={`win-card w-full ${
-            effectiveTab === 'ring' ? 'max-w-3xl' : 'max-w-lg'
-          } max-h-[88vh] flex flex-col overflow-hidden`}
-          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[9990] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-4"
+          onClick={handleCancel}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.settingsTitle}
         >
-          {/* Sticky Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)] shrink-0">
-            <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.settingsTitle}</h2>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-              aria-label={t.common.closeSettings}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <div
+            className={`win-card my-auto w-full ${
+              effectiveTab === 'ring' ? 'max-w-3xl' : 'max-w-lg'
+            } max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--color-border)] shrink-0">
+              <h2 className="text-base sm:text-lg font-semibold text-[var(--color-text)] min-w-0 truncate">{t.settingsTitle}</h2>
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="shrink-0 rounded-lg p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+                aria-label={t.common.closeSettings}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-          {/* Scrollable Content */}
-          <div className="overflow-y-auto px-6 py-5 flex-1">
+            {/* Scrollable Content */}
+            <div className="overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 flex-1 min-h-0">
             {isTauri && (
               <div className="mb-4 grid grid-cols-3 gap-1.5 p-1 rounded-[12px] bg-[var(--color-surface-muted)]">
                 {(
@@ -300,7 +303,7 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
                     key={tab.id}
                     type="button"
                     onClick={() => setSettingsTab(tab.id)}
-                    className={`rounded-[9px] py-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-[9px] px-1.5 py-2 text-xs font-semibold transition cursor-pointer min-w-0 truncate ${
                       effectiveTab === tab.id
                         ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
                         : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
@@ -336,14 +339,14 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
                             setSaveNotice(null);
                             setSaveError(null);
                           }}
-                          className={`flex items-center justify-center gap-2 rounded-[9px] py-2 text-xs font-medium transition cursor-pointer ${
+                          className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-[9px] px-1.5 py-2 text-[11px] sm:text-xs font-medium transition cursor-pointer min-w-0 ${
                             active
                               ? 'bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm'
                               : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
                           }`}
                         >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{item.label}</span>
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate max-w-full">{item.label}</span>
                         </button>
                       );
                     })}
@@ -358,17 +361,17 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
                   <button
                     type="button"
                     onClick={() => setLangModalOpen(true)}
-                    className="w-full win-card flex items-center justify-between gap-3 px-4 py-3 text-start hover:border-[var(--color-primary)] transition cursor-pointer"
+                    className="w-full win-card flex flex-wrap items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3 text-start hover:border-[var(--color-primary)] transition cursor-pointer"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
                         <Globe className="w-4 h-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[var(--color-text)]" lang={draftLangMeta.htmlLang} dir={draftLangMeta.dir}>
+                        <div className="text-sm font-semibold text-[var(--color-text)] truncate" lang={draftLangMeta.htmlLang} dir={draftLangMeta.dir}>
                           {draftLangMeta.nativeName}
                         </div>
-                        <div className="text-[11px] text-[var(--color-text-muted)]">
+                        <div className="text-[11px] text-[var(--color-text-muted)] truncate">
                           {draftLangMeta.englishName}
                         </div>
                       </div>
@@ -419,12 +422,12 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
 
                 {/* Shared Recent Files */}
                 <div className="rounded-[12px] border border-[var(--color-border)] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-xs font-semibold text-[var(--color-text)]">
                         {t.workspace.recentFilesTitle} ({recentsCount})
                       </h3>
-                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)] break-words">
                         {isTauri ? t.workspace.recentsDesktopHint : t.workspace.recentsWebHint}
                       </p>
                     </div>
@@ -442,7 +445,7 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
 
                 {/* Offline Status Panel */}
                 <div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold text-[var(--color-text)]">
                       {t.common.offlineStatusTitle}
                     </h3>
@@ -450,24 +453,24 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
                       {t.common.serviceWorkerLabel}: {swActive ? t.common.swActive : t.common.swDev}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                  <p className="mt-1 text-xs text-[var(--color-text-muted)] break-words">
                     {t.common.offlineStatusDesc}
                   </p>
                   <div className="mt-3 space-y-1.5">
                     {offlineItems.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between rounded-[10px] border border-[var(--color-border)] px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2"
                       >
-                        <span className="text-xs font-medium text-[var(--color-text)]">{item.label}</span>
+                        <span className="text-xs font-medium text-[var(--color-text)] min-w-0 flex-1 break-words">{getUiText(language, item.label)}</span>
                         <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                          className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
                             item.ready
                               ? 'text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                               : 'text-[var(--color-text-muted)]'
                           }`}
                         >
-                          <Check className="w-3.5 h-3.5" />
+                          <Check className="w-3.5 h-3.5 shrink-0" />
                           <span>{item.ready ? t.common.readyOffline : t.common.notVerified}</span>
                         </span>
                       </div>
@@ -502,9 +505,9 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
                       return (
                         <div
                           key={m.id}
-                          className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] px-3 py-2"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="text-xs font-medium text-[var(--color-text)] truncate">
                               {m.name}
                             </p>
@@ -591,22 +594,22 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
 
           {/* Sticky Footer with Save / Cancel for General tab */}
           {effectiveTab === 'general' && (
-            <div className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3.5 shrink-0 space-y-2">
+            <div className="border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 sm:px-6 py-3 sm:py-3.5 shrink-0 space-y-2">
               {saveError && (
-                <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400 break-words">
                   {saveError}
                 </p>
               )}
               {saveNotice && !saveError && (
-                <p role="status" className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
+                <p role="status" className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] break-words">
                   {saveNotice}
                 </p>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
                   {isDirty ? t.common.unsavedChanges : ''}
                 </span>
-                <div className="flex items-center gap-2 ms-auto">
+                <div className="flex flex-wrap items-center gap-2 ms-auto">
                   <button
                     type="button"
                     onClick={handleCancel}
@@ -627,8 +630,9 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
               </div>
             </div>
           )}
+          </div>
         </div>
-      </div>
+      </Portal>
 
       <LanguageSelectorModal
         open={langModalOpen}

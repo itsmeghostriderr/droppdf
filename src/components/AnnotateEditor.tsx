@@ -763,7 +763,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
       {/* Annotation Palette */}
       <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-[10px] bg-[var(--color-surface-muted)]">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[var(--color-surface-muted)]">
             <button
               type="button"
               onClick={() => setActiveKind('signature')}
@@ -829,7 +829,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
               <span>{ui("Draw a signature (margins auto-trimmed) or upload an image:")}</span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] px-2.5 py-1 text-xs text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer">
                   <Upload className="w-3 h-3" />
                   <span>{ui("Upload Image")}</span>
@@ -878,7 +878,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 value={stampText}
                 onChange={(e) => setStampText(e.target.value)}
                 placeholder={ui("Text (e.g. APPROVED)")}
-                className="flex-1 min-w-[160px] rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)]"
+                className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[160px] rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs text-[var(--color-text)]"
               />
               <button
                 type="button"
@@ -953,7 +953,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
         )}
 
         {activeKind === 'highlight' && (
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-[var(--color-text-muted)]">{ui("Highlight tint:")}</span>
               {['#FFB020', '#0F9D8A', '#FDE047', '#F472B6'].map((c) => (
@@ -980,9 +980,9 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
       {selectedItem && (
         <div className="rounded-[12px] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/5 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[var(--color-text)] capitalize"> {ui("Selected:")} {selectedItem.kind === 'signature' ? 'Image / Signature' : selectedItem.kind}
+            <span className="font-semibold text-[var(--color-text)] capitalize"> {ui("Selected:")} {selectedItem.kind === 'signature' ? ui('Image / Signature') : selectedItem.kind}
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
@@ -998,7 +998,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
                 ) : (
                   <Unlock className="w-3 h-3" />
                 )}
-                <span>{selectedItem.aspectRatioLocked ?? true ? 'Ratio locked' : 'Free resize'}</span>
+                <span>{selectedItem.aspectRatioLocked ?? true ? ui('Ratio locked') : ui('Free resize')}</span>
               </button>
               <button
                 type="button"
@@ -1142,7 +1142,7 @@ export function AnnotateEditor({ pdfBytes, placements, onChange }: AnnotateEdito
       </div>
 
       {/* Interactive Placement Canvas */}
-      <div className="flex justify-center rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-4 overflow-auto">
+      <div className="flex justify-start sm:justify-center rounded-[12px] border border-[var(--color-border)] bg-[var(--color-bg)] p-2 sm:p-4 overflow-auto">
         <div
           ref={pageContainerRef}
           onClick={handlePageClick}

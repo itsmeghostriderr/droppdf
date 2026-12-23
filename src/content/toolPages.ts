@@ -25,6 +25,8 @@ export type PublicToolPageUiCopy = {
   fallbackThreshold: string;
   docsLimits: string;
   ringBody: string;
+  ringKeysMiddle: string;
+  ringKeysEnd: string;
   ringInstallers: string;
 };
 
@@ -34,6 +36,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: 'Threshold guidance scales with your device memory.',
     docsLimits: 'See full file limits table in Docs',
     ringBody: 'Work right from Explorer with zero uploads and instant local saving beside the original file. Press',
+    ringKeysMiddle: 'to open the Ring and keys',
+    ringKeysEnd: 'to jump between ring tools.',
     ringInstallers: 'See Windows & Linux installers',
   },
   hi: {
@@ -41,6 +45,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: 'सीमा मार्गदर्शन आपके डिवाइस की मेमोरी के अनुसार बदलता है।',
     docsLimits: 'Docs में पूरी फ़ाइल सीमा तालिका देखें',
     ringBody: 'एक्सप्लोरर से सीधे काम करें—बिना अपलोड और मूल फ़ाइल के साथ तुरंत लोकल सेव करें। दबाएं',
+    ringKeysMiddle: 'से रिंग खोलें और',
+    ringKeysEnd: 'टूल बदलने के लिए इस्तेमाल करें।',
     ringInstallers: 'Windows और Linux इंस्टॉलर देखें',
   },
   zh: {
@@ -48,6 +54,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: '限制提示会根据设备内存自动调整。',
     docsLimits: '在文档中查看完整文件限制表',
     ringBody: '直接在资源管理器中工作，零上传，并在原文件旁即时本地保存。按',
+    ringKeysMiddle: '打开工具环，按数字键',
+    ringKeysEnd: '切换工具环中的工具。',
     ringInstallers: '查看 Windows 和 Linux 安装程序',
   },
   es: {
@@ -55,6 +63,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: 'La guía de límites se ajusta a la memoria de tu dispositivo.',
     docsLimits: 'Ver la tabla completa de límites de archivos en la documentación',
     ringBody: 'Trabaja desde el Explorador sin subidas y guarda al instante junto al archivo original. Pulsa',
+    ringKeysMiddle: 'para abrir el anillo y las teclas',
+    ringKeysEnd: 'para cambiar entre herramientas.',
     ringInstallers: 'Ver instaladores para Windows y Linux',
   },
   fr: {
@@ -62,6 +72,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: 'Les seuils s’ajustent à la mémoire disponible sur votre appareil.',
     docsLimits: 'Voir le tableau complet des limites dans la documentation',
     ringBody: 'Travaillez depuis l’Explorateur sans téléchargement et enregistrerez instantanément à côté du fichier original. Appuyez sur',
+    ringKeysMiddle: 'pour ouvrir l’anneau et les touches',
+    ringKeysEnd: 'pour changer d’outil.',
     ringInstallers: 'Voir les installateurs Windows et Linux',
   },
   ar: {
@@ -69,6 +81,8 @@ export const PUBLIC_TOOL_PAGE_UI: Record<UiLanguage, PublicToolPageUiCopy> = {
     fallbackThreshold: 'تُعدَّل إرشادات الحدود وفقاً لذاكرة جهازك.',
     docsLimits: 'عرض جدول حدود الملفات الكامل في التوثيق',
     ringBody: 'اعمل مباشرةً من مستعرض الملفات بلا رفع، واحفظ محلياً بجوار الملف الأصلي فوراً. اضغط',
+    ringKeysMiddle: 'لفتح الحلقة ومفاتيح',
+    ringKeysEnd: 'للتنقل بين أدوات الحلقة.',
     ringInstallers: 'عرض برامج التثبيت لـ Windows وLinux',
   },
 };

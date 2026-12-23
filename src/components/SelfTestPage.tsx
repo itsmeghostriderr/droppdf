@@ -709,10 +709,10 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
   const failCount = rows.filter((r) => r.status === 'FAIL').length;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] p-6">
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] p-3 sm:p-6">
       <div className="mx-auto max-w-[1200px] space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onBack}
@@ -728,7 +728,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={runningAll}
@@ -736,7 +736,11 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
               className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[#1B2A2A] cursor-pointer disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>{runningAll ? `Running ${TOOL_COUNT} Tools...` : `Run All ${TOOL_COUNT} Tools`}</span>
+              <span>
+                {runningAll
+                  ? ui('Running {count} Tools...').replace('{count}', String(TOOL_COUNT))
+                  : ui('Run All {count} Tools').replace('{count}', String(TOOL_COUNT))}
+              </span>
             </button>
             <button
               type="button"
@@ -745,14 +749,14 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
               className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
             >
               <Gauge className="w-3.5 h-3.5" />
-              <span>{benchRunning ? 'Running 150p Bench...' : 'Run 150-Page Benchmark'}</span>
+              <span>{benchRunning ? ui('Running 150p Bench...') : ui('Run 150-Page Benchmark')}</span>
             </button>
           </div>
         </div>
 
         {/* All-Tools Results Table */}
-        <div className="win-card overflow-hidden">
-          <table className="w-full text-start border-collapse text-xs">
+        <div className="win-card overflow-x-auto">
+          <table className="w-full min-w-[600px] text-start border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]">
                 <th className="py-2.5 px-4 font-semibold">#</th>
@@ -838,7 +842,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
               <p className="text-xs text-[var(--color-text-muted)] tabular-nums">
                 {encodeRows.length > 0
                   ? `PASS: ${encodeRows.filter((r) => r.status === 'PASS').length} · FAIL: ${encodeRows.filter((r) => r.status === 'FAIL').length} (of ${encodeRows.length})`
-                  : 'Dynamically loads /encode helpers to test every sub-tool without bundling them into the main offline app.'}
+                  : ui('Dynamically loads /encode helpers to test every sub-tool without bundling them into the main offline app.')}
               </p>
             </div>
             <button
@@ -848,11 +852,12 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
               className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>{encodeRunning ? 'Running Encode Tests...' : 'Run Encode Toolkit Self-Test'}</span>
+              <span>{encodeRunning ? ui('Running Encode Tests...') : ui('Run Encode Toolkit Self-Test')}</span>
             </button>
           </div>
           {encodeRows.length > 0 && (
-            <table className="w-full text-start border-collapse text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-start border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]">
                   <th className="py-2 px-4 font-semibold">{ui("Group")}</th>
@@ -883,6 +888,7 @@ export function SelfTestPage({ onBack }: { onBack: () => void }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

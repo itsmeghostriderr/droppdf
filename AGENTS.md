@@ -1,7 +1,7 @@
 # Repository Rules
 
 ## Summary
-DropPDF (`v0.1.8`) is a 100% offline, local-first PDF, image, and Base64/Encode toolkit for the browser (PWA) and desktop (Tauri v2 for Windows & Linux). All file processing runs client-side in Web Workers / WASM with zero file uploads.
+DropPDF (`v0.1.9`) is a 100% offline, local-first PDF, image, and Base64/Encode toolkit for the browser (PWA) and desktop (Tauri v2 for Windows & Linux). All file processing runs client-side in Web Workers / WASM with zero file uploads.
 
 ## Stack
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS 4, Zustand, `vite-plugin-pwa`
@@ -27,7 +27,9 @@ DropPDF (`v0.1.8`) is a 100% offline, local-first PDF, image, and Base64/Encode 
 - `npm run preview` — Preview `dist/`
 - `npm run check:i18n` — Run `check-i18n.mjs` and `check-hardcoded-ui.mjs`
 - `npm run check:localized-routes` — Verify localized route outputs
+- `npm run check:layout` — Run automated multi-viewport layout & overflow check
 - `npm run check:dist` — Enforce file-size and file-count limits on `dist/`
+- `npm run check:version` — Verify one version across repo files matches `package.json`
 - `npm run clean` — Remove `dist` and `server.js`
 
 ## Agent Rules
@@ -39,6 +41,11 @@ DropPDF (`v0.1.8`) is a 100% offline, local-first PDF, image, and Base64/Encode 
 - Never introduce or expose secrets.
 - Verify changes with the relevant checks before claiming done.
 - Keep all 6 UI languages (`en`, `hi`, `zh`, `es`, `fr`, `ar`), Arabic RTL, Gujarati OCR (OCR-only, not a UI language), all 41 Encode tools, and localization tests intact.
+
+## Permanent README & Version Rules
+1. **README**: After any change to features, languages, platforms, commands, setup, or deploy, update `README.md` in the same task. Do not describe unfinished work as done.
+2. **Version**: Never change the version unless the user asks. When the user asks, use exactly the version given.
+3. **One version everywhere**: Website, desktop app, UI, `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` (and `Cargo.lock` if present), `src-tauri/tauri.conf.json`, `.github/workflows/release.yml` default tag, `README.md`, `BUILD.md`, and other docs must match `package.json`. Do not change old release history or changelog entries. Run `npm run check:version` to verify.
 
 ## 24 MiB Maximum File Size Rule (Permanent)
 - Every file in the repository and in the build output (`dist`) must be **24 MiB (25,165,824 bytes) or smaller**. Cloudflare's hosting limit is 25 MiB, so this leaves a small safety margin.

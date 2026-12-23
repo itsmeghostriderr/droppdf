@@ -393,7 +393,7 @@ export function Base64Tool({
                   {stagedFile.mimeType || 'application/octet-stream'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={onPickFile}
@@ -445,7 +445,7 @@ export function Base64Tool({
               </select>
             </label>
 
-            <label className="flex items-center gap-2 text-xs pt-5 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs sm:pt-5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={urlSafe}
@@ -456,7 +456,7 @@ export function Base64Tool({
             </label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={!stagedFile || running}
@@ -481,7 +481,7 @@ export function Base64Tool({
           {encodedFull && (
             <div className="space-y-3 rounded-[12px] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/6 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="tabular-nums space-x-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                   <span>
                     {t.encodedSize}: <strong>{formatBytes(encodedFull.length)}</strong>
                   </span>
@@ -589,7 +589,7 @@ export function Base64Tool({
                   <span className="block text-[11px] text-[var(--color-text-muted)]">
                     {t.detectedMime}
                   </span>
-                  <strong className="font-mono text-[11px]">{detected.mimeType}</strong>
+                  <strong className="font-mono text-[11px] break-all">{detected.mimeType}</strong>
                 </div>
                 <div>
                   <span className="block text-[11px] text-[var(--color-text-muted)]">{getUiText(language, 'Type')}</span>
@@ -602,7 +602,7 @@ export function Base64Tool({
               </div>
 
               <div className="flex flex-wrap items-end gap-3">
-                <label className="flex-1 min-w-[200px] text-xs space-y-1">
+                <label className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] text-xs space-y-1">
                   <span className="font-medium block">{t.suggestedName}</span>
                   <input
                     type="text"

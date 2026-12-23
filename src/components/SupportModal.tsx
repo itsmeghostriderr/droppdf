@@ -21,6 +21,7 @@ import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { getTranslations } from '../i18n/translations';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { useAppStore } from '../store/useAppStore';
+import { Portal } from './Portal';
 
 export function SupportMethodsPanel({
   bmacUrl = BMAC_URL,
@@ -217,7 +218,7 @@ export function SupportMethodsPanel({
           )}
         </div>
 
-        <div className="flex-1 w-full space-y-3 text-center sm:text-left">
+        <div className="flex-1 w-full min-w-0 space-y-3 text-center sm:text-start">
           <div className="rounded-[8px] bg-[var(--color-surface-muted)] px-3 py-2 text-xs font-mono break-all text-[var(--color-text)] select-all">
             {upiId}
           </div>
@@ -305,7 +306,7 @@ export function SupportMethodsPanel({
       )}
 
       {!showBmac && (
-        <p className="text-xs text-[var(--color-text-muted)] text-center sm:text-left">
+        <p className="text-xs text-[var(--color-text-muted)] text-center sm:text-start">
           {t.outsideIndiaComingSoon}
         </p>
       )}
@@ -332,40 +333,42 @@ export function SupportModal() {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.modalTitle}
-      onClick={() => setOpen(false)}
-    >
+    <Portal>
       <div
-        className="win-card w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9995] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.modalTitle}
+        onClick={() => setOpen(false)}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-primary)]/12 text-[var(--color-primary)]">
-              <Heart className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <h2 className="text-base font-bold text-[var(--color-text)]">{t.modalTitle}</h2>
+        <div
+          className="win-card my-auto w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto p-4 sm:p-6 space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-primary)]/12 text-[var(--color-primary)]">
+                <Heart className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <h2 className="text-base font-bold text-[var(--color-text)] break-words">{t.modalTitle}</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={copy.closeSupportDialog}
+              className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label={copy.closeSupportDialog}
-            className="rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)] break-words">
+            {t.honestMessage}
+          </p>
+
+          <SupportMethodsPanel compact />
         </div>
-
-        <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
-          {t.honestMessage}
-        </p>
-
-        <SupportMethodsPanel compact />
       </div>
-    </div>
+    </Portal>
   );
 }

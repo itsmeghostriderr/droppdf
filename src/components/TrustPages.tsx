@@ -50,8 +50,8 @@ function TrustPageLayout({
         <a href="#main-content" className="skip-to-content">
           {t.a11y.skipToContent}
         </a>
-        <div className="mx-auto max-w-[1040px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto max-w-[1040px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <a
               href="/"
               onClick={(e) => {
@@ -391,7 +391,7 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               <a
                 href={buildContactMailto()}
-                className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:border-[var(--color-primary)]"
+                className="inline-flex max-w-full items-center gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:border-[var(--color-primary)] break-all"
               >
                 <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{SUPPORT_EMAIL}</span>
@@ -414,7 +414,7 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
               <h3 className="text-xs font-semibold text-[var(--color-text)] uppercase tracking-wide">
                 {t.whatToWriteHeading}
               </h3>
-              <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[var(--color-text-muted)]">
+              <ul className="list-disc ps-5 space-y-1 text-xs sm:text-sm text-[var(--color-text-muted)]">
                 {t.whatToWriteItems.map((item) => (
                   <li key={item}>{item}</li>
                 ))}

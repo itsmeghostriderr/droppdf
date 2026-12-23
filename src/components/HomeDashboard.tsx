@@ -61,7 +61,7 @@ export function HomeDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             ref={fileInputRef}
             type="file"
@@ -72,17 +72,17 @@ export function HomeDashboard() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm hover:brightness-95 transition cursor-pointer whitespace-nowrap"
+            className="inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#1B2A2A] shadow-sm hover:brightness-95 transition cursor-pointer text-center"
           >
-            <FolderUp className="w-4 h-4" />
+            <FolderUp className="w-4 h-4 shrink-0" />
             <span>{t.dropHubButton}</span>
           </button>
           <button
             type="button"
             onClick={() => openRing(window.innerWidth / 2, window.innerHeight / 2, [])}
-            className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition cursor-pointer whitespace-nowrap"
+            className="inline-flex max-w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition cursor-pointer text-center"
           >
-            <Compass className="w-4 h-4 text-[var(--color-primary)]" />
+            <Compass className="w-4 h-4 shrink-0 text-[var(--color-primary)]" />
             <span>{t.dropHubShortcut}</span>
           </button>
         </div>
@@ -172,7 +172,7 @@ export function HomeDashboard() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--color-text-muted)] pt-1 border-t border-[var(--color-border)]/70">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--color-text-muted)] pt-1 border-t border-[var(--color-border)]/70">
                         <span>{tool.acceptKinds.map((k) => k.toUpperCase()).join(' / ')}</span>
                         {tool.allowMultiple && (
                           <>
@@ -225,9 +225,9 @@ export function HomeDashboard() {
               return (
                 <div
                   key={item.id}
-                  className="win-card p-3.5 flex items-center justify-between gap-3"
+                  className="win-card p-3.5 flex items-center justify-between gap-3 min-w-0"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-[var(--color-text)] truncate">
                       {firstFile?.name || item.toolName}
                     </p>
