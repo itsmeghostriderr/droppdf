@@ -276,6 +276,17 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
   - `npm run build`: **PASS** (71 public pages + 3 noindex app shells + `404.html`; `check:dist`: 269 files, 170.58 MiB total, largest `22.81 MiB` <= `24.00 MiB`)
   - `npm test`: **168/169** on first run (only failure was `githubSweep.test.ts` checking removed developer strings `droppdf_settings` / `/api/settings`); after updating those assertions, `npx tsx --test tests/githubSweep.test.ts` passed **2/2**.
 
+---
+
+## 2026-12-24 — Desktop Ring Popup Native Window Dragging (`v0.1.9`)
+- **Capability (`src-tauri/capabilities/default.json`)**: Added `"core:window:allow-start-dragging"` so `main` and `ring-overlay` windows can start native dragging across monitors.
+- **`src/components/DraggableModal.tsx`**: Added optional `nativeWindowDrag?: boolean` prop. When enabled (Tauri desktop), dragging the header calls `window.__TAURI__.window.getCurrentWindow().startDragging()` (falling back to `core.invoke('plugin:window|start_dragging')`) instead of moving the panel inside the small overlay window. Interactive elements (`button, a, input, select, textarea, [contenteditable="true"], [data-no-modal-drag]`) remain excluded from drag. Web popups keep viewport-clamped DOM dragging unchanged.
+- **`src/components/RingPopover.tsx`**: Passed `nativeWindowDrag={isTauriRuntime()}` and `backdropClassName={isTauriRuntime() ? 'bg-transparent' : 'bg-black/25'}` to `<DraggableModal>`, removing the grey backdrop area inside the desktop overlay.
+- **Checks (version kept at `0.1.9`, nothing pushed)**:
+  - `npm test`: **169/169 passed** (0 failed)
+  - `npm run lint`: **PASS** (after replacing `@tauri-apps/api/window` dynamic import with `window.__TAURI__`)
+
+
 
 
 

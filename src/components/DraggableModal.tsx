@@ -34,6 +34,7 @@ export function DraggableModal({
   onMouseMove,
   ariaLabel,
   closeOnBackdropClick = true,
+  nativeWindowDrag = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -47,6 +48,7 @@ export function DraggableModal({
   onMouseMove?: () => void;
   ariaLabel?: string;
   closeOnBackdropClick?: boolean;
+  nativeWindowDrag?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<ActivePointer | null>(null);
@@ -118,6 +120,23 @@ export function DraggableModal({
       event.target instanceof Element &&
       event.target.closest('button, a, input, select, textarea, [contenteditable="true"], [data-no-modal-drag]')
     ) {
+      return;
+    }
+
+    if (nativeWindowDrag) {
+      event.preventDefault();
+      const tauri = (window as unknown as {
+        __TAURI__?: {
+          window?: { getCurrentWindow?: () => { startDragging?: () => Promise<void> } };
+          core?: { invoke?: (cmd: string) => Promise<unknown> };
+        };
+      }).__TAURI__;
+      const start = tauri?.window?.getCurrentWindow?.()?.startDragging;
+      if (typeof start === 'function') {
+        void start().catch(() => {});
+      } else {
+        void tauri?.core?.invoke?.('plugin:window|start_dragging')?.catch(() => {});
+      }
       return;
     }
 

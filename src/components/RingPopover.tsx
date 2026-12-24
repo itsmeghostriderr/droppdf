@@ -24,6 +24,7 @@ import {
   validateProtectPasswords,
   validateUnlockPassword,
 } from '../utils/ringHelpers';
+import { isTauriRuntime } from '../engine/native';
 import { DraggableModal } from './DraggableModal';
 
 export interface RingPopoverValues {
@@ -252,7 +253,8 @@ export function RingPopover({
       onMouseMove={onActivity}
       panelClassName="w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]"
       contentClassName="min-h-0 flex-1 overflow-y-auto space-y-3"
-      backdropClassName="bg-black/25"
+      backdropClassName={isTauriRuntime() ? 'bg-transparent' : 'bg-black/25'}
+      nativeWindowDrag={isTauriRuntime()}
     >
       {/* Protect PDF */}
       {toolId === 'protect' && (
