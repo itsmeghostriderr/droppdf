@@ -399,3 +399,12 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - `npm run build` + `check:dist`: **PASS** (exit 0; 274 / 20000 files, **178.67 MiB** total, largest file `22.81 MiB` <= `24.00 MiB`, precache 168 entries)
 - **7-language scanned-sample benchmark**: Not run in this CLI-only environment (requires browser/canvas runtime to render images and run Tesseract Web Worker).
 - Version kept at `0.1.9`. OCR dropdown remains removed. Nothing committed or pushed.
+
+---
+
+## 2026-12-24 — Desktop & Installer App Icon Update (`v0.1.9`)
+- Created `src-tauri/icons/app-icon.svg` (1024×1024) from the exact `public/icon.svg` DropPDF vector logo (teal `#0F9D8A`, white page `#FFFFFF` with `#B8EDE5` fold, orange badge `#FFB020` with `#1B2A2A` download arrow), filling ~92% of the canvas (`942×942` rounded square) with transparent corners outside.
+- Rendered `src-tauri/icons/app-icon-1024.png` (1024×1024 RGBA) and regenerated all Tauri icons with `npx --yes @tauri-apps/cli@2 icon src-tauri/icons/app-icon-1024.png --output src-tauri/icons`.
+- Rebuilt `src-tauri/icons/icon.ico` with all 7 requested RGBA PNG-encoded sizes: `16, 24, 32, 48, 64, 128, 256` px (35,076 bytes).
+- Updated `src-tauri/tauri.conf.json`: added `bundle.windows.nsis.installerIcon: "icons/icon.ico"` and added `icons/64x64.png` and `icons/icon.png` to `bundle.icon` for Linux hicolor/`.desktop` icons.
+- Checks: `npm run check:version` **PASS** (`0.1.9`). `npm run lint`, `npm test`, and `npm run build` **NOT RUN** (`node_modules` / `tsc` not installed in this VM). Nothing committed or pushed.
