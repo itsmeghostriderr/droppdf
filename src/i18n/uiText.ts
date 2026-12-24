@@ -301,6 +301,13 @@ export const UI_TEXT: Record<string, LocalizedText> = {
     fr: 'La confiance OCR était trop faible ou l’écriture n’est pas prise en charge — ignoré pour éviter d’enregistrer du texte illisible.',
     ar: 'كانت ثقة OCR منخفضة جدًا أو الخط غير مدعوم — تم التخطي بدلاً من حفظ نص غير مفهوم.',
   },
+  'Language not supported yet — skipped instead of saving garbled text.': {
+    hi: 'यह भाषा अभी समर्थित नहीं है — अस्पष्ट टेक्स्ट सहेजने के बजाय इसे छोड़ दिया गया।',
+    zh: '暂不支持此语言——已跳过，避免保存乱码。',
+    es: 'Idioma aún no compatible: se omitió para evitar guardar texto ilegible.',
+    fr: 'Langue pas encore prise en charge — ignorée pour éviter d’enregistrer du texte illisible.',
+    ar: 'اللغة غير مدعومة بعد — تم التخطي بدلاً من حفظ نص غير مفهوم.',
+  },
   'New password': { hi: 'नया पासवर्ड', zh: '新密码', es: 'Nueva contraseña', fr: 'Nouveau mot de passe', ar: 'كلمة مرور جديدة' },
   'Confirm password': { hi: 'पासवर्ड की पुष्टि करें', zh: '确认密码', es: 'Confirmar contraseña', fr: 'Confirmer le mot de passe', ar: 'تأكيد كلمة المرور' },
   'More options (AES-256 permissions)': { hi: 'अधिक विकल्प (AES-256 अनुमतियाँ)', zh: '更多选项（AES-256 权限）', es: 'Más opciones (permisos AES-256)', fr: 'Plus d’options (permissions AES-256)', ar: 'خيارات إضافية (صلاحيات AES-256)' },

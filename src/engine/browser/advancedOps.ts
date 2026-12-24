@@ -232,22 +232,33 @@ export async function extractTextOp(
   };
 }
 
-function detectOcrLanguagesFromText(text: string): string[] {
-  const langs: string[] = [];
-  if (/[\u0900-\u097F]/.test(text)) langs.push('hin');
-  if (/[\u0A80-\u0AFF]/.test(text)) langs.push('guj');
-  if (/[\u0600-\u06FF\u0750-\u077F]/.test(text)) langs.push('ara');
-  if (/[\u4E00-\u9FFF]/.test(text)) langs.push('chi_sim');
-  if (/[àâçéèêëîïôùûüÿœæ]/i.test(text)) langs.push('fra');
-  if (/[ñáéíóúü¿¡]/i.test(text)) langs.push('spa');
-  if (/[A-Za-z]/.test(text) || langs.length === 0) langs.push('eng');
-  return langs;
+const SCRIPT_TO_OCR_PACK: Record<string, string> = {
+  latin: 'eng+fra+spa',
+  devanagari: 'hin+eng',
+  gujarati: 'guj+eng',
+  arabic: 'ara+eng',
+  han: 'chi_sim+eng',
+};
+
+const CANDIDATE_OCR_PACKS = [
+  'eng+fra+spa',
+  'hin+eng',
+  'guj+eng',
+  'ara+eng',
+  'chi_sim+eng',
+];
+
+function mapOsdScriptToPack(script: string | null | undefined): string | 'unsupported' | null {
+  if (!script) return null;
+  const normalized = script.trim().toLowerCase();
+  if (!normalized) return null;
+  return SCRIPT_TO_OCR_PACK[normalized] ?? 'unsupported';
 }
 
 function isLowConfidenceOrGarbled(confidence: number | undefined, text: string): boolean {
   const cleaned = text.replace(/\s+/g, '');
   if (cleaned.length === 0) return true;
-  if (typeof confidence === 'number' && confidence < 20) return true;
+  if (typeof confidence === 'number' && confidence < 25) return true;
   return false;
 }
 
@@ -277,12 +288,85 @@ export async function ocrOp(
     },
   });
 
+  const osdWorker =
+    requestedLang === 'auto'
+      ? await createWorker('osd', 0, {
+          workerPath: `${origin}/tesseract/worker.min.js`,
+          corePath: `${origin}/tesseract/core`,
+          langPath: `${origin}/tesseract/lang`,
+          workerBlobURL: false,
+        }).catch(() => null)
+      : null;
+
   const textPages: string[] = [];
   const mergedPdf = options.outputSearchablePdf ? await PDFDocument.create() : null;
   const sourcePdfLib = isPdf && mergedPdf ? await PDFDocument.load(file.bytes) : null;
   const loadedLangs = new Set<string>(initialLang.split('+').filter(Boolean));
+  let activeCombo = initialLang;
   let skippedSelectablePages = 0;
   let skippedLowConfidencePages = 0;
+  let skippedUnsupportedPages = 0;
+
+  const ensureWorkerPack = async (combo: string) => {
+    if (activeCombo === combo) return;
+    await worker.reinitialize(combo);
+    activeCombo = combo;
+    combo.split('+').filter(Boolean).forEach((l) => loadedLangs.add(l));
+  };
+
+  const recognizeCanvasAuto = async (
+    canvas: HTMLCanvasElement,
+    pdfTitle: string,
+  ): Promise<{ unsupported: boolean; lowConfidence: boolean; res: Awaited<ReturnType<typeof worker.recognize>> | null }> => {
+    if (requestedLang !== 'auto') {
+      const res = await worker.recognize(canvas, { pdfTitle }, { text: true, pdf: Boolean(mergedPdf) });
+      return { unsupported: false, lowConfidence: isLowConfidenceOrGarbled(res.data.confidence, res.data.text), res };
+    }
+
+    let detectedPack: string | null = null;
+    if (osdWorker) {
+      try {
+        const osdRes = await osdWorker.detect(canvas);
+        const script = osdRes?.data?.script ?? null;
+        const scriptConf = typeof osdRes?.data?.script_confidence === 'number' ? osdRes.data.script_confidence : 0;
+        const mapped = mapOsdScriptToPack(script);
+        if (mapped === 'unsupported' && scriptConf >= 1.5) {
+          return { unsupported: true, lowConfidence: false, res: null };
+        }
+        if (mapped && mapped !== 'unsupported' && scriptConf >= 1.0) {
+          detectedPack = mapped;
+        }
+      } catch {
+        detectedPack = null;
+      }
+    }
+
+    if (detectedPack) {
+      await ensureWorkerPack(detectedPack);
+      const res = await worker.recognize(canvas, { pdfTitle }, { text: true, pdf: Boolean(mergedPdf) });
+      return { unsupported: false, lowConfidence: isLowConfidenceOrGarbled(res.data.confidence, res.data.text), res };
+    }
+
+    // Weak or unavailable OSD: sample candidate packs and pick highest confidence
+    let bestRes: Awaited<ReturnType<typeof worker.recognize>> | null = null;
+    let bestConf = -1;
+    for (const candidate of CANDIDATE_OCR_PACKS) {
+      checkAborted(ctx?.signal);
+      await ensureWorkerPack(candidate);
+      const res = await worker.recognize(canvas, { pdfTitle }, { text: true, pdf: Boolean(mergedPdf) });
+      const conf = typeof res.data.confidence === 'number' ? res.data.confidence : 0;
+      if (conf > bestConf && res.data.text.replace(/\s+/g, '').length > 0) {
+        bestConf = conf;
+        bestRes = res;
+      }
+      if (conf >= 80) break;
+    }
+
+    if (!bestRes || isLowConfidenceOrGarbled(bestRes.data.confidence, bestRes.data.text)) {
+      return { unsupported: false, lowConfidence: true, res: null };
+    }
+    return { unsupported: false, lowConfidence: false, res: bestRes };
+  };
 
   try {
     if (isPdf) {
@@ -314,33 +398,22 @@ export async function ocrOp(
           }
 
           const canvas = await renderPdfPageToCanvas(pdfDoc, p, 2);
-          let res = await worker.recognize(
-            canvas,
-            { pdfTitle: `${file.name} - Page ${p}` },
-            { text: true, pdf: Boolean(mergedPdf) },
-          );
+          const outcome = await recognizeCanvasAuto(canvas, `${file.name} - Page ${p}`);
 
-          // On auto mode, if detected script differs from currently loaded packs, re-run with matching packs
-          if (requestedLang === 'auto') {
-            const detected = detectOcrLanguagesFromText(res.data.text);
-            const missing = detected.filter((l) => !loadedLangs.has(l));
-            if (missing.length > 0 && res.data.text.trim().length > 0) {
-              const combo = Array.from(new Set([...detected])).join('+');
-              ctx?.onProgress?.(
-                20 + Math.round(((p - 0.5) / total) * 72),
-                `Loading OCR language pack (${combo})...`,
-              );
-              await worker.reinitialize(combo);
-              detected.forEach((l) => loadedLangs.add(l));
-              res = await worker.recognize(
-                canvas,
-                { pdfTitle: `${file.name} - Page ${p}` },
-                { text: true, pdf: Boolean(mergedPdf) },
-              );
+          if (outcome.unsupported) {
+            skippedUnsupportedPages += 1;
+            textPages.push(
+              `--- Page ${p} ---\n[Language not supported yet — skipped instead of saving garbled text.]`,
+            );
+            if (mergedPdf && sourcePdfLib) {
+              const [copied] = await mergedPdf.copyPages(sourcePdfLib, [p - 1]);
+              mergedPdf.addPage(copied);
             }
+            await yieldToMainThread();
+            continue;
           }
 
-          if (isLowConfidenceOrGarbled(res.data.confidence, res.data.text)) {
+          if (outcome.lowConfidence || !outcome.res) {
             skippedLowConfidencePages += 1;
             textPages.push(
               `--- Page ${p} ---\n[OCR confidence was too low or the script is unsupported — skipped instead of saving garbled text.]`,
@@ -353,6 +426,7 @@ export async function ocrOp(
             continue;
           }
 
+          const res = outcome.res;
           textPages.push(`--- Page ${p} ---\n${res.data.text.trim()}`);
 
           if (mergedPdf) {
@@ -386,27 +460,33 @@ export async function ocrOp(
       checkAborted(ctx?.signal);
       ctx?.onProgress?.(35, 'Running OCR on image...');
       const canvas = await decodeImageToCanvas(file.bytes, file.mimeType, file.name);
-      const res = await worker.recognize(
-        canvas,
-        { pdfTitle: file.name },
-        { text: true, pdf: Boolean(mergedPdf) },
-      );
-      textPages.push(res.data.text.trim());
-      if (mergedPdf) {
-        if (res.data.pdf && res.data.pdf.length > 0) {
-          const pageDoc = await PDFDocument.load(new Uint8Array(res.data.pdf));
-          const [copied] = await mergedPdf.copyPages(pageDoc, [0]);
-          mergedPdf.addPage(copied);
-        } else {
-          const jpg = await canvasToBytes(canvas, 'image/jpeg', 0.92);
-          const img = await mergedPdf.embedJpg(jpg);
-          const page = mergedPdf.addPage([canvas.width, canvas.height]);
-          page.drawImage(img, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+      const outcome = await recognizeCanvasAuto(canvas, file.name);
+      if (outcome.unsupported) {
+        skippedUnsupportedPages += 1;
+        textPages.push('[Language not supported yet — skipped instead of saving garbled text.]');
+      } else if (outcome.lowConfidence || !outcome.res) {
+        skippedLowConfidencePages += 1;
+        textPages.push('[OCR confidence was too low or the script is unsupported — skipped instead of saving garbled text.]');
+      } else {
+        const res = outcome.res;
+        textPages.push(res.data.text.trim());
+        if (mergedPdf) {
+          if (res.data.pdf && res.data.pdf.length > 0) {
+            const pageDoc = await PDFDocument.load(new Uint8Array(res.data.pdf));
+            const [copied] = await mergedPdf.copyPages(pageDoc, [0]);
+            mergedPdf.addPage(copied);
+          } else {
+            const jpg = await canvasToBytes(canvas, 'image/jpeg', 0.92);
+            const img = await mergedPdf.embedJpg(jpg);
+            const page = mergedPdf.addPage([canvas.width, canvas.height]);
+            page.drawImage(img, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+          }
         }
       }
     }
   } finally {
     await worker.terminate();
+    await osdWorker?.terminate().catch(() => {});
   }
 
   checkAborted(ctx?.signal);

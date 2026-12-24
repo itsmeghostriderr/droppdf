@@ -369,3 +369,33 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - **Tauri native notifications**: Notifications currently use the WebView `Notification` API (`tauri-plugin-notification` is not installed in `Cargo.toml`/`package.json`).
 - **Rust / Tauri compile check**: `cargo`/`rustc` are not installed in this environment.
 - Version kept at `0.1.9`. Nothing committed or pushed.
+
+---
+
+## 2026-12-23 — Offline OCR Packs & Tesseract OSD Script Detection (`v0.1.9`)
+
+### Changes
+- **Added offline Tesseract data packs in `public/tesseract/lang/`** (all well under 24 MiB; total dir 22 MiB, `dist/` +8.08 MiB):
+  - `fra.traineddata.gz` (596 KB)
+  - `spa.traineddata.gz` (1.1 MB)
+  - `ara.traineddata.gz` (704 KB)
+  - `chi_sim.traineddata.gz` (1.7 MB)
+  - `osd.traineddata.gz` (4.1 MB)
+  - Kept existing `eng.traineddata.gz` (11 MB), `hin.traineddata.gz` (1.4 MB), `guj.traineddata.gz` (1.2 MB).
+- **`src/engine/browser/advancedOps.ts`**:
+  - Added dedicated OSD worker (`createWorker('osd', 0, ...)` using existing non-LSTM WASM core in `public/tesseract/core/`).
+  - Runs `osdWorker.detect(canvas)` on scanned pages and images before recognition.
+  - Maps script -> exact pack: `Latin = eng+fra+spa`, `Devanagari = hin+eng`, `Gujarati = guj+eng`, `Arabic = ara+eng`, `Han = chi_sim+eng`.
+  - Shows `"Language not supported yet — skipped instead of saving garbled text."` for unsupported scripts (confidence >= 1.5).
+  - If OSD is weak/unavailable, samples candidate packs and picks the highest confidence; never saves garbled text (confidence `< 25` or empty).
+  - Properly terminates `osdWorker` in `finally`.
+- **`src/i18n/uiText.ts`**:
+  - Added 6-language translations (`en`, `hi`, `zh`, `es`, `fr`, `ar`) for `'Language not supported yet — skipped instead of saving garbled text.'`.
+
+### Real Verification Results
+- `npm run lint` (`tsc --noEmit`): **PASS** (exit 0)
+- `npm run check:i18n`: **PASS** (6 languages, 503 keys each, 0 missing/extra/empty; hardcoded UI check passed)
+- `npm test`: **PASS** (exit 0)
+- `npm run build` + `check:dist`: **PASS** (exit 0; 274 / 20000 files, **178.67 MiB** total, largest file `22.81 MiB` <= `24.00 MiB`, precache 168 entries)
+- **7-language scanned-sample benchmark**: Not run in this CLI-only environment (requires browser/canvas runtime to render images and run Tesseract Web Worker).
+- Version kept at `0.1.9`. OCR dropdown remains removed. Nothing committed or pushed.
