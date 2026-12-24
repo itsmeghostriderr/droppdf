@@ -1,11 +1,13 @@
-import { Download, Eye, FileText, Trash2, X } from 'lucide-react';
+import { AlertCircle, Download, ExternalLink, Eye, FileText, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { OutputFile } from '../engine/types';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes } from '../utils/fileUtils';
+import { isPdfOutput, PdfPreviewPane } from './PdfPreviewPane';
 import { Portal } from './Portal';
 import { ToolIcon } from './ToolIcon';
 
@@ -20,10 +22,13 @@ export function ResultPreviewModal({
 }) {
   const language = useAppStore((s) => s.language);
   const copy = getComponentCopy(language);
+  const ui = (text: string) => getUiText(language, text);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [decodedText, setDecodedText] = useState<string | null>(null);
+  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
+    setImageError(false);
     if (!file) {
       setObjectUrl(null);
       setDecodedText(null);
@@ -34,17 +39,23 @@ export function ResultPreviewModal({
       setObjectUrl(null);
       return;
     }
-    const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType });
+    const mime = isPdfOutput(file) ? 'application/pdf' : file.mimeType || 'application/octet-stream';
+    const blob = new Blob([new Uint8Array(file.bytes)], { type: mime });
     const url = URL.createObjectURL(blob);
     setObjectUrl(url);
     setDecodedText(textPreview || null);
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      // Delay revoke slightly so any in-flight tab/viewer navigation finishes reading the blob.
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+    };
   }, [file, textPreview]);
 
   if (!file) return null;
 
-  const isPdf = file.mimeType === 'application/pdf';
-  const isImage = file.mimeType.startsWith('image/');
+  const isPdf = isPdfOutput(file);
+  const isImage = !isPdf && file.mimeType.startsWith('image/');
+  const isEmpty = file.bytes.byteLength === 0;
+  const displayMime = file.mimeType || (isPdf ? 'application/pdf' : 'application/octet-stream');
 
   return (
     <Portal>
@@ -63,10 +74,21 @@ export function ResultPreviewModal({
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold text-[var(--color-text)] truncate">{file.name}</h3>
               <p className="text-xs text-[var(--color-text-muted)] tabular-nums truncate">
-                {formatBytes(file.bytes.byteLength)} · {file.mimeType}
+                {formatBytes(file.bytes.byteLength)} · {displayMime}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              {objectUrl && (
+                <a
+                  href={objectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{ui('Open in new tab')}</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => getPlatform().saveFile(file)}
@@ -86,38 +108,54 @@ export function ResultPreviewModal({
             </div>
           </div>
 
-        <div className="flex-1 overflow-auto bg-[var(--color-bg)] p-4 flex items-center justify-center">
-          {isPdf && objectUrl && (
-            <iframe
-              src={objectUrl}
-              title={file.name}
-              className="w-full h-full rounded-lg border border-[var(--color-border)] bg-white"
-            />
-          )}
-          {isImage && objectUrl && (
-            <div className="checkerboard-bg rounded-xl p-4 max-h-full overflow-auto">
-              <img
-                src={objectUrl}
-                alt={file.name}
-                className="max-w-full max-h-[68vh] object-contain rounded"
+          <div className="flex-1 overflow-auto bg-[var(--color-bg)] p-4 flex items-center justify-center">
+            {isEmpty ? (
+              <div className="text-center max-w-sm p-6 space-y-2">
+                <AlertCircle className="w-10 h-10 mx-auto text-amber-600 dark:text-amber-400" />
+                <p className="text-sm font-medium text-[var(--color-text)]">{file.name}</p>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  {ui('This file is empty (0 bytes) and cannot be previewed.')}
+                </p>
+              </div>
+            ) : isPdf ? (
+              <PdfPreviewPane
+                bytes={file.bytes}
+                fileName={file.name}
+                objectUrl={objectUrl}
+                onDownload={() => getPlatform().saveFile(file)}
+                heightClass="h-full"
               />
-            </div>
-          )}
-          {decodedText !== null && (
-            <pre className="w-full h-full overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-xs leading-relaxed text-[var(--color-text)] whitespace-pre-wrap">
-              {decodedText}
-            </pre>
-          )}
-          {!isPdf && !isImage && decodedText === null && (
-            <div className="text-center max-w-sm p-6">
-              <FileText className="w-10 h-10 mx-auto text-[var(--color-primary)]" />
-              <p className="mt-3 text-sm font-medium text-[var(--color-text)]">{file.name}</p>
-              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                {copy.binaryArchive.replace('{size}', formatBytes(file.bytes.byteLength))}
-              </p>
-            </div>
-          )}
-        </div>
+            ) : isImage && objectUrl && !imageError ? (
+              <div className="checkerboard-bg rounded-xl p-4 max-h-full overflow-auto">
+                <img
+                  src={objectUrl}
+                  alt={file.name}
+                  onError={() => setImageError(true)}
+                  className="max-w-full max-h-[68vh] object-contain rounded"
+                />
+              </div>
+            ) : isImage && imageError ? (
+              <div className="text-center max-w-sm p-6 space-y-2">
+                <AlertCircle className="w-10 h-10 mx-auto text-amber-600 dark:text-amber-400" />
+                <p className="text-sm font-medium text-[var(--color-text)]">{file.name}</p>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  {ui('This browser cannot preview this image format inline. You can download or open it directly.')}
+                </p>
+              </div>
+            ) : decodedText !== null ? (
+              <pre className="w-full h-full overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-xs leading-relaxed text-[var(--color-text)] whitespace-pre-wrap">
+                {decodedText}
+              </pre>
+            ) : (
+              <div className="text-center max-w-sm p-6">
+                <FileText className="w-10 h-10 mx-auto text-[var(--color-primary)]" />
+                <p className="mt-3 text-sm font-medium text-[var(--color-text)]">{file.name}</p>
+                <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                  {copy.binaryArchive.replace('{size}', formatBytes(file.bytes.byteLength))}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </Portal>

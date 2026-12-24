@@ -607,28 +607,94 @@ export default function App() {
     };
   }, [isOverlayWindow, openRing, openTool, navigateTo, setSettingsOpen, setSettingsTab]);
 
-  // Global drag-and-drop listeners anywhere in the viewport
+  // Global drag-and-drop listeners anywhere in the viewport (HTML5 + native Tauri OS drops)
   useEffect(() => {
+    const hasFileDragType = (dt: DataTransfer | null): boolean => {
+      if (!dt?.types) return false;
+      const types = Array.from(dt.types);
+      return types.some((t) => {
+        const lower = t.toLowerCase();
+        return lower === 'files' || lower === 'text/uri-list';
+      });
+    };
+
+    const parseUriListPaths = (raw: string): string[] => {
+      const out: string[] = [];
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        if (trimmed.toLowerCase().startsWith('file://')) {
+          try {
+            const u = new URL(trimmed);
+            let p = decodeURIComponent(u.pathname);
+            if (/^\/[A-Za-z]:\//.test(p)) p = p.slice(1).replace(/\//g, '\\');
+            out.push(p);
+          } catch {
+            // ignore malformed URI
+          }
+        }
+      }
+      return out;
+    };
+
+    const ingestDroppedPaths = async (paths: string[], x: number, y: number) => {
+      const platform = getPlatform();
+      if (!paths.length || !platform.readFilesFromPaths) return;
+      try {
+        const files = await platform.readFilesFromPaths(paths);
+        if (!files.length) return;
+        const wsStore = useWorkspaceStore.getState();
+        const wfList = paths.map((p) => createWorkFileFromDesktopPath(p));
+        const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
+        for (const wf of wfList) {
+          const arr = byKind.get(wf.kind) || [];
+          arr.push(wf);
+          byKind.set(wf.kind, arr);
+        }
+        const isMultiRoute =
+          (route.kind === 'app' || route.kind === 'tool') &&
+          (activeToolId === 'merge' || activeToolId === 'imagesToPdf');
+        for (const [kind, list] of byKind.entries()) {
+          if (isMultiRoute && (kind === 'pdf' || kind === 'image')) {
+            wsStore.addToCurrent(kind, list);
+          } else {
+            wsStore.setCurrent(kind, list);
+          }
+        }
+        const inputs = await filesToEngineInputs(files);
+        if ((route.kind === 'app' || route.kind === 'tool') && activeToolId) {
+          addStagedFiles(inputs);
+        } else {
+          openRing(x || window.innerWidth / 2, y || window.innerHeight / 2, inputs);
+        }
+      } catch {
+        // Ignore unreadable dropped path
+      }
+    };
+
     const onDragEnter = (e: DragEvent) => {
-      if (!e.dataTransfer?.types?.includes('Files')) return;
+      if (!hasFileDragType(e.dataTransfer)) return;
       e.preventDefault();
       dragCounter.current += 1;
       setIsDraggingOver(true);
     };
 
     const onDragOver = (e: DragEvent) => {
-      if (!e.dataTransfer?.types?.includes('Files')) return;
+      if (!hasFileDragType(e.dataTransfer)) return;
       e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     };
 
     const onDragLeave = (e: DragEvent) => {
-      if (!e.dataTransfer?.types?.includes('Files')) return;
+      if (!hasFileDragType(e.dataTransfer)) return;
       dragCounter.current = Math.max(0, dragCounter.current - 1);
       if (dragCounter.current === 0) setIsDraggingOver(false);
     };
 
     const onDrop = async (e: DragEvent) => {
-      if (!e.dataTransfer?.files?.length) {
+      const files = e.dataTransfer?.files;
+      const uriList = e.dataTransfer?.getData?.('text/uri-list') || '';
+      if (!files?.length && !uriList) {
         dragCounter.current = 0;
         setIsDraggingOver(false);
         return;
@@ -636,7 +702,16 @@ export default function App() {
       e.preventDefault();
       dragCounter.current = 0;
       setIsDraggingOver(false);
-      const rawFiles = Array.from(e.dataTransfer.files);
+
+      if (!files?.length && uriList) {
+        const parsedPaths = parseUriListPaths(uriList);
+        if (parsedPaths.length > 0) {
+          await ingestDroppedPaths(parsedPaths, e.clientX, e.clientY);
+        }
+        return;
+      }
+
+      const rawFiles = Array.from(files!);
       const wsStore = useWorkspaceStore.getState();
       const wfList = rawFiles.map((f) => createWorkFileFromFile(f));
       const byKind = new Map<typeof wfList[number]['kind'], typeof wfList>();
@@ -663,17 +738,35 @@ export default function App() {
       }
     };
 
+    const unlistenNativeDrag = isOverlayWindow
+      ? undefined
+      : getPlatform().listenMainDrag?.((ev) => {
+          if (ev.type === 'enter' || ev.type === 'over') {
+            setIsDraggingOver(true);
+          } else if (ev.type === 'leave') {
+            dragCounter.current = 0;
+            setIsDraggingOver(false);
+          } else if (ev.type === 'drop') {
+            dragCounter.current = 0;
+            setIsDraggingOver(false);
+            if (ev.paths?.length) {
+              void ingestDroppedPaths(ev.paths, ev.x ?? window.innerWidth / 2, ev.y ?? window.innerHeight / 2);
+            }
+          }
+        });
+
     window.addEventListener('dragenter', onDragEnter);
     window.addEventListener('dragover', onDragOver);
     window.addEventListener('dragleave', onDragLeave);
     window.addEventListener('drop', onDrop);
     return () => {
+      unlistenNativeDrag?.();
       window.removeEventListener('dragenter', onDragEnter);
       window.removeEventListener('dragover', onDragOver);
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, [route.kind, activeToolId, addStagedFiles, openRing]);
+  }, [isOverlayWindow, route.kind, activeToolId, addStagedFiles, openRing]);
 
   const toggleQuickTheme = () => {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');

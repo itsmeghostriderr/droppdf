@@ -38,6 +38,8 @@ export function DraggableModal({
   minimizeLabel,
   onMinimize,
   nativeWindowDrag = false,
+  onNativeDragStart,
+  onNativeResize,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -55,12 +57,20 @@ export function DraggableModal({
   minimizeLabel?: string;
   onMinimize?: () => void;
   nativeWindowDrag?: boolean;
+  onNativeDragStart?: () => void;
+  onNativeResize?: (width: number, height: number) => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<ActivePointer | null>(null);
+  const lastNativeSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const [position, setPosition] = useState<ModalPosition | null>(null);
 
   useLayoutEffect(() => {
+    if (nativeWindowDrag) {
+      setPosition(null);
+      lastNativeSizeRef.current = { w: 0, h: 0 };
+      return;
+    }
     const panel = panelRef.current;
     if (!panel) return;
     const rect = panel.getBoundingClientRect();
@@ -76,9 +86,10 @@ export function DraggableModal({
         rect.height,
       ),
     );
-  }, []);
+  }, [nativeWindowDrag]);
 
   useLayoutEffect(() => {
+    if (nativeWindowDrag) return;
     const onResize = () => {
       const panel = panelRef.current;
       if (!panel) return;
@@ -98,11 +109,27 @@ export function DraggableModal({
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [nativeWindowDrag]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
+    if (nativeWindowDrag) {
+      if (!onNativeResize) return;
+      const report = () => {
+        const w = Math.ceil(panel.offsetWidth || 360);
+        const h = Math.ceil(panel.scrollHeight);
+        const prev = lastNativeSizeRef.current;
+        if (w > 0 && h > 0 && (Math.abs(w - prev.w) > 1 || Math.abs(h - prev.h) > 1)) {
+          lastNativeSizeRef.current = { w, h };
+          onNativeResize(w, h);
+        }
+      };
+      report();
+      const observer = new ResizeObserver(report);
+      observer.observe(panel);
+      return () => observer.disconnect();
+    }
     const observer = new ResizeObserver(() => {
       const rect = panel.getBoundingClientRect();
       if (rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) {
@@ -117,34 +144,41 @@ export function DraggableModal({
     });
     observer.observe(panel);
     return () => observer.disconnect();
-  }, []);
+  }, [nativeWindowDrag, onNativeResize]);
+
+  const isInteractiveTarget = (target: EventTarget | null) =>
+    target instanceof Element &&
+    Boolean(
+      target.closest('button, a, input, select, textarea, [contenteditable="true"], [data-no-modal-drag]'),
+    );
+
+  const handleNativeHeaderMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!nativeWindowDrag || event.button !== 0 || isInteractiveTarget(event.target)) return;
+    if (onNativeDragStart) {
+      onNativeDragStart();
+      return;
+    }
+    const tauri = (window as unknown as {
+      __TAURI__?: {
+        window?: { getCurrentWindow?: () => { startDragging?: () => Promise<void> } };
+        core?: { invoke?: (cmd: string) => Promise<unknown> };
+      };
+    }).__TAURI__;
+    const currentWin = tauri?.window?.getCurrentWindow?.();
+    if (currentWin && typeof currentWin.startDragging === 'function') {
+      void currentWin.startDragging().catch(() => {
+        void tauri?.core?.invoke?.('plugin:window|start_dragging')?.catch(() => {});
+      });
+    } else {
+      void tauri?.core?.invoke?.('plugin:window|start_dragging')?.catch(() => {});
+    }
+  };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
+    if (nativeWindowDrag) return;
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest('button, a, input, select, textarea, [contenteditable="true"], [data-no-modal-drag]')
-    ) {
-      return;
-    }
-
-    if (nativeWindowDrag) {
-      event.preventDefault();
-      const tauri = (window as unknown as {
-        __TAURI__?: {
-          window?: { getCurrentWindow?: () => { startDragging?: () => Promise<void> } };
-          core?: { invoke?: (cmd: string) => Promise<unknown> };
-        };
-      }).__TAURI__;
-      const start = tauri?.window?.getCurrentWindow?.()?.startDragging;
-      if (typeof start === 'function') {
-        void start().catch(() => {});
-      } else {
-        void tauri?.core?.invoke?.('plugin:window|start_dragging')?.catch(() => {});
-      }
-      return;
-    }
+    if (isInteractiveTarget(event.target)) return;
 
     const rect = panelRef.current?.getBoundingClientRect();
     if (!rect || rect.width >= window.innerWidth - 24 || rect.height >= window.innerHeight - 24) return;
@@ -183,30 +217,59 @@ export function DraggableModal({
     }
   };
 
-  return (
-    <Portal>
-      <div
-        className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        if (closeOnBackdropClick && !closeDisabled) onClose();
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      role="presentation"
+  const headerNode = (
+    <div
+      className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3 cursor-move touch-none select-none"
+      onMouseDown={nativeWindowDrag ? handleNativeHeaderMouseDown : undefined}
+      onPointerDown={nativeWindowDrag ? undefined : handlePointerDown}
+      onPointerMove={nativeWindowDrag ? undefined : handlePointerMove}
+      onPointerUp={nativeWindowDrag ? undefined : stopDragging}
+      onPointerCancel={nativeWindowDrag ? undefined : stopDragging}
+      onLostPointerCapture={
+        nativeWindowDrag
+          ? undefined
+          : () => {
+              activePointer.current = null;
+            }
+      }
     >
+      <div className="min-w-0 pointer-events-none">
+        <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
+        {subtitle && <div className="mt-0.5 text-xs text-[var(--color-text-muted)]">{subtitle}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {onMinimize && (
+          <button
+            type="button"
+            onClick={onMinimize}
+            className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
+            aria-label={minimizeLabel}
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={closeDisabled}
+          onClick={closeDisabled ? undefined : onClose}
+          className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-text-muted)] cursor-pointer"
+          aria-label={closeLabel}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  if (nativeWindowDrag) {
+    const cleanPanelClasses = panelClassName
+      .split(/\s+/)
+      .filter((c) => c && c !== 'win-glass' && !c.startsWith('shadow-') && !c.startsWith('max-w-'))
+      .join(' ');
+    return (
       <div
         ref={panelRef}
-        className={`win-card win-glass fixed flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden ${panelClassName}`}
-        style={
-          position
-            ? { left: position.x, top: position.y, width: 'calc(100vw - 24px)' }
-            : {
-                left: '50%',
-                top: '50%',
-                width: 'calc(100vw - 24px)',
-                transform: 'translate(-50%, -50%)',
-              }
-        }
+        className={`win-card flex max-h-screen w-full flex-col overflow-hidden p-4 shadow-none ${cleanPanelClasses}`}
         onClick={(event) => event.stopPropagation()}
         onDragStart={(event) => event.preventDefault()}
         onKeyDown={onKeyDown}
@@ -215,44 +278,47 @@ export function DraggableModal({
         aria-modal="true"
         aria-label={ariaLabel}
       >
-        <div
-          className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3 cursor-move touch-none"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={stopDragging}
-          onPointerCancel={stopDragging}
-          onLostPointerCapture={() => {
-            activePointer.current = null;
-          }}
-        >
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
-            {subtitle && <div className="mt-0.5 text-xs text-[var(--color-text-muted)]">{subtitle}</div>}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {onMinimize && (
-              <button
-                type="button"
-                onClick={onMinimize}
-                className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
-                aria-label={minimizeLabel}
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={closeDisabled}
-              onClick={closeDisabled ? undefined : onClose}
-              className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-text-muted)] cursor-pointer"
-              aria-label={closeLabel}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        {headerNode}
         <div className={`pt-3 ${contentClassName}`}>{children}</div>
       </div>
+    );
+  }
+
+  return (
+    <Portal>
+      <div
+        className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (closeOnBackdropClick && !closeDisabled) onClose();
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+        role="presentation"
+      >
+        <div
+          ref={panelRef}
+          className={`win-card win-glass fixed flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden ${panelClassName}`}
+          style={
+            position
+              ? { left: position.x, top: position.y, width: 'calc(100vw - 24px)' }
+              : {
+                  left: '50%',
+                  top: '50%',
+                  width: 'calc(100vw - 24px)',
+                  transform: 'translate(-50%, -50%)',
+                }
+          }
+          onClick={(event) => event.stopPropagation()}
+          onDragStart={(event) => event.preventDefault()}
+          onKeyDown={onKeyDown}
+          onMouseMove={onMouseMove}
+          role="dialog"
+          aria-modal="true"
+          aria-label={ariaLabel}
+        >
+          {headerNode}
+          <div className={`pt-3 ${contentClassName}`}>{children}</div>
+        </div>
       </div>
     </Portal>
   );

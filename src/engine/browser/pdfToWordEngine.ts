@@ -1312,7 +1312,7 @@ export async function pdfToWordEngineOp(
   const runVisualCheck = options.runVisualCheck ?? true;
 
   ctx?.onProgress?.(6, 'Analyzing PDF structure, fonts, images and layout...');
-  const { loadPdfJsDocument, renderPdfPageToCanvas, yieldToMainThread } = await import('./pdfjsHelper');
+  const { destroyPdfJsDocument, loadPdfJsDocument, renderPdfPageToCanvas, yieldToMainThread } = await import('./pdfjsHelper');
   const pdfDoc = await loadPdfJsDocument(file.bytes);
   const numPages = pdfDoc.numPages;
   const pages: ExtractedPdfPage[] = [];
@@ -1476,6 +1476,6 @@ export async function pdfToWordEngineOp(
       },
     };
   } finally {
-    await pdfDoc.cleanup();
+    await destroyPdfJsDocument(pdfDoc);
   }
 }

@@ -293,14 +293,10 @@ impl RingCloseMonitor {
                 .unwrap_or(false);
 
         if self.automatic_drag && !input.primary_button_down && !native_over_active {
+            if input.now_ms.saturating_sub(self.last_activity_at_ms) >= 300 {
+                return self.hide(RingHideReason::TouchpadIdle);
+            }
             return self.hide(RingHideReason::PrimaryButtonUp);
-        }
-        if self.automatic_drag
-            && !input.primary_button_down
-            && !native_over_active
-            && input.now_ms.saturating_sub(self.last_activity_at_ms) >= 300
-        {
-            return self.hide(RingHideReason::TouchpadIdle);
         }
         if let Some(first_event) = self.first_native_event_ms {
             let last_over = self.last_native_over_ms.unwrap_or(first_event);

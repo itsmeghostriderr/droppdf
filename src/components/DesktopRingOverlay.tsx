@@ -283,27 +283,39 @@ export function DesktopRingOverlay() {
   }, []);
 
   const handleMinimize = useCallback(() => {
-    if (!runningRef.current) return;
+    if (!isTauriRuntime() && !runningRef.current) return;
     minimizedRef.current = true;
     setMinimized(true);
     if (isTauriRuntime()) {
-      const win = getTauriWindow();
-      void win?.setSkipTaskbar?.(false)?.catch(() => {});
-      void win?.minimize?.()?.catch(() => {});
+      if (platform.minimizeOverlay) {
+        void platform.minimizeOverlay();
+      } else {
+        const win = getTauriWindow();
+        void (async () => {
+          await win?.setSkipTaskbar?.(false)?.catch(() => {});
+          await win?.minimize?.()?.catch(() => {});
+        })();
+      }
     }
-  }, [getTauriWindow]);
+  }, [getTauriWindow, platform]);
 
   const restoreOverlay = useCallback(() => {
     minimizedRef.current = false;
     setMinimized(false);
     if (isTauriRuntime()) {
-      const win = getTauriWindow();
-      void win?.setSkipTaskbar?.(true)?.catch(() => {});
-      void win?.unminimize?.()?.catch(() => {});
-      void win?.show?.()?.catch(() => {});
-      void win?.setFocus?.()?.catch(() => {});
+      if (platform.restoreOverlay) {
+        void platform.restoreOverlay();
+      } else {
+        const win = getTauriWindow();
+        void (async () => {
+          await win?.setSkipTaskbar?.(false)?.catch(() => {});
+          await win?.unminimize?.()?.catch(() => {});
+          await win?.show?.()?.catch(() => {});
+          await win?.setFocus?.()?.catch(() => {});
+        })();
+      }
     }
-  }, [getTauriWindow]);
+  }, [getTauriWindow, platform]);
 
   const showDoneNotification = useCallback(
     (fileName: string, savedPath: string) => {
@@ -493,9 +505,9 @@ export function DesktopRingOverlay() {
     };
   }, [popoverToolId, session.files, platform]);
 
-  // 60s popover inactivity & 4s result auto-hide (paused while hovered)
+  // 60s popover inactivity, 4s result auto-hide, & 6s non-popover error auto-hide (paused while hovered)
   useEffect(() => {
-    if (!popoverToolId && !toast) return;
+    if (!popoverToolId && !toast && !errorMsg) return;
     const id = window.setInterval(() => {
       const now = Date.now();
       if (popoverToolId && !running && now - lastActivityMsRef.current >= POPOVER_INACTIVITY_TIMEOUT_MS) {
@@ -506,9 +518,14 @@ export function DesktopRingOverlay() {
           closeAndReset('result-timeout');
         }
       }
+      if (errorMsg && !popoverToolId && !running && resultShownAtMsRef.current !== null) {
+        if (now - resultShownAtMsRef.current >= 6000) {
+          closeAndReset('error-timeout');
+        }
+      }
     }, 500);
     return () => window.clearInterval(id);
-  }, [popoverToolId, toast, running, resultHovered, closeAndReset]);
+  }, [popoverToolId, toast, errorMsg, running, resultHovered, closeAndReset]);
 
   const executeToolOnPaths = useCallback(
     async (toolId: RingToolKey, paths: string[], vals: RingPopoverValues) => {
@@ -542,6 +559,7 @@ export function DesktopRingOverlay() {
       setErrorMsg(null);
       setStatusMessage(ui('Running locally...'));
       await platform.setOverlayState?.('running', false).catch(() => {});
+      void platform.setTaskbarProgress?.('indeterminate');
 
       const optionNames = sanitizeOptionNamesForDiagnostics(
         buildMainWindowOptions(toolId, vals),
@@ -832,6 +850,9 @@ export function DesktopRingOverlay() {
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
         await platform.setOverlayState?.('result', false).catch(() => {});
+        void platform.setTaskbarProgress?.('none');
+        void platform.requestAttention?.(false);
+        void platform.notifyUser?.(`DropPDF — ${ui('Finished')}`, savedDisplayName);
         setPopoverToolId(null);
         resultShownAtMsRef.current = Date.now();
         setToast({
@@ -842,12 +863,15 @@ export function DesktopRingOverlay() {
       } catch (err) {
         const msg = formatFriendlyRingError(err);
         await platform.recordRingDropResult?.(toolId, `error: ${msg}`, optionNames);
+        void platform.setTaskbarProgress?.('error', 100);
+        void platform.notifyUser?.(`DropPDF — ${ui('Error')}`, msg);
         if (minimizedRef.current) {
           restoreOverlay();
         }
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
         await platform.setOverlayState?.('popover-open', false).catch(() => {});
+        resultShownAtMsRef.current = Date.now();
         setErrorMsg(msg);
       } finally {
         runningRef.current = false;
@@ -902,13 +926,13 @@ export function DesktopRingOverlay() {
         await platform.setOverlayState?.('popover-open', false).catch(() => {});
         const focused = await platform.setOverlayFocusable(true).catch(() => false);
         if (!focused) {
-          // Focus failed fallback: open in main app with file & options prefilled
-          await openInMainApp(toolId, targetPaths, nextVals);
-          return;
+          // Do not open the main window automatically; keep the ring popover visible or let user click "Open in app".
+          resultShownAtMsRef.current = Date.now();
+          setErrorMsg(ui('Could not focus the quick ring popover. Click Open in app or try again.'));
         }
         lastActivityMsRef.current = Date.now();
         setPopoverValues(nextVals);
-        setErrorMsg(null);
+        if (focused) setErrorMsg(null);
         setPopoverToolId(toolId);
         await platform.recordRingDropResult?.(toolId, 'opened-popover');
         return;
@@ -922,6 +946,8 @@ export function DesktopRingOverlay() {
   const executeToolRef = useRef(executeToolOnPaths);
   const activateSegmentRef = useRef(handleSegmentActivated);
   const popoverValuesRef = useRef(popoverValues);
+  const popoverToolIdRef = useRef(popoverToolId);
+  const toastRef = useRef(toast);
   useEffect(() => {
     executeToolRef.current = executeToolOnPaths;
   }, [executeToolOnPaths]);
@@ -931,6 +957,12 @@ export function DesktopRingOverlay() {
   useEffect(() => {
     popoverValuesRef.current = popoverValues;
   }, [popoverValues]);
+  useEffect(() => {
+    popoverToolIdRef.current = popoverToolId;
+  }, [popoverToolId]);
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
 
   // Subscribe ONCE to Tauri overlay events
   useEffect(() => {
@@ -977,7 +1009,7 @@ export function DesktopRingOverlay() {
     });
 
     const unlistenDrag = platform.listenOverlayDrag?.((ev) => {
-      if (popoverToolId || toast) return;
+      if (popoverToolIdRef.current || toastRef.current || runningRef.current) return;
       if (ev.type === 'enter' || ev.type === 'over') {
         if (droppingRef.current) return;
         if (ev.paths?.length) {
@@ -1194,6 +1226,12 @@ export function DesktopRingOverlay() {
           onActivity={() => {
             lastActivityMsRef.current = Date.now();
             platform.recordPopoverActivity?.();
+          }}
+          onNativeDragStart={() => {
+            void platform.startOverlayDrag?.();
+          }}
+          onNativeResize={(_width, height) => {
+            void platform.setOverlayPopupSize?.(360, height, popoverTitle);
           }}
         />
       )}

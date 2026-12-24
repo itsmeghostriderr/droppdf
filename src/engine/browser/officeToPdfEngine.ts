@@ -893,7 +893,7 @@ export async function officeToPdfEngineOp(
       ),
     );
 
-    const [{ default: html2canvas }, { canvasToBytes, loadPdfJsDocument, renderPdfPageToCanvas, yieldToMainThread }] = await Promise.all([
+    const [{ default: html2canvas }, { canvasToBytes, destroyPdfJsDocument, loadPdfJsDocument, renderPdfPageToCanvas, yieldToMainThread }] = await Promise.all([
       import('html2canvas'),
       import('./pdfjsHelper'),
     ]);
@@ -1020,7 +1020,7 @@ export async function officeToPdfEngineOp(
           }
           if (checkCount > 0) avgSimilarityPct = Math.round((sum / checkCount) * 10) / 10;
         } finally {
-          await outPdfJs.cleanup();
+          await destroyPdfJsDocument(outPdfJs);
         }
       } catch {
         // Never fail export due to visual diff helper

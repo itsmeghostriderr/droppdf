@@ -19,6 +19,7 @@ import type {
 import {
   canvasToBytes,
   decodeImageToCanvas,
+  destroyPdfJsDocument,
   extractPageTextItems,
   loadPdfJsDocument,
   renderPdfPageToCanvas,
@@ -76,7 +77,7 @@ export async function compressPdfOp(
     ctx?.onProgress?.(100, 'Done');
     return finalizeCompressedPdf(file, numPages, compressedBytes);
   } finally {
-    await pdfDoc.cleanup();
+    await destroyPdfJsDocument(pdfDoc);
   }
 }
 
@@ -119,7 +120,7 @@ export async function pdfToImagesOp(
       await yieldToMainThread();
     }
   } finally {
-    await pdfDoc.cleanup();
+    await destroyPdfJsDocument(pdfDoc);
   }
 
   checkAborted(ctx?.signal);
@@ -207,7 +208,7 @@ export async function extractTextOp(
       await yieldToMainThread();
     }
   } finally {
-    await pdfDoc.cleanup();
+    await destroyPdfJsDocument(pdfDoc);
   }
 
   const fullText = sections.join('\n\n').trim() || '(No selectable text found. Try running OCR on scanned PDFs.)';
@@ -454,7 +455,7 @@ export async function ocrOp(
           await yieldToMainThread();
         }
       } finally {
-        await pdfDoc.cleanup();
+        await destroyPdfJsDocument(pdfDoc);
       }
     } else {
       checkAborted(ctx?.signal);
@@ -605,7 +606,7 @@ export async function pdfToExcelOp(
       await yieldToMainThread();
     }
   } finally {
-    await pdfDoc.cleanup();
+    await destroyPdfJsDocument(pdfDoc);
   }
 
   if (!options.separateSheetsPerPage) {

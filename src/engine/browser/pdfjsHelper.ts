@@ -28,11 +28,30 @@ export async function loadPdfJsDocument(
   return task.promise;
 }
 
+export async function destroyPdfJsDocument(doc: pdfjsLib.PDFDocumentProxy | null | undefined): Promise<void> {
+  if (!doc) return;
+  try {
+    await doc.cleanup();
+  } catch {
+    // ignore cleanup failures during teardown
+  }
+  try {
+    const task = (doc as { loadingTask?: { destroy?: () => Promise<void> } }).loadingTask;
+    if (task && typeof task.destroy === 'function') {
+      await task.destroy();
+    }
+  } catch {
+    // ignore destroy failures during teardown
+  }
+}
+
 export async function getPdfPageCount(bytes: Uint8Array, password?: string): Promise<number> {
   const doc = await loadPdfJsDocument(bytes, password);
-  const count = doc.numPages;
-  await doc.cleanup();
-  return count;
+  try {
+    return doc.numPages;
+  } finally {
+    await destroyPdfJsDocument(doc);
+  }
 }
 
 export async function renderPdfPageToCanvas(
@@ -88,7 +107,7 @@ export async function renderPdfPageDataUrl(
       heightPt: baseVp.height,
     };
   } finally {
-    await doc.cleanup();
+    await destroyPdfJsDocument(doc);
   }
 }
 

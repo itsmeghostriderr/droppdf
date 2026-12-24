@@ -29,6 +29,7 @@ import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import { formatBytes, stripExtension } from '../utils/fileUtils';
 import type { DetectedFileType } from '../utils/base64Ops';
+import { isPdfOutput, PdfPreviewPane } from './PdfPreviewPane';
 
 const PREVIEW_CHAR_CAP = 25_000;
 
@@ -81,12 +82,14 @@ export function Base64Tool({
     let mime = '';
     if (mode === 'encode' && stagedFile) {
       mime = stagedFile.mimeType || '';
-      if (mime.startsWith('image/') || mime === 'application/pdf') {
+      if (mime.startsWith('image/') || isPdfOutput(stagedFile)) {
+        mime = isPdfOutput(stagedFile) ? 'application/pdf' : mime;
         blob = new Blob([new Uint8Array(stagedFile.bytes)], { type: mime });
       }
     } else if (mode === 'decode' && decodedBytes && detected) {
       mime = detected.mimeType;
-      if (mime.startsWith('image/') || mime === 'application/pdf') {
+      if (mime.startsWith('image/') || isPdfOutput({ name: outputName, mimeType: mime, bytes: decodedBytes })) {
+        mime = isPdfOutput({ name: outputName, mimeType: mime, bytes: decodedBytes }) ? 'application/pdf' : mime;
         blob = new Blob([new Uint8Array(decodedBytes)], { type: mime });
       }
     }
@@ -98,8 +101,10 @@ export function Base64Tool({
     const url = URL.createObjectURL(blob);
     setPreviewUrl(url);
     setPreviewMime(mime);
-    return () => URL.revokeObjectURL(url);
-  }, [mode, stagedFile, decodedBytes, detected]);
+    return () => {
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+    };
+  }, [mode, stagedFile, decodedBytes, detected, outputName]);
 
   useEffect(() => {
     return () => {
@@ -638,10 +643,11 @@ export function Base64Tool({
             {t.previewLabel}
           </span>
           {previewMime === 'application/pdf' ? (
-            <iframe
-              src={previewUrl}
-              title={tc.preview}
-              className="w-full h-72 rounded-lg border border-[var(--color-border)] bg-white"
+            <PdfPreviewPane
+              bytes={mode === 'encode' && stagedFile ? stagedFile.bytes : decodedBytes || new Uint8Array()}
+              fileName={mode === 'encode' && stagedFile ? stagedFile.name : outputName}
+              objectUrl={previewUrl}
+              heightClass="h-80"
             />
           ) : (
             <div className="checkerboard-bg rounded-lg p-2 flex justify-center">

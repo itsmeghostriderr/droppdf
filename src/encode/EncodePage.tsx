@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LanguageSelectorModal } from '../components/LanguageSelectorModal';
+import { PdfPreviewPane, isPdfOutput } from '../components/PdfPreviewPane';
 import { checkFileLimits, formatFriendlyWorkerError } from '../config/fileLimits';
 import { getEncodeRouteBySlug, PAGE_ROUTES, resolveLegacyEncodeHashRedirect } from '../config/routes';
 import { encodeUrl } from '../config/site';
@@ -1701,8 +1702,19 @@ export function EncodePage({
                     {binaryOutput.objectUrl && binaryOutput.mimeType.startsWith('image/') && (
                       <img src={binaryOutput.objectUrl} alt={tx('Decoded preview')} className="max-h-72 rounded-lg border border-[var(--color-border)] object-contain bg-white/80" />
                     )}
-                    {binaryOutput.objectUrl && binaryOutput.mimeType === 'application/pdf' && (
-                      <iframe src={binaryOutput.objectUrl} title={tx('PDF preview')} className="w-full h-96 rounded-lg border border-[var(--color-border)] bg-white" />
+                    {binaryOutput.objectUrl && isPdfOutput({ name: binaryOutput.filename, mimeType: binaryOutput.mimeType, bytes: binaryOutput.bytes }) && (
+                      <PdfPreviewPane
+                        bytes={binaryOutput.bytes}
+                        fileName={binaryOutput.filename}
+                        objectUrl={binaryOutput.objectUrl}
+                        heightClass="h-96"
+                        onDownload={() =>
+                          saveAs(
+                            new Blob([new Uint8Array(binaryOutput.bytes)], { type: binaryOutput.mimeType }),
+                            binaryOutput.filename,
+                          )
+                        }
+                      />
                     )}
                     {binaryOutput.objectUrl && binaryOutput.mimeType.startsWith('audio/') && (
                       <audio controls src={binaryOutput.objectUrl} className="w-full" />

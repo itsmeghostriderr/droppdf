@@ -22,12 +22,12 @@ pub fn set_linux_context_menu(enabled: bool, exe_path: &str) -> Result<(), Strin
     if enabled {
         fs::create_dir_all(&apps_dir).map_err(|e| e.to_string())?;
         let desktop_content = format!(
-            "[Desktop Entry]\nType=Application\nName=DropPDF\nComment=100% Offline PDF & Image Toolkit\nExec=\"{exe_path}\" %F\nTerminal=false\nCategories=Office;Utility;\nMimeType=application/pdf;image/png;image/jpeg;image/webp;\n"
+            "[Desktop Entry]\nType=Application\nName=DropPDF\nComment=100% Offline PDF & Image Toolkit\nExec=\"{exe_path}\" %F\nIcon=droppdf\nStartupWMClass=droppdf\nTerminal=false\nCategories=Office;Utility;\nMimeType=application/pdf;image/png;image/jpeg;image/webp;\n"
         );
         fs::write(&desktop_file, desktop_content).map_err(|e| e.to_string())?;
 
         fs::create_dir_all(&nautilus_dir).map_err(|e| e.to_string())?;
-        let script_content = format!("#!/bin/sh\nexec \"{exe_path}\" $NAUTILUS_SCRIPT_SELECTED_FILE_PATHS\n");
+        let script_content = format!("#!/bin/sh\nIFS='\n'\nexec \"{exe_path}\" $NAUTILUS_SCRIPT_SELECTED_FILE_PATHS\n");
         fs::write(&nautilus_script, script_content).map_err(|e| e.to_string())?;
         let mut perms = fs::metadata(&nautilus_script).map_err(|e| e.to_string())?.permissions();
         perms.set_mode(0o755);

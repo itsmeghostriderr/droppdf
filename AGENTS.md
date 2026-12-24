@@ -1,7 +1,7 @@
 # Repository Rules
 
 ## Summary
-DropPDF (`v0.1.9`) is a 100% offline, local-first PDF, image, and Base64/Encode toolkit for the browser (PWA) and desktop (Tauri v2 for Windows & Linux). All file processing runs client-side in Web Workers / WASM with zero file uploads.
+DropPDF (`v0.1.10`) is a 100% offline, local-first PDF, image, and Base64/Encode toolkit for the browser (PWA) and desktop (Tauri v2 for Windows & Linux). All file processing runs client-side in Web Workers / WASM with zero file uploads.
 
 ## Stack
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS 4, Zustand, `vite-plugin-pwa`

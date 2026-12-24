@@ -80,6 +80,8 @@ export interface RingPopoverProps {
   onMinimize?: () => void;
   onRestore?: () => void;
   onActivity: () => void;
+  onNativeDragStart?: () => void;
+  onNativeResize?: (width: number, height: number) => void;
 }
 
 function fileNameOf(p: string): string {
@@ -104,6 +106,8 @@ export function RingPopover({
   onMinimize,
   onRestore,
   onActivity,
+  onNativeDragStart,
+  onNativeResize,
 }: RingPopoverProps) {
   const language = useAppStore((state) => state.language);
   const ui = (text: string) => getUiText(language, text);
@@ -296,13 +300,15 @@ export function RingPopover({
       onClose={onClose}
       closeDisabled={running}
       minimizeLabel={ui('Minimize')}
-      onMinimize={running && onMinimize ? onMinimize : undefined}
+      onMinimize={onMinimize && (isTauriRuntime() || running) ? onMinimize : undefined}
       onKeyDown={handleKeyDown}
       onMouseMove={onActivity}
       panelClassName="w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]"
       contentClassName="min-h-0 flex-1 overflow-y-auto space-y-3"
       backdropClassName={isTauriRuntime() ? 'bg-transparent' : 'bg-black/25'}
       nativeWindowDrag={isTauriRuntime()}
+      onNativeDragStart={isTauriRuntime() ? onNativeDragStart : undefined}
+      onNativeResize={isTauriRuntime() ? onNativeResize : undefined}
     >
       {/* Protect PDF */}
       {toolId === 'protect' && (

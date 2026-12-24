@@ -33,6 +33,7 @@ export interface OpenToolWithFilesPayload {
 }
 
 export type OverlayStateKind = 'ring-visible' | 'popover-open' | 'running' | 'result';
+export type TaskbarProgressStatus = 'none' | 'normal' | 'indeterminate' | 'error' | 'paused';
 
 export interface PlatformBridge {
   readonly isDesktop: boolean;
@@ -64,6 +65,13 @@ export interface PlatformBridge {
   setOverlayFocusable(focusable: boolean): Promise<boolean>;
   setOverlayDropping?(dropping: boolean): Promise<void>;
   setOverlayState?(state: OverlayStateKind, resultHovered?: boolean): Promise<void>;
+  setOverlayPopupSize?(width: number, height: number, title?: string): Promise<void>;
+  startOverlayDrag?(): Promise<void>;
+  minimizeOverlay?(): Promise<void>;
+  restoreOverlay?(): Promise<void>;
+  setTaskbarProgress?(status: TaskbarProgressStatus, progress?: number): Promise<void>;
+  requestAttention?(critical?: boolean): Promise<void>;
+  notifyUser?(title: string, body: string): Promise<void>;
   recordPopoverActivity?(): Promise<void>;
   recordRingHighlight?(segment: string | null): Promise<void>;
   recordRingDropResult?(tool: string | null, result: string, optionNames?: string[]): Promise<void>;
@@ -84,6 +92,7 @@ export interface PlatformBridge {
   listenRingSettingsChanged?(handler: (settings: RingSettings) => void): () => void;
   listenOverlayShow?(handler: (payload: RingOverlayShowPayload) => void): () => void;
   listenOverlayDrag?(handler: (payload: OverlayDragPayload) => void): () => void;
+  listenMainDrag?(handler: (payload: OverlayDragPayload) => void): () => void;
   listenOverlayHide?(handler: (reason: string) => void): () => void;
   listenMainOpenRequest?(
     handler: (payload: {

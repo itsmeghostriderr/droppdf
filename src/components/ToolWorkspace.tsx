@@ -268,21 +268,28 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
 
     let cancelled = false;
     const platform = getPlatform();
-    Promise.all(
-      preload.map(async (wf) => {
-        const res = await workFileToEngineInput(wf, platform);
-        if (res.missing && !cancelled) {
-          wsMarkFileMissing(wf.id, true);
+    (async () => {
+      const valid: EngineFileInput[] = [];
+      for (let i = 0; i < preload.length; i += 2) {
+        if (cancelled) return;
+        const batch = preload.slice(i, i + 2);
+        const loaded = await Promise.all(
+          batch.map(async (wf) => {
+            const res = await workFileToEngineInput(wf, platform);
+            if (res.missing && !cancelled) {
+              wsMarkFileMissing(wf.id, true);
+            }
+            return res.input;
+          }),
+        );
+        for (const item of loaded) {
+          if (item) valid.push(item);
         }
-        return res.input;
-      }),
-    ).then((loaded) => {
-      if (cancelled) return;
-      const valid = loaded.filter((x): x is EngineFileInput => x !== null);
-      if (valid.length > 0) {
+      }
+      if (!cancelled && valid.length > 0) {
         setStagedFiles(isMultiList ? valid : [valid[0]]);
       }
-    });
+    })();
 
     return () => {
       cancelled = true;
@@ -355,29 +362,34 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       .map((f, idx) => ({ f, idx }))
       .filter(({ f }) => f.mimeType.startsWith('image/'));
     if (imageEntries.length > 0) {
-      Promise.all(
-        imageEntries.map(
-          ({ f, idx }) =>
-            new Promise<void>((resolve) => {
-              const url = URL.createObjectURL(
-                new Blob([new Uint8Array(f.bytes)], { type: f.mimeType }),
-              );
-              const img = new Image();
-              img.onload = () => {
-                nextDims[idx] = { width: img.naturalWidth, height: img.naturalHeight };
-                URL.revokeObjectURL(url);
-                resolve();
-              };
-              img.onerror = () => {
-                URL.revokeObjectURL(url);
-                resolve();
-              };
-              img.src = url;
-            }),
-        ),
-      ).then(() => {
+      (async () => {
+        for (let i = 0; i < imageEntries.length; i += 2) {
+          if (cancelled) return;
+          const batch = imageEntries.slice(i, i + 2);
+          await Promise.all(
+            batch.map(
+              ({ f, idx }) =>
+                new Promise<void>((resolve) => {
+                  const url = URL.createObjectURL(
+                    new Blob([new Uint8Array(f.bytes)], { type: f.mimeType }),
+                  );
+                  const img = new Image();
+                  img.onload = () => {
+                    nextDims[idx] = { width: img.naturalWidth, height: img.naturalHeight };
+                    URL.revokeObjectURL(url);
+                    resolve();
+                  };
+                  img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    resolve();
+                  };
+                  img.src = url;
+                }),
+            ),
+          );
+        }
         if (!cancelled) setStagedImageDims(nextDims);
-      });
+      })();
     } else {
       setStagedImageDims({});
     }
@@ -874,7 +886,15 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
     setLatestResult(null);
     const controller = new AbortController();
     abortRef.current = controller;
+    const platform = getPlatform();
     setJob({ running: true, percent: 2, message: t.processing, toolId: tool.id });
+    void platform.setTaskbarProgress?.('normal', 2);
+
+    const reportProgress = (percent: number, message = t.processing) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      setJob({ percent: clamped, message });
+      void platform.setTaskbarProgress?.('normal', clamped);
+    };
 
     try {
       const engine = getPdfEngine();
@@ -883,8 +903,7 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       if (tool.id === 'merge') {
         finalResult = await engine.merge(stagedFiles, {}, {
           signal: controller.signal,
-          onProgress: (percent) =>
-            setJob({ percent, message: t.processing }),
+          onProgress: (percent) => reportProgress(percent),
         });
       } else if (tool.id === 'imagesToPdf') {
         finalResult = await engine.imagesToPdf(
@@ -892,15 +911,13 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
           { pageSize: imgPageSize, orientation: imgOrientation, marginPt: imgMargin },
           {
             signal: controller.signal,
-            onProgress: (percent) =>
-              setJob({ percent, message: t.processing }),
+            onProgress: (percent) => reportProgress(percent),
           },
         );
       } else if (stagedFiles.length === 1) {
         finalResult = await runSingleFile(stagedFiles[0], {
           signal: controller.signal,
-          onProgress: (percent) =>
-            setJob({ percent, message: t.processing }),
+          onProgress: (percent) => reportProgress(percent),
         });
       } else {
         // Batch execution across multiple files
@@ -915,13 +932,13 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
             signal: controller.signal,
             onProgress: (percent) => {
               const overall = Math.round(((i + percent / 100) / stagedFiles.length) * 100);
-              setJob({
-                percent: overall,
-                message: copy.fileProgress
+              reportProgress(
+                overall,
+                copy.fileProgress
                   .replace('{index}', String(i + 1))
                   .replace('{total}', String(stagedFiles.length))
                   .replace('{status}', t.processing),
-              });
+              );
             },
           });
           allFiles.push(...res.files);
@@ -948,21 +965,36 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
         result: finalResult,
       });
 
+      void platform.setTaskbarProgress?.('none');
+      void platform.requestAttention?.(false);
+      void platform.notifyUser?.(
+        `DropPDF — ${toolTitle}`,
+        finalResult.summary || `${finalResult.files.length} file(s) ready.`,
+      );
+
       if (autoUseResultAsCurrent && finalResult.files.length > 0) {
         wsUseResultAsCurrent(finalResult.files[0]);
         setContinuedFileName(finalResult.files[0].name);
       }
 
       if (autoDownload && finalResult.files.length === 1) {
-        await getPlatform().saveFile(finalResult.files[0]);
+        await platform.saveFile(finalResult.files[0]);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setError(copy.cancelledNoFiles);
-      } else if (isOutOfMemoryError(err)) {
-        setError(t.fileLimits.oomFallback);
+        void platform.setTaskbarProgress?.('none');
       } else {
-        setError(formatComponentWorkerError(language, err));
+        const errMsg = isOutOfMemoryError(err)
+          ? t.fileLimits.oomFallback
+          : formatComponentWorkerError(language, err);
+        setError(errMsg);
+        void platform.setTaskbarProgress?.('error', 100);
+        void platform.requestAttention?.(true);
+        void platform.notifyUser?.(`DropPDF — ${toolTitle}`, errMsg);
+        window.setTimeout(() => {
+          void platform.setTaskbarProgress?.('none');
+        }, 4500);
       }
     } finally {
       runLockRef.current = false;

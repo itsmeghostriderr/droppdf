@@ -1,6 +1,6 @@
 [package]
 name = "droppdf"
-version = "0.1.9"
+version = "0.1.10"
 description = "DropPDF — 100% Offline Local PDF & Image Toolkit"
 authors = ["DropPDF Contributors"]
 edition = "2021"

@@ -3,9 +3,9 @@
 **Drop it. Don't upload it.**  
 100% offline, local-first PDF, image, and Base64/Encode toolkit for Windows, Linux, and the browser.
 
-Files never leave your device. Every operation runs locally inside Web Workers and bundled WebAssembly (`pdf-lib`, `pdfjs-dist`, `qpdf-wasm`, Tesseract OCR with `eng`/`hin`/`guj` packs, and on-device ONNX background removal) or via the Tauri v2 desktop wrapper.
+Files never leave your device. Every operation runs locally inside Web Workers and bundled WebAssembly (`pdf-lib`, `pdfjs-dist`, `qpdf-wasm`, Tesseract OCR with 8 local language/orientation packs, and on-device ONNX background removal) or via the Tauri v2 desktop wrapper.
 
-- **Current repo version**: `0.1.9`
+- **Current repo version**: `0.1.10`
 - **Latest published release**: `v0.1.7`
 
 ---
@@ -28,15 +28,16 @@ Files never leave your device. Every operation runs locally inside Web Workers a
 ## Languages & OCR
 
 - **6 Interface Languages** (`src/i18n/languages.ts`): English (`en`), Hindi (`hi`), Chinese Simplified (`zh` / `zh-Hans`), Spanish (`es`), French (`fr`), and Arabic (`ar`, with full **RTL** layout).
-- **OCR Languages** (`public/tesseract/lang/`): English (`eng`), Hindi (`hin`), and Gujarati (`guj`). *Gujarati is an OCR recognition language only — not an interface language.*
+- **OCR Packs** (`public/tesseract/lang/`): English (`eng`), Hindi (`hin`), Gujarati (`guj`), Arabic (`ara`), Chinese Simplified (`chi_sim`), French (`fra`), Spanish (`spa`), and orientation/script detection (`osd`). *Gujarati is an OCR recognition language only — not an interface language.*
 
 ---
 
 ## Platforms (Web & Desktop)
 
 - **Browser / PWA**: Works on modern desktop and mobile browsers, installable as an offline PWA.
-- **Windows (Tauri v2)**: NSIS installer (`DropPDF-Setup.exe`) and MSI (`DropPDF-Setup.msi`), explorer drag ring, tray icon, context menu, and optional autostart.
-- **Linux (Tauri v2)**: `DropPDF.AppImage` and `DropPDF.deb` (`libwebkit2gtk-4.1-0`, `libgtk-3-0`).
+- **Windows (Tauri v2)**: NSIS installer (`DropPDF-Setup.exe`) and MSI (`DropPDF-Setup.msi`), explorer drag ring, tray icon, taskbar progress/attention hooks, native file drag-and-drop, context menu, and optional autostart.
+- **Linux (Tauri v2)**: `DropPDF.AppImage` and `DropPDF.deb` (`libwebkit2gtk-4.1-0`, `libgtk-3-0`), desktop entry `Icon`/`StartupWMClass`, X11/Wayland/Flatpak/Snap diagnostics, and `notify-send` notifications.
+- *Desktop runtime note*: `v0.1.10` updates taskbar visibility/progress, main-window drag-and-drop, drop ring lifecycle, Windows hook overhead, PDF.js canvas previews (`PdfPreviewPane`), and Tauri CSP; Windows/Linux native builds and runtime verification are still required on target OS machines.
 
 ---
 
@@ -83,8 +84,8 @@ For Tauri desktop compilation and manual offline checklists (including `/selftes
 ## Deploy & Release
 
 ### Hosting the Website
-- **Cloudflare Workers + Static Assets** (`wrangler.jsonc`, `worker/index.ts`):
-  - Serves `dist/` with `404-page` handling and runs `worker/index.ts` for `/api/*`.
+- **Cloudflare Workers + Static Assets** (`wrangler.jsonc`, `worker/index.ts`) and **Cloudflare Pages Functions** (`functions/api/settings.ts`):
+  - Serves `dist/` with `404-page` handling and handles signed settings cookies on `/api/*`.
   - Every file in the repo and `dist/` must be **24 MiB (25,165,824 bytes) or smaller** (enforced by `npm run check:dist`).
 - **Vercel** (`vercel.json`):
   - Build command: `npm run build`, output directory: `dist`.
@@ -95,7 +96,7 @@ For Tauri desktop compilation and manual offline checklists (including `/selftes
 2. In GitHub: **Repo Settings → Actions → General → Workflow permissions → Read and write**.
 3. Create and push a release tag (e.g. for the next release after `v0.1.7`):
    ```bash
-   git tag v0.1.9 && git push origin v0.1.9
+   git tag v0.1.10 && git push origin v0.1.10
    ```
 4. The **Release Desktop Installers** GitHub Actions workflow builds and publishes `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 

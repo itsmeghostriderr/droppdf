@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v0.1.9)'
+        description: 'Release tag name (e.g. v0.1.10)'
         required: false
-        default: 'v0.1.9'
+        default: 'v0.1.10'
 
 permissions:
   contents: write
@@ -35,7 +35,7 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
           else
-            echo "RELEASE_TAG=${{ inputs.tag || 'v0.1.9' }}" >> "$GITHUB_ENV"
+            echo "RELEASE_TAG=${{ inputs.tag || 'v0.1.10' }}" >> "$GITHUB_ENV"
           fi
 
       - name: Setup Node 22

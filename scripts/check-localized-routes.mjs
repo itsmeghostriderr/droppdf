@@ -84,8 +84,8 @@ try {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        tag_name: 'v0.1.9',
-        name: 'DropPDF v0.1.9',
+        tag_name: 'v0.1.10',
+        name: 'DropPDF v0.1.10',
         published_at: new Date().toISOString(),
         assets: [],
       }),

@@ -14,7 +14,7 @@ mod imp {
     use crate::os::settings_store::DesktopRingSettings;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::{self, Receiver, Sender};
+    use std::sync::mpsc::{self, Receiver, SyncSender};
     use std::sync::{Arc, Mutex, OnceLock};
     use std::time::Duration;
     use tauri::{AppHandle, Manager};
@@ -24,12 +24,15 @@ mod imp {
         CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, CLSCTX_ALL,
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
     };
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+    };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_MENU, VK_RBUTTON, VK_SHIFT,
     };
     use windows::Win32::UI::Shell::{
-        FolderItems, IShellFolderViewDual, IShellWindows, IWebBrowser2, ShellWindows,
-        CSIDL_DESKTOP, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+        FolderItems, IShellFolderViewDual, IShellWindows, IWebBrowser2, IsUserAnAdmin,
+        ShellWindows, CSIDL_DESKTOP, SWC_DESKTOP, SWFO_NEEDDISPATCH,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetAncestor, GetClassNameW, GetCursorPos,
@@ -45,7 +48,9 @@ mod imp {
         PrimaryButtonUp { x: i32, y: i32 },
     }
 
-    static HOOK_SENDER: OnceLock<Mutex<Option<Sender<RawMouseEvent>>>> = OnceLock::new();
+    static HOOK_SENDER: OnceLock<Mutex<Option<SyncSender<RawMouseEvent>>>> = OnceLock::new();
+    static BUTTONS_SWAPPED: AtomicBool = AtomicBool::new(false);
+    static DRAG_BUTTON_DOWN: AtomicBool = AtomicBool::new(false);
 
     unsafe extern "system" fn low_level_mouse_proc(
         n_code: i32,
@@ -53,29 +58,48 @@ mod imp {
         l_param: LPARAM,
     ) -> LRESULT {
         if n_code >= 0 && l_param.0 != 0 {
-            let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
-            let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-            let ev = match w_param.0 as u32 {
-                WM_LBUTTONDOWN if !swapped => Some(RawMouseEvent::PrimaryButtonDown {
-                    x: info.pt.x,
-                    y: info.pt.y,
-                }),
-                WM_RBUTTONDOWN if swapped => Some(RawMouseEvent::PrimaryButtonDown {
-                    x: info.pt.x,
-                    y: info.pt.y,
-                }),
-                WM_MOUSEMOVE => Some(RawMouseEvent::MouseMove {
-                    x: info.pt.x,
-                    y: info.pt.y,
-                }),
-                WM_LBUTTONUP if !swapped => Some(RawMouseEvent::PrimaryButtonUp {
-                    x: info.pt.x,
-                    y: info.pt.y,
-                }),
-                WM_RBUTTONUP if swapped => Some(RawMouseEvent::PrimaryButtonUp {
-                    x: info.pt.x,
-                    y: info.pt.y,
-                }),
+            let msg = w_param.0 as u32;
+            let swapped = BUTTONS_SWAPPED.load(Ordering::Relaxed);
+            let ev = match msg {
+                WM_LBUTTONDOWN if !swapped => {
+                    DRAG_BUTTON_DOWN.store(true, Ordering::Relaxed);
+                    let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+                    Some(RawMouseEvent::PrimaryButtonDown {
+                        x: info.pt.x,
+                        y: info.pt.y,
+                    })
+                }
+                WM_RBUTTONDOWN if swapped => {
+                    DRAG_BUTTON_DOWN.store(true, Ordering::Relaxed);
+                    let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+                    Some(RawMouseEvent::PrimaryButtonDown {
+                        x: info.pt.x,
+                        y: info.pt.y,
+                    })
+                }
+                WM_MOUSEMOVE if DRAG_BUTTON_DOWN.load(Ordering::Relaxed) => {
+                    let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+                    Some(RawMouseEvent::MouseMove {
+                        x: info.pt.x,
+                        y: info.pt.y,
+                    })
+                }
+                WM_LBUTTONUP if !swapped => {
+                    DRAG_BUTTON_DOWN.store(false, Ordering::Relaxed);
+                    let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+                    Some(RawMouseEvent::PrimaryButtonUp {
+                        x: info.pt.x,
+                        y: info.pt.y,
+                    })
+                }
+                WM_RBUTTONUP if swapped => {
+                    DRAG_BUTTON_DOWN.store(false, Ordering::Relaxed);
+                    let info = *(l_param.0 as *const MSLLHOOKSTRUCT);
+                    Some(RawMouseEvent::PrimaryButtonUp {
+                        x: info.pt.x,
+                        y: info.pt.y,
+                    })
+                }
                 _ => None,
             };
 
@@ -83,7 +107,7 @@ mod imp {
                 if let Some(lock) = HOOK_SENDER.get() {
                     if let Ok(guard) = lock.try_lock() {
                         if let Some(tx) = guard.as_ref() {
-                            let _ = tx.send(event);
+                            let _ = tx.try_send(event);
                         }
                     }
                 }
@@ -310,7 +334,11 @@ mod imp {
         settings_state: Arc<Mutex<DesktopRingSettings>>,
         diagnostics: SharedDiagnostics,
     ) {
-        let (tx, rx): (Sender<RawMouseEvent>, Receiver<RawMouseEvent>) = mpsc::channel();
+        let (tx, rx): (SyncSender<RawMouseEvent>, Receiver<RawMouseEvent>) =
+            mpsc::sync_channel(32);
+        unsafe {
+            BUTTONS_SWAPPED.store(GetSystemMetrics(SM_SWAPBUTTON) != 0, Ordering::Relaxed);
+        }
         let lock = HOOK_SENDER.get_or_init(|| Mutex::new(None));
         if let Ok(mut guard) = lock.lock() {
             *guard = Some(tx);
@@ -333,7 +361,13 @@ mod imp {
                 match hook {
                     Ok(h_hook) if !h_hook.is_invalid() => {
                         hook_flag_clone.store(true, Ordering::SeqCst);
-                        diag_hook.set_watcher_status(true, true, "windows", None, None);
+                        let is_admin = IsUserAnAdmin().as_bool();
+                        let admin_note = if is_admin {
+                            Some("DropPDF is running as administrator. Windows UIPI blocks drag-and-drop from standard (non-admin) File Explorer windows into elevated apps. Run DropPDF normally without administrator privileges.".to_string())
+                        } else {
+                            None
+                        };
+                        diag_hook.set_watcher_status(true, true, "windows", admin_note, None);
                         let mut msg = MSG::default();
                         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                             let _ = TranslateMessage(&msg);
@@ -368,6 +402,7 @@ mod imp {
             .name("droppdf-drag-worker".to_string())
             .spawn(move || {
                 unsafe {
+                    let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
                     let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
                 }
 
@@ -390,6 +425,12 @@ mod imp {
                     match rx.recv_timeout(Duration::from_millis(if visible { 25 } else { 200 })) {
                         Ok(ev) => match ev {
                             RawMouseEvent::PrimaryButtonDown { x, y } => {
+                                unsafe {
+                                    BUTTONS_SWAPPED.store(
+                                        GetSystemMetrics(SM_SWAPBUTTON) != 0,
+                                        Ordering::Relaxed,
+                                    );
+                                }
                                 last_cursor = (x, y);
                                 active_target = detect_explorer_or_desktop_at(x, y);
                                 if active_target.is_some() {

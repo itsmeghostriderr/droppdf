@@ -9,7 +9,7 @@ import {
 import { matchesHotkey } from '../config/hotkeys';
 import { APP_VERSION } from '../config/releases';
 import type { OutputFile } from '../engine/types';
-import type { OverlayStateKind, PlatformBridge } from './types';
+import type { OverlayStateKind, PlatformBridge, TaskbarProgressStatus } from './types';
 
 export class BrowserPlatformBridge implements PlatformBridge {
   readonly isDesktop = false;
@@ -17,6 +17,7 @@ export class BrowserPlatformBridge implements PlatformBridge {
   private lastPopoverState: string | null = null;
   private lastOptionNames: string[] = [];
   private lastOpenInApp: string | null = null;
+  private baseDocumentTitle: string | null = null;
 
   async saveFile(file: OutputFile): Promise<void> {
     const blob = new Blob([new Uint8Array(file.bytes)], { type: file.mimeType });
@@ -123,6 +124,40 @@ export class BrowserPlatformBridge implements PlatformBridge {
 
   async setOverlayState(state: OverlayStateKind): Promise<void> {
     this.lastPopoverState = state;
+  }
+
+  async setTaskbarProgress(status: TaskbarProgressStatus, progress?: number): Promise<void> {
+    if (typeof document === 'undefined') return;
+    if (this.baseDocumentTitle === null && !/^(?:\(\d+%\)|\[!\])\s+/.test(document.title)) {
+      this.baseDocumentTitle = document.title;
+    }
+    const base = this.baseDocumentTitle || 'DropPDF';
+    if (status === 'normal' && typeof progress === 'number') {
+      document.title = `(${Math.max(0, Math.min(100, Math.round(progress)))}%) ${base}`;
+    } else if (status === 'indeterminate') {
+      document.title = `(...) ${base}`;
+    } else if (status === 'error') {
+      document.title = `[!] ${base}`;
+    } else {
+      document.title = base;
+      this.baseDocumentTitle = null;
+    }
+  }
+
+  async requestAttention(): Promise<void> {
+    // Browsers do not allow programmatic OS taskbar flashing from regular web pages.
+  }
+
+  async notifyUser(title: string, body: string): Promise<void> {
+    if (typeof Notification === 'undefined') return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') return;
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore restricted Notification errors
+      }
+    }
   }
 
   async recordPopoverActivity(): Promise<void> {

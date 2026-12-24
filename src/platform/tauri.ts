@@ -18,6 +18,7 @@ import type {
   OverlayStateKind,
   PlatformBridge,
   RingOverlayShowPayload,
+  TaskbarProgressStatus,
 } from './types';
 
 interface TauriEventApi {
@@ -237,6 +238,48 @@ export class TauriPlatformBridge implements PlatformBridge {
     await invokeTauri<void>('platform_set_overlay_state', { state, resultHovered }).catch(() => {});
   }
 
+  async setOverlayPopupSize(width: number, height: number, title?: string): Promise<void> {
+    await invokeTauri<void>('platform_set_overlay_popup_size', {
+      width,
+      height,
+      title: title ?? null,
+    }).catch(() => {});
+  }
+
+  async startOverlayDrag(): Promise<void> {
+    await invokeTauri<void>('platform_start_overlay_drag').catch(() => {});
+  }
+
+  async minimizeOverlay(): Promise<void> {
+    await invokeTauri<void>('platform_minimize_overlay').catch(() => {});
+  }
+
+  async restoreOverlay(): Promise<void> {
+    await invokeTauri<void>('platform_restore_overlay').catch(() => {});
+  }
+
+  async setTaskbarProgress(status: TaskbarProgressStatus, progress?: number): Promise<void> {
+    await invokeTauri<void>('platform_set_taskbar_progress', {
+      status,
+      progress: typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : null,
+    }).catch(() => {});
+  }
+
+  async requestAttention(critical = false): Promise<void> {
+    await invokeTauri<void>('platform_request_attention', { critical }).catch(() => {});
+  }
+
+  async notifyUser(title: string, body: string): Promise<void> {
+    const sent = await invokeTauri<boolean>('platform_notify', { title, body }).catch(() => false);
+    if (!sent && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore restricted WebView notification errors
+      }
+    }
+  }
+
   async recordPopoverActivity(): Promise<void> {
     await invokeTauri<void>('platform_record_popover_activity').catch(() => {});
   }
@@ -346,6 +389,10 @@ export class TauriPlatformBridge implements PlatformBridge {
 
   listenOverlayDrag(handler: (payload: OverlayDragPayload) => void): () => void {
     return listenTauriEvent<OverlayDragPayload>('droppdf://overlay-drag-event', handler);
+  }
+
+  listenMainDrag(handler: (payload: OverlayDragPayload) => void): () => void {
+    return listenTauriEvent<OverlayDragPayload>('droppdf://main-drag-event', handler);
   }
 
   listenOverlayHide(handler: (reason: string) => void): () => void {

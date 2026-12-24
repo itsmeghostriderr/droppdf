@@ -3,10 +3,11 @@ mod sidecars;
 
 use os::diagnostics::{DiagnosticsSnapshot, SharedDiagnostics};
 use os::overlay_window::{
-    create_overlay_window_once, get_overlay_extra_diagnostics, hide_ring,
+    create_overlay_window_once, get_overlay_extra_diagnostics, hide_ring, minimize_overlay,
     record_overlay_open_in_app, record_overlay_tool_option_names, record_popover_activity,
-    set_overlay_dropping, set_overlay_focusable, set_overlay_state, show_ring_at,
-    OverlayExtraDiagnostics, OverlayRuntimeFlags,
+    restore_overlay, set_overlay_dropping, set_overlay_focusable, set_overlay_popup_size,
+    set_overlay_state, show_ring_at, start_overlay_drag, OverlayExtraDiagnostics,
+    OverlayRuntimeFlags,
 };
 use os::ring_state::{classify_selection, FileGroup, RingHideReason};
 use os::settings_store::{load_settings, save_settings, DesktopRingSettings};
@@ -19,7 +20,10 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::window::{ProgressBarState, ProgressBarStatus};
+use tauri::{
+    AppHandle, DragDropEvent, Emitter, Manager, RunEvent, State, UserAttentionType, WindowEvent,
+};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -85,6 +89,16 @@ struct OpenToolWithFilesEventPayload {
     tool_id: String,
     paths: Vec<String>,
     options: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MainDragEventPayload {
+    #[serde(rename = "type")]
+    kind: String,
+    paths: Vec<String>,
+    x: f64,
+    y: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -240,6 +254,7 @@ fn show_main_window_with_request(
     options: Option<Value>,
 ) {
     if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_skip_taskbar(false);
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
@@ -321,42 +336,80 @@ fn platform_get_launch_request(state: State<'_, LaunchRequestState>) -> LaunchRe
     state.0.lock().map(|g| g.clone()).unwrap_or_default()
 }
 
-#[tauri::command]
-fn platform_read_file_path(path: String) -> Result<TauriFileDto, String> {
-    let p = PathBuf::from(&path);
-    let bytes = fs::read(&p).map_err(|e| format!("Failed reading {path}: {e}"))?;
-    let name = p
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("file")
-        .to_string();
-    let lower = name.to_lowercase();
-    let mime_type = if lower.ends_with(".pdf") {
-        "application/pdf"
-    } else if lower.ends_with(".png") {
-        "image/png"
-    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
-        "image/jpeg"
-    } else if lower.ends_with(".webp") {
-        "image/webp"
-    } else if lower.ends_with(".bmp") {
-        "image/bmp"
-    } else if lower.ends_with(".heic") || lower.ends_with(".heif") {
-        "image/heic"
-    } else if lower.ends_with(".docx") {
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    } else if lower.ends_with(".xlsx") {
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    } else {
-        "application/octet-stream"
+fn normalize_dropped_path(path: &Path) -> String {
+    let raw = path.to_string_lossy().to_string();
+    if let Some(rest) = raw.strip_prefix("file://") {
+        let without_host = rest.strip_prefix("localhost").unwrap_or(rest);
+        let mut decoded = Vec::with_capacity(without_host.len());
+        let bytes = without_host.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' && i + 2 < bytes.len() {
+                if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                    if let Ok(b) = u8::from_str_radix(hex, 16) {
+                        decoded.push(b);
+                        i += 3;
+                        continue;
+                    }
+                }
+            }
+            decoded.push(bytes[i]);
+            i += 1;
+        }
+        let s = String::from_utf8_lossy(&decoded).to_string();
+        #[cfg(target_os = "windows")]
+        {
+            let trimmed = s.strip_prefix('/').unwrap_or(&s);
+            return trimmed.replace('/', "\\");
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            return s;
+        }
     }
-    .to_string();
+    raw
+}
 
-    Ok(TauriFileDto {
-        name,
-        mime_type,
-        bytes,
+#[tauri::command]
+async fn platform_read_file_path(path: String) -> Result<TauriFileDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&path);
+        let bytes = fs::read(&p).map_err(|e| format!("Failed reading {path}: {e}"))?;
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+        let lower = name.to_lowercase();
+        let mime_type = if lower.ends_with(".pdf") {
+            "application/pdf"
+        } else if lower.ends_with(".png") {
+            "image/png"
+        } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+            "image/jpeg"
+        } else if lower.ends_with(".webp") {
+            "image/webp"
+        } else if lower.ends_with(".bmp") {
+            "image/bmp"
+        } else if lower.ends_with(".heic") || lower.ends_with(".heif") {
+            "image/heic"
+        } else if lower.ends_with(".docx") {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        } else if lower.ends_with(".xlsx") {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        } else {
+            "application/octet-stream"
+        }
+        .to_string();
+
+        Ok(TauriFileDto {
+            name,
+            mime_type,
+            bytes,
+        })
     })
+    .await
+    .map_err(|e| format!("File read task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -368,15 +421,21 @@ async fn platform_save_file(app: AppHandle, name: String, bytes: Vec<u8>) -> Res
         .blocking_save_file();
 
     if let Some(path) = file_path {
-        if let Some(p) = path.as_path() {
-            fs::write(p, bytes).map_err(|e| format!("Failed saving file: {e}"))?;
+        if let Some(p) = path.as_path().map(|p| p.to_path_buf()) {
+            tauri::async_runtime::spawn_blocking(move || {
+                fs::write(&p, &bytes).map_err(|e| format!("Failed saving file: {e}"))?;
+                drop(bytes);
+                Ok::<(), String>(())
+            })
+            .await
+            .map_err(|e| format!("File save task failed: {e}"))??;
         }
     }
     Ok(())
 }
 
 #[tauri::command]
-fn platform_save_output_beside(
+async fn platform_save_output_beside(
     source_path: String,
     suffix: String,
     suggested_name: String,
@@ -384,40 +443,131 @@ fn platform_save_output_beside(
     output_folder_mode: String,
     custom_output_folder: String,
 ) -> Result<String, String> {
-    let src = Path::new(&source_path);
-    let target_dir = if output_folder_mode == "custom" && !custom_output_folder.trim().is_empty() {
-        let custom = PathBuf::from(custom_output_folder.trim());
-        fs::create_dir_all(&custom).map_err(|e| format!("Failed creating output folder: {e}"))?;
-        custom
-    } else {
-        src.parent()
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("."))
-    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let src = Path::new(&source_path);
+        let target_dir = if output_folder_mode == "custom" && !custom_output_folder.trim().is_empty()
+        {
+            let custom = PathBuf::from(custom_output_folder.trim());
+            fs::create_dir_all(&custom)
+                .map_err(|e| format!("Failed creating output folder: {e}"))?;
+            custom
+        } else {
+            src.parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from("."))
+        };
 
-    let src_stem = src
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("output");
+        let src_stem = src
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("output");
 
-    let out_ext = Path::new(&suggested_name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .filter(|e| !e.is_empty())
-        .or_else(|| src.extension().and_then(|e| e.to_str()))
-        .unwrap_or("pdf");
+        let out_ext = Path::new(&suggested_name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| !e.is_empty())
+            .or_else(|| src.extension().and_then(|e| e.to_str()))
+            .unwrap_or("pdf");
 
-    let clean_suffix = suffix.as_str();
+        let clean_suffix = suffix.as_str();
 
-    let mut candidate = target_dir.join(format!("{src_stem}{clean_suffix}.{out_ext}"));
-    let mut counter = 1u32;
-    while candidate.exists() {
-        candidate = target_dir.join(format!("{src_stem}{clean_suffix} ({counter}).{out_ext}"));
-        counter += 1;
+        let mut candidate = target_dir.join(format!("{src_stem}{clean_suffix}.{out_ext}"));
+        let mut counter = 1u32;
+        while candidate.exists() {
+            candidate = target_dir.join(format!("{src_stem}{clean_suffix} ({counter}).{out_ext}"));
+            counter += 1;
+        }
+
+        fs::write(&candidate, &bytes).map_err(|e| format!("Failed writing output file: {e}"))?;
+        drop(bytes);
+        Ok(candidate.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("Output save task failed: {e}"))?
+}
+
+#[tauri::command]
+fn platform_set_taskbar_progress(
+    app: AppHandle,
+    status: String,
+    progress: Option<u64>,
+) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let pb_status = match status.as_str() {
+            "normal" => ProgressBarStatus::Normal,
+            "indeterminate" => ProgressBarStatus::Indeterminate,
+            "error" => ProgressBarStatus::Error,
+            "paused" => ProgressBarStatus::Paused,
+            _ => ProgressBarStatus::None,
+        };
+        let clamped = progress.map(|p| p.min(100));
+        let _ = win.set_progress_bar(ProgressBarState {
+            status: Some(pb_status),
+            progress: clamped,
+        });
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn platform_request_attention(app: AppHandle, critical: Option<bool>) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let kind = if critical.unwrap_or(false) {
+            UserAttentionType::Critical
+        } else {
+            UserAttentionType::Informational
+        };
+        let _ = win.request_user_attention(Some(kind));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn platform_notify(title: String, body: String) -> Result<bool, String> {
+    let safe_title: String = title.chars().take(120).collect();
+    let safe_body: String = body.chars().take(360).collect();
+
+    #[cfg(target_os = "linux")]
+    {
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("notify-send")
+                .args(["--app-name=DropPDF", &safe_title, &safe_body])
+                .status();
+        });
+        return Ok(true);
     }
 
-    fs::write(&candidate, bytes).map_err(|e| format!("Failed writing output file: {e}"))?;
-    Ok(candidate.to_string_lossy().to_string())
+    #[cfg(target_os = "windows")]
+    {
+        std::thread::spawn(move || {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let ps_script = r#"
+$title = $env:DROPPDF_NOTIFY_TITLE
+$body = $env:DROPPDF_NOTIFY_BODY
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+$template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$texts = $template.GetElementsByTagName('text')
+$texts.Item(0).AppendChild($template.CreateTextNode($title)) > $null
+$texts.Item(1).AppendChild($template.CreateTextNode($body)) > $null
+$toast = [Windows.UI.Notifications.ToastNotification]::new($template)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('com.droppdf.app').Show($toast)
+"#;
+            let _ = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps_script])
+                .env("DROPPDF_NOTIFY_TITLE", &safe_title)
+                .env("DROPPDF_NOTIFY_BODY", &safe_body)
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        });
+        return Ok(true);
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        let _ = (safe_title, safe_body);
+        Ok(false)
+    }
 }
 
 fn is_allowed_external_host(host: &str) -> bool {
@@ -728,6 +878,31 @@ fn platform_set_overlay_state(app: AppHandle, state: String, result_hovered: Opt
 }
 
 #[tauri::command]
+fn platform_set_overlay_popup_size(
+    app: AppHandle,
+    width: f64,
+    height: f64,
+    title: Option<String>,
+) -> Result<(), String> {
+    set_overlay_popup_size(&app, width, height, title)
+}
+
+#[tauri::command]
+fn platform_start_overlay_drag(app: AppHandle) -> Result<(), String> {
+    start_overlay_drag(&app)
+}
+
+#[tauri::command]
+fn platform_minimize_overlay(app: AppHandle) -> Result<(), String> {
+    minimize_overlay(&app)
+}
+
+#[tauri::command]
+fn platform_restore_overlay(app: AppHandle) -> Result<(), String> {
+    restore_overlay(&app)
+}
+
+#[tauri::command]
 fn platform_record_popover_activity(app: AppHandle) {
     record_popover_activity(&app);
 }
@@ -939,13 +1114,15 @@ pub fn run() {
                 }
             }
 
-            // Closing the main window minimizes to tray if "Run in background" is enabled
+            // Keep main window in taskbar/dock always, hide ring on close, and forward native drag-and-drop
             if let Some(main_win) = app.get_webview_window("main") {
-                let app_for_close = app_handle.clone();
-                let win_for_close = main_win.clone();
-                main_win.on_window_event(move |event| {
-                    if let WindowEvent::CloseRequested { api, .. } = event {
-                        let run_in_bg = app_for_close
+                let _ = main_win.set_skip_taskbar(false);
+                let app_for_events = app_handle.clone();
+                let win_for_events = main_win.clone();
+                main_win.on_window_event(move |event| match event {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        hide_ring(&app_for_events, RingHideReason::Escape);
+                        let run_in_bg = app_for_events
                             .state::<AppSettingsState>()
                             .0
                             .lock()
@@ -953,9 +1130,50 @@ pub fn run() {
                             .unwrap_or(true);
                         if run_in_bg {
                             api.prevent_close();
-                            let _ = win_for_close.hide();
+                            let _ = win_for_events.set_skip_taskbar(false);
+                            let _ = win_for_events.hide();
                         }
                     }
+                    WindowEvent::Focused(true) => {
+                        let _ = win_for_events.set_skip_taskbar(false);
+                    }
+                    WindowEvent::DragDrop(drop_event) => {
+                        let scale = win_for_events.scale_factor().unwrap_or(1.0);
+                        let safe_scale = if scale.is_finite() && scale > 0.0 {
+                            scale
+                        } else {
+                            1.0
+                        };
+                        let payload = match drop_event {
+                            DragDropEvent::Enter { paths, position } => MainDragEventPayload {
+                                kind: "enter".to_string(),
+                                paths: paths.iter().map(|p| normalize_dropped_path(p)).collect(),
+                                x: position.x / safe_scale,
+                                y: position.y / safe_scale,
+                            },
+                            DragDropEvent::Over { position } => MainDragEventPayload {
+                                kind: "over".to_string(),
+                                paths: Vec::new(),
+                                x: position.x / safe_scale,
+                                y: position.y / safe_scale,
+                            },
+                            DragDropEvent::Drop { paths, position } => MainDragEventPayload {
+                                kind: "drop".to_string(),
+                                paths: paths.iter().map(|p| normalize_dropped_path(p)).collect(),
+                                x: position.x / safe_scale,
+                                y: position.y / safe_scale,
+                            },
+                            DragDropEvent::Leave => MainDragEventPayload {
+                                kind: "leave".to_string(),
+                                paths: Vec::new(),
+                                x: 0.0,
+                                y: 0.0,
+                            },
+                            _ => return,
+                        };
+                        let _ = win_for_events.emit("droppdf://main-drag-event", payload);
+                    }
+                    _ => {}
                 });
             }
 
@@ -977,8 +1195,8 @@ pub fn run() {
             // Handle initial startup visibility & file launch args
             handle_incoming_launch_args(&app_handle, parsed_initial.clone());
 
-            // First-run prompt once: "Start DropPDF with Windows? Needed so the drag ring is always ready."
-            if !settings.first_run_autostart_prompted {
+            // First-run prompt once: only when main window is opened interactively (never pop up while hidden in --tray mode)
+            if !settings.first_run_autostart_prompted && !parsed_initial.tray_only {
                 let app_prompt = app_handle.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(650));
@@ -1018,6 +1236,9 @@ pub fn run() {
             platform_read_file_path,
             platform_save_file,
             platform_save_output_beside,
+            platform_set_taskbar_progress,
+            platform_request_attention,
+            platform_notify,
             platform_open_external_url,
             platform_open_file_path,
             platform_show_in_folder,
@@ -1039,6 +1260,10 @@ pub fn run() {
             platform_set_overlay_focusable,
             platform_set_overlay_dropping,
             platform_set_overlay_state,
+            platform_set_overlay_popup_size,
+            platform_start_overlay_drag,
+            platform_minimize_overlay,
+            platform_restore_overlay,
             platform_record_popover_activity,
             platform_record_open_in_app,
             platform_record_ring_highlight,
@@ -1068,6 +1293,11 @@ pub fn run() {
             engine_image_convert,
             engine_remove_background,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running DropPDF desktop application");
+        .build(tauri::generate_context!())
+        .expect("error while building DropPDF desktop application")
+        .run(|app_handle, event| {
+            if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
+                hide_ring(app_handle, RingHideReason::Escape);
+            }
+        });
 }
