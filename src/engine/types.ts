@@ -211,10 +211,25 @@ export interface AnnotateOptions {
   placements: AnnotationPlacement[];
 }
 
-export type OcrLanguage = 'eng' | 'hin' | 'guj' | 'eng+hin' | 'eng+guj';
+export type OcrLanguage =
+  | 'auto'
+  | 'eng'
+  | 'hin'
+  | 'guj'
+  | 'fra'
+  | 'spa'
+  | 'ara'
+  | 'chi_sim'
+  | 'eng+hin'
+  | 'eng+guj'
+  | 'eng+fra'
+  | 'eng+spa'
+  | 'eng+ara'
+  | 'eng+chi_sim'
+  | (string & {});
 
 export interface OcrOptions {
-  language: OcrLanguage;
+  language?: OcrLanguage;
   outputSearchablePdf: boolean;
   outputTextFile: boolean;
 }

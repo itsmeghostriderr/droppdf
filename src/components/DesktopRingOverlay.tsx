@@ -16,6 +16,7 @@ import {
 } from '../config/desktopRingMachine';
 import { getRingPopoverSchema } from '../config/ringTools';
 import { getPdfEngine } from '../engine';
+import { isTauriRuntime } from '../engine/native';
 import type { EngineFileInput, EngineResult } from '../engine/types';
 import { getPlatform } from '../platform';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
@@ -183,6 +184,7 @@ export function DesktopRingOverlay() {
     name: string;
   } | null>(null);
   const [running, setRunning] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -248,6 +250,7 @@ export function DesktopRingOverlay() {
   const ringLayoutRef = useRef(ringLayout);
   const droppingRef = useRef(false);
   const runningRef = useRef(false);
+  const minimizedRef = useRef(false);
   const lastHighlightDiagRef = useRef<string | null>(null);
   const lastActivityMsRef = useRef<number>(Date.now());
   const resultShownAtMsRef = useRef<number | null>(null);
@@ -262,6 +265,74 @@ export function DesktopRingOverlay() {
     ringLayoutRef.current = ringLayout;
   }, [ringLayout]);
 
+  const getTauriWindow = useCallback(() => {
+    const tauri = (window as unknown as {
+      __TAURI__?: {
+        window?: {
+          getCurrentWindow?: () => {
+            minimize?: () => Promise<void>;
+            unminimize?: () => Promise<void>;
+            show?: () => Promise<void>;
+            setFocus?: () => Promise<void>;
+            setSkipTaskbar?: (skip: boolean) => Promise<void>;
+          };
+        };
+      };
+    }).__TAURI__;
+    return tauri?.window?.getCurrentWindow?.() ?? null;
+  }, []);
+
+  const handleMinimize = useCallback(() => {
+    if (!runningRef.current) return;
+    minimizedRef.current = true;
+    setMinimized(true);
+    if (isTauriRuntime()) {
+      const win = getTauriWindow();
+      void win?.setSkipTaskbar?.(false)?.catch(() => {});
+      void win?.minimize?.()?.catch(() => {});
+    }
+  }, [getTauriWindow]);
+
+  const restoreOverlay = useCallback(() => {
+    minimizedRef.current = false;
+    setMinimized(false);
+    if (isTauriRuntime()) {
+      const win = getTauriWindow();
+      void win?.setSkipTaskbar?.(true)?.catch(() => {});
+      void win?.unminimize?.()?.catch(() => {});
+      void win?.show?.()?.catch(() => {});
+      void win?.setFocus?.()?.catch(() => {});
+    }
+  }, [getTauriWindow]);
+
+  const showDoneNotification = useCallback(
+    (fileName: string, savedPath: string) => {
+      try {
+        if (typeof Notification === 'undefined') return;
+        const body = savedPath ? `${fileName} — ${ui('Saved to')} ${savedPath}` : fileName;
+        const show = () => {
+          try {
+            new Notification(`DropPDF — ${ui('Finished')}`, { body });
+          } catch {
+            // Ignore notification errors in restricted environments
+          }
+        };
+        if (Notification.permission === 'granted') {
+          show();
+        } else if (Notification.permission === 'default') {
+          void Notification.requestPermission()
+            .then((perm) => {
+              if (perm === 'granted') show();
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore if Notification API is unavailable
+      }
+    },
+    [ui],
+  );
+
   const reportHighlight = useCallback(
     (segment: string | null) => {
       if (lastHighlightDiagRef.current === segment) return;
@@ -273,6 +344,7 @@ export function DesktopRingOverlay() {
 
   const resetOverlayState = useCallback(() => {
     droppingRef.current = false;
+    minimizedRef.current = false;
     lastHighlightDiagRef.current = null;
     resultShownAtMsRef.current = null;
     setPopoverToolId(null);
@@ -282,6 +354,7 @@ export function DesktopRingOverlay() {
     setStatusMessage(null);
     setToast(null);
     setRunning(false);
+    setMinimized(false);
     setResultHovered(false);
     setPdfPageCount(null);
     setImageMeta(null);
@@ -680,11 +753,11 @@ export function DesktopRingOverlay() {
               break;
             case 'ocr':
               res = await engine.ocr(inputs[0], {
-                language: vals.ocrLang,
+                language: 'auto',
                 outputSearchablePdf: true,
                 outputTextFile: false,
               });
-              await persistLastUsed('ocr', { language: vals.ocrLang });
+              await persistLastUsed('ocr', { language: 'auto' });
               break;
             case 'extractText':
               res = await engine.extractText(inputs[0], { includePageHeaders: true });
@@ -745,6 +818,17 @@ export function DesktopRingOverlay() {
           await platform.showInFolder(savedPath);
         }
 
+        if (minimizedRef.current && isTauriRuntime()) {
+          showDoneNotification(savedDisplayName, savedPath);
+          await closeAndReset('result-minimized');
+          return;
+        }
+
+        if (minimizedRef.current) {
+          minimizedRef.current = false;
+          setMinimized(false);
+        }
+
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
         await platform.setOverlayState?.('result', false).catch(() => {});
@@ -758,6 +842,9 @@ export function DesktopRingOverlay() {
       } catch (err) {
         const msg = formatFriendlyRingError(err);
         await platform.recordRingDropResult?.(toolId, `error: ${msg}`, optionNames);
+        if (minimizedRef.current) {
+          restoreOverlay();
+        }
         droppingRef.current = false;
         await platform.setOverlayDropping?.(false).catch(() => {});
         await platform.setOverlayState?.('popover-open', false).catch(() => {});
@@ -768,7 +855,7 @@ export function DesktopRingOverlay() {
         setStatusMessage(null);
       }
     },
-    [platform, openInMainApp, persistLastUsed, buildMainWindowOptions, ui],
+    [platform, openInMainApp, persistLastUsed, buildMainWindowOptions, ui, showDoneNotification, closeAndReset, restoreOverlay],
   );
 
   const handleSegmentActivated = useCallback(
@@ -1091,6 +1178,7 @@ export function DesktopRingOverlay() {
           imageMeta={imageMeta}
           values={popoverValues}
           running={running}
+          minimized={minimized}
           progressText={statusMessage}
           errorMsg={errorMsg}
           onChange={(patch) => setPopoverValues((prev) => ({ ...prev, ...patch }))}
@@ -1101,6 +1189,8 @@ export function DesktopRingOverlay() {
           }}
           onOpenInApp={() => openInMainApp(popoverToolId, session.files, popoverValuesRef.current)}
           onClose={() => closeAndReset('cancel')}
+          onMinimize={handleMinimize}
+          onRestore={restoreOverlay}
           onActivity={() => {
             lastActivityMsRef.current = Date.now();
             platform.recordPopoverActivity?.();

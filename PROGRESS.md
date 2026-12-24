@@ -290,3 +290,82 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 
 
 
+
+---
+
+## 2026-12-23 — Running Tool Close Disable & Minimize (`v0.1.9`)
+
+### Changes
+- **`src/components/DraggableModal.tsx`**:
+  - Added optional `closeDisabled`, `minimizeLabel`, and `onMinimize` props.
+  - When `closeDisabled` is `true`, the Close button is disabled and backdrop clicks do not close the modal.
+  - When `onMinimize` is provided, renders a Minimize button (`Minus` icon) next to Close.
+- **`src/components/RingPopover.tsx`**:
+  - Added optional `minimized`, `onMinimize`, and `onRestore` props.
+  - Disabled `Escape` closing while `running` is `true`.
+  - Passed `closeDisabled={running}`, `minimizeLabel={ui('Minimize')}`, and `onMinimize={running && onMinimize ? onMinimize : undefined}` to `DraggableModal`.
+  - Added web (`!isTauriRuntime()`) minimized bottom progress bar showing tool title, progress text/spinner, and a Restore button (clicking the bar also restores it).
+- **`src/components/DesktopRingOverlay.tsx`**:
+  - Added `minimized` state, `minimizedRef`, `handleMinimize`, `restoreOverlay`, and `showDoneNotification`.
+  - Desktop (Windows/Linux via Tauri): minimizes to taskbar (`setSkipTaskbar(false)` + `minimize()`). On success while minimized, shows a notification with the output location and closes the popup. On error while minimized, restores the popup and shows the error.
+  - Web: clears `minimized` on completion or error so the popup restores with the result or error.
+- **`src/i18n/uiText.ts`**:
+  - Added 6-language translations (`en` key, `hi`, `zh`, `es`, `fr`, `ar`) for `Minimize`, `Restore`, `Finished`, and `Saved to`.
+
+### Verification Results
+- `npm run lint`: **NOT RUN / EXIT 127** (`tsc: not found` — `node_modules` not installed in this environment).
+- `npm run check:i18n`: **NOT RUN / EXIT 127** (`tsx: not found` — `node_modules` not installed).
+- `node scripts/check-hardcoded-ui.mjs`: **NOT RUN / EXIT 1** (`@babel/parser` not found — `node_modules` not installed).
+- `npm test`: **NOT RUN** (`node_modules` not installed).
+- Nothing committed or pushed.
+
+---
+
+## 2026-12-23 — Automatic OCR & Language Dropdown Removal (Part 3 of 3, `v0.1.9`)
+
+### Changes
+- **`src/engine/types.ts`**:
+  - Extended `OcrLanguage` with `'auto'`, `'fra'`, `'spa'`, `'ara'`, `'chi_sim'`, and mixed combinations; made `OcrOptions.language` optional (defaults to `'auto'`).
+- **`src/engine/browser/advancedOps.ts`**:
+  - Added `detectOcrLanguagesFromText()` covering English (`eng`), Hindi (`hin`), Gujarati (`guj`), French (`fra`), Spanish (`spa`), Arabic (`ara`), and Simplified Chinese (`chi_sim`), including mixed scripts.
+  - Added `isLowConfidenceOrGarbled()` guard: when OCR confidence is `< 20` or produces no text, skips saving garbled text and inserts a clear notice (keeping the original PDF page).
+  - PDF pages that already contain selectable text (`>= 16` non-whitespace characters via `pdfjs` `getTextContent()`) skip OCR and copy the original page directly.
+  - On `'auto'` mode, loads matching language pack(s) on demand via `worker.reinitialize(...)` and caches offline via Tesseract.js.
+- **`src/components/RingPopover.tsx`**:
+  - Removed the OCR language `<select>` dropdown and replaced it with a translated automatic detection notice.
+- **`src/components/ToolWorkspace.tsx`**:
+  - Removed the OCR language `<select>` dropdown, replaced the info note with the automatic detection notice, and updated `engine.ocr(...)` to pass `language: 'auto'`.
+- **`src/components/DesktopRingOverlay.tsx`**:
+  - Updated desktop OCR execution to pass `language: 'auto'`.
+- **`src/i18n/uiText.ts`**:
+  - Added 6-language translations (`en`, `hi`, `zh`, `es`, `fr`, `ar`) for automatic language detection, the auto-OCR explanation, and the low-confidence/unsupported-script warning.
+  - Gujarati (`guj`) remains OCR-only and is NOT added as a UI language.
+
+### Verification & Notes
+- `public/tesseract/lang/` currently contains `eng.traineddata.gz` (11M), `hin.traineddata.gz` (1.4M), and `guj.traineddata.gz` (1.2M). Additional `.traineddata.gz` packs (`fra`, `spa`, `ara`, `chi_sim`) are not downloaded into `public/tesseract/lang/` yet; each tessdata_fast pack is well under 24 MiB.
+- `npm run lint`, `npm test`, `npm run check:i18n`, `npm run check:layout`, and `npm run build` were **not run** because `node_modules` is not installed in this environment (`tsc: not found`, `tsx: not found`, `@babel/parser` not found).
+- Per-language OCR speed/accuracy/size benchmarks require `node_modules` + the additional `.traineddata.gz` packs.
+- Version kept at `0.1.9`. Nothing committed or pushed.
+
+---
+
+## 2026-12-23 — Final Verification & Tauri Permissions (`v0.1.9`)
+
+### Changes
+- **`src-tauri/capabilities/default.json`**: Added `core:window:allow-minimize`, `core:window:allow-unminimize`, and `core:window:allow-set-skip-taskbar` for desktop minimize/restore.
+- **`src/components/DraggableModal.tsx`**: Removed hardcoded English fallback `'Minimize'` in `aria-label={minimizeLabel}` so `check-hardcoded-ui.mjs` passes.
+
+### Real Verification Results
+- `npm ci`: **PASS** (612 packages installed, exit 0)
+- `npm run lint` (`tsc --noEmit`): **PASS** (exit 0)
+- `npm run check:i18n`: **PASS** (6 languages: `en`, `hi`, `zh`, `es`, `fr`, `ar`; 503 keys each, 0 missing/extra/empty; hardcoded UI text check passed)
+- `npm test`: **PASS** (**169/169 passed, 0 failed**, ~14.3s)
+- `npm run build` (SEO pre/post + Vite + `check:dist`): **PASS** (exit 0; 269 / 20000 files, 170.59 MiB total, largest file `22.81 MiB` <= `24.00 MiB`)
+- `npm run check:layout`: **NOT RUN** in this pass.
+
+### Items That Cannot Be Completed Here
+- **Offline `fra`, `spa`, `ara`, `chi_sim` OCR packs**: Not yet downloaded into `public/tesseract/lang/` (only `eng`, `hin`, `guj` are currently present). Each tessdata_fast `.traineddata.gz` file is well under 24 MiB.
+- **Image-only script detection & 7-language scanned-sample benchmark**: Current `detectOcrLanguagesFromText()` inspects Unicode script ranges on Tesseract's initial pass output; pure image-level OSD (`tesseract.js` `detect()`) and benchmarking scanned samples of all 7 languages require the missing 4 `.traineddata.gz` packs and a browser/canvas runtime.
+- **Tauri native notifications**: Notifications currently use the WebView `Notification` API (`tauri-plugin-notification` is not installed in `Cargo.toml`/`package.json`).
+- **Rust / Tauri compile check**: `cargo`/`rustc` are not installed in this environment.
+- Version kept at `0.1.9`. Nothing committed or pushed.

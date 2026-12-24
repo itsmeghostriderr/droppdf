@@ -282,6 +282,25 @@ export const UI_TEXT: Record<string, LocalizedText> = {
   'Drag to rotate': { hi: 'घुमाने के लिए खींचें', zh: '拖动旋转', es: 'Arrastra para rotar', fr: 'Faites glisser pour faire pivoter', ar: 'اسحب للتدوير' },
 
   // RingPopover
+  'Minimize': { hi: 'छोटा करें', zh: '最小化', es: 'Minimizar', fr: 'Réduire', ar: 'تصغير' },
+  'Restore': { hi: 'पुनर्स्थापित करें', zh: '还原', es: 'Restaurar', fr: 'Restaurer', ar: 'استعادة' },
+  'Finished': { hi: 'पूर्ण हुआ', zh: '已完成', es: 'Finalizado', fr: 'Terminé', ar: 'اكتمل' },
+  'Saved to': { hi: 'यहाँ सहेजा गया', zh: '已保存到', es: 'Guardado en', fr: 'Enregistré dans', ar: 'تم الحفظ في' },
+  'Automatic language detection': { hi: 'स्वचालित भाषा पहचान', zh: '自动语言检测', es: 'Detección automática de idioma', fr: 'Détection automatique de la langue', ar: 'اكتشاف تلقائي للغة' },
+  'Automatic OCR detects English, Hindi, French, Spanish, Arabic, Simplified Chinese, and Gujarati (including mixed pages), skips pages that already have selectable text, and loads language packs only when needed.': {
+    hi: 'स्वचालित OCR अंग्रेज़ी, हिन्दी, फ़्रेंच, स्पैनिश, अरबी, सरलीकृत चीनी और गुजराती (मिश्रित पेजों सहित) की पहचान करता है, चयन करने योग्य टेक्स्ट वाले पेजों को छोड़ देता है और भाषा पैक केवल आवश्यकता होने पर लोड करता है।',
+    zh: '自动 OCR 可识别英语、印地语、法语、西班牙语、阿拉伯语、简体中文和古吉拉特语（包括混合页面），跳过已有可选文本的页面，并仅在需要时加载语言包。',
+    es: 'El OCR automático detecta inglés, hindi, francés, español, árabe, chino simplificado y guyaratí (incluidas páginas mixtas), omite las páginas que ya tienen texto seleccionable y carga los paquetes solo cuando se necesitan.',
+    fr: 'L’OCR automatique détecte l’anglais, l’hindi, le français, l’espagnol, l’arabe, le chinois simplifié et le gujarati (y compris les pages mixtes), ignore les pages contenant déjà du texte sélectionnable et ne charge les packs linguistiques qu’en cas de besoin.',
+    ar: 'يكتشف OCR التلقائي الإنجليزية والهندية والفرنسية والإسبانية والعربية والصينية المبسطة والغوجاراتية (بما في ذلك الصفحات المختلطة)، ويتخطى الصفحات التي تحتوي على نص قابل للتحديد، ويحمّل حزم اللغة عند الحاجة فقط.',
+  },
+  'OCR confidence was too low or the script is unsupported — skipped instead of saving garbled text.': {
+    hi: 'OCR विश्वसनीयता बहुत कम थी या लिपि समर्थित नहीं है — अस्पष्ट टेक्स्ट सहेजने के बजाय इसे छोड़ दिया गया।',
+    zh: 'OCR 置信度过低或文字不受支持——已跳过，避免保存乱码。',
+    es: 'La confianza del OCR fue demasiado baja o la escritura no es compatible: se omitió para evitar guardar texto ilegible.',
+    fr: 'La confiance OCR était trop faible ou l’écriture n’est pas prise en charge — ignoré pour éviter d’enregistrer du texte illisible.',
+    ar: 'كانت ثقة OCR منخفضة جدًا أو الخط غير مدعوم — تم التخطي بدلاً من حفظ نص غير مفهوم.',
+  },
   'New password': { hi: 'नया पासवर्ड', zh: '新密码', es: 'Nueva contraseña', fr: 'Nouveau mot de passe', ar: 'كلمة مرور جديدة' },
   'Confirm password': { hi: 'पासवर्ड की पुष्टि करें', zh: '确认密码', es: 'Confirmar contraseña', fr: 'Confirmer le mot de passe', ar: 'تأكيد كلمة المرور' },
   'More options (AES-256 permissions)': { hi: 'अधिक विकल्प (AES-256 अनुमतियाँ)', zh: '更多选项（AES-256 权限）', es: 'Más opciones (permisos AES-256)', fr: 'Plus d’options (permissions AES-256)', ar: 'خيارات إضافية (صلاحيات AES-256)' },

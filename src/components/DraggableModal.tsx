@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Minus, X } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Portal } from './Portal';
 
@@ -34,6 +34,9 @@ export function DraggableModal({
   onMouseMove,
   ariaLabel,
   closeOnBackdropClick = true,
+  closeDisabled = false,
+  minimizeLabel,
+  onMinimize,
   nativeWindowDrag = false,
 }: {
   title: ReactNode;
@@ -48,6 +51,9 @@ export function DraggableModal({
   onMouseMove?: () => void;
   ariaLabel?: string;
   closeOnBackdropClick?: boolean;
+  closeDisabled?: boolean;
+  minimizeLabel?: string;
+  onMinimize?: () => void;
   nativeWindowDrag?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -183,7 +189,7 @@ export function DraggableModal({
         className={`fixed inset-0 z-[9991] flex items-center justify-center p-3 ${backdropClassName}`}
       onClick={(event) => {
         event.stopPropagation();
-        if (closeOnBackdropClick) onClose();
+        if (closeOnBackdropClick && !closeDisabled) onClose();
       }}
       onPointerDown={(event) => event.stopPropagation()}
       role="presentation"
@@ -223,14 +229,27 @@ export function DraggableModal({
             <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
             {subtitle && <div className="mt-0.5 text-xs text-[var(--color-text-muted)]">{subtitle}</div>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
-            aria-label={closeLabel}
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {onMinimize && (
+              <button
+                type="button"
+                onClick={onMinimize}
+                className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
+                aria-label={minimizeLabel}
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={closeDisabled}
+              onClick={closeDisabled ? undefined : onClose}
+              className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[var(--color-text-muted)] cursor-pointer"
+              aria-label={closeLabel}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
         <div className={`pt-3 ${contentClassName}`}>{children}</div>
       </div>

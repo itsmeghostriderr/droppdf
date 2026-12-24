@@ -232,6 +232,25 @@ export async function extractTextOp(
   };
 }
 
+function detectOcrLanguagesFromText(text: string): string[] {
+  const langs: string[] = [];
+  if (/[\u0900-\u097F]/.test(text)) langs.push('hin');
+  if (/[\u0A80-\u0AFF]/.test(text)) langs.push('guj');
+  if (/[\u0600-\u06FF\u0750-\u077F]/.test(text)) langs.push('ara');
+  if (/[\u4E00-\u9FFF]/.test(text)) langs.push('chi_sim');
+  if (/[àâçéèêëîïôùûüÿœæ]/i.test(text)) langs.push('fra');
+  if (/[ñáéíóúü¿¡]/i.test(text)) langs.push('spa');
+  if (/[A-Za-z]/.test(text) || langs.length === 0) langs.push('eng');
+  return langs;
+}
+
+function isLowConfidenceOrGarbled(confidence: number | undefined, text: string): boolean {
+  const cleaned = text.replace(/\s+/g, '');
+  if (cleaned.length === 0) return true;
+  if (typeof confidence === 'number' && confidence < 20) return true;
+  return false;
+}
+
 export async function ocrOp(
   file: EngineFileInput,
   options: OcrOptions,
@@ -240,24 +259,30 @@ export async function ocrOp(
   checkAborted(ctx?.signal);
   const isPdf =
     file.mimeType === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const requestedLang = !options.language || options.language === 'auto' ? 'auto' : options.language;
+  const initialLang = requestedLang === 'auto' ? 'eng' : requestedLang;
 
-  ctx?.onProgress?.(4, `Initializing bundled Tesseract OCR (${options.language})...`);
+  ctx?.onProgress?.(4, `Initializing bundled Tesseract OCR (${requestedLang})...`);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker(options.language, 1, {
+  const worker = await createWorker(initialLang, 1, {
     workerPath: `${origin}/tesseract/worker.min.js`,
     corePath: `${origin}/tesseract/core`,
     langPath: `${origin}/tesseract/lang`,
     workerBlobURL: false,
     logger: (info) => {
       if (info.status === 'loading language traineddata' && typeof info.progress === 'number') {
-        ctx?.onProgress?.(Math.round(5 + info.progress * 15), 'Loading bundled offline OCR pack...');
+        ctx?.onProgress?.(Math.round(5 + info.progress * 15), 'Loading OCR language pack...');
       }
     },
   });
 
   const textPages: string[] = [];
   const mergedPdf = options.outputSearchablePdf ? await PDFDocument.create() : null;
+  const sourcePdfLib = isPdf && mergedPdf ? await PDFDocument.load(file.bytes) : null;
+  const loadedLangs = new Set<string>(initialLang.split('+').filter(Boolean));
+  let skippedSelectablePages = 0;
+  let skippedLowConfidencePages = 0;
 
   try {
     if (isPdf) {
@@ -268,14 +293,66 @@ export async function ocrOp(
           checkAborted(ctx?.signal);
           ctx?.onProgress?.(
             20 + Math.round(((p - 1) / total) * 72),
-            `Running OCR on page ${p} of ${total}...`,
+            `Processing page ${p} of ${total}...`,
           );
+
+          // Skip OCR on pages that already have selectable text
+          const pdfJsPage = await pdfDoc.getPage(p);
+          const existingTextContent = await pdfJsPage.getTextContent();
+          const existingText = existingTextContent.items
+            .map((item) => ('str' in item ? item.str : ''))
+            .join(' ')
+            .trim();
+          if (existingText.replace(/\s+/g, '').length >= 16) {
+            skippedSelectablePages += 1;
+            textPages.push(`--- Page ${p} ---\n${existingText}`);
+            if (mergedPdf && sourcePdfLib) {
+              const [copied] = await mergedPdf.copyPages(sourcePdfLib, [p - 1]);
+              mergedPdf.addPage(copied);
+            }
+            continue;
+          }
+
           const canvas = await renderPdfPageToCanvas(pdfDoc, p, 2);
-          const res = await worker.recognize(
+          let res = await worker.recognize(
             canvas,
             { pdfTitle: `${file.name} - Page ${p}` },
             { text: true, pdf: Boolean(mergedPdf) },
           );
+
+          // On auto mode, if detected script differs from currently loaded packs, re-run with matching packs
+          if (requestedLang === 'auto') {
+            const detected = detectOcrLanguagesFromText(res.data.text);
+            const missing = detected.filter((l) => !loadedLangs.has(l));
+            if (missing.length > 0 && res.data.text.trim().length > 0) {
+              const combo = Array.from(new Set([...detected])).join('+');
+              ctx?.onProgress?.(
+                20 + Math.round(((p - 0.5) / total) * 72),
+                `Loading OCR language pack (${combo})...`,
+              );
+              await worker.reinitialize(combo);
+              detected.forEach((l) => loadedLangs.add(l));
+              res = await worker.recognize(
+                canvas,
+                { pdfTitle: `${file.name} - Page ${p}` },
+                { text: true, pdf: Boolean(mergedPdf) },
+              );
+            }
+          }
+
+          if (isLowConfidenceOrGarbled(res.data.confidence, res.data.text)) {
+            skippedLowConfidencePages += 1;
+            textPages.push(
+              `--- Page ${p} ---\n[OCR confidence was too low or the script is unsupported — skipped instead of saving garbled text.]`,
+            );
+            if (mergedPdf && sourcePdfLib) {
+              const [copied] = await mergedPdf.copyPages(sourcePdfLib, [p - 1]);
+              mergedPdf.addPage(copied);
+            }
+            await yieldToMainThread();
+            continue;
+          }
+
           textPages.push(`--- Page ${p} ---\n${res.data.text.trim()}`);
 
           if (mergedPdf) {

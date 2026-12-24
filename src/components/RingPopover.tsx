@@ -7,7 +7,9 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  Loader2,
   Lock,
+  Maximize2,
   Unlock,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -68,12 +70,15 @@ export interface RingPopoverProps {
   imageMeta: { width: number; height: number; bytes: number; name: string } | null;
   values: RingPopoverValues;
   running: boolean;
+  minimized?: boolean;
   progressText: string | null;
   errorMsg: string | null;
   onChange: (patch: Partial<RingPopoverValues>) => void;
   onRun: (override?: Partial<RingPopoverValues>) => void;
   onOpenInApp: () => void;
   onClose: () => void;
+  onMinimize?: () => void;
+  onRestore?: () => void;
   onActivity: () => void;
 }
 
@@ -89,12 +94,15 @@ export function RingPopover({
   imageMeta,
   values,
   running,
+  minimized = false,
   progressText,
   errorMsg,
   onChange,
   onRun,
   onOpenInApp,
   onClose,
+  onMinimize,
+  onRestore,
   onActivity,
 }: RingPopoverProps) {
   const language = useAppStore((state) => state.language);
@@ -176,6 +184,7 @@ export function RingPopover({
     onActivity();
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (running) return;
       onClose();
     } else if (e.key === 'Enter' && !e.shiftKey && canRun) {
       e.preventDefault();
@@ -238,6 +247,42 @@ export function RingPopover({
     }
   };
 
+  if (minimized && running && !isTauriRuntime()) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        onClick={() => {
+          onActivity();
+          onRestore?.();
+        }}
+        className="win-card win-glass fixed bottom-4 inset-x-4 mx-auto max-w-sm z-[9992] flex items-center justify-between gap-3 px-3.5 py-2.5 shadow-2xl border border-[var(--color-border)] cursor-pointer"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--color-primary)]" />
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-[var(--color-text)]">{title}</p>
+            <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+              {progressText || ui('Running...')}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onActivity();
+            onRestore?.();
+          }}
+          className="shrink-0 rounded-lg p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] cursor-pointer"
+          aria-label={ui('Restore')}
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <DraggableModal
       title={<span className="truncate block">{title}</span>}
@@ -249,6 +294,9 @@ export function RingPopover({
       closeLabel={ui('Close')}
       ariaLabel={title}
       onClose={onClose}
+      closeDisabled={running}
+      minimizeLabel={ui('Minimize')}
+      onMinimize={running && onMinimize ? onMinimize : undefined}
       onKeyDown={handleKeyDown}
       onMouseMove={onActivity}
       panelClassName="w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]"
@@ -500,20 +548,14 @@ export function RingPopover({
         </div>
       )}
 
-      {/* OCR Language */}
+      {/* OCR (Automatic language detection) */}
       {toolId === 'ocr' && (
-        <select
-          autoFocus
-          value={values.ocrLang}
-          onChange={(e) => update({ ocrLang: e.target.value as OcrLanguage })}
-          className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)]"
-        >
-          <option value="eng">{ui("English (eng)")}</option>
-          <option value="hin">{ui("Hindi (hin)")}</option>
-          <option value="guj">{ui("Gujarati (guj)")}</option>
-          <option value="eng+hin">{ui("English + Hindi")}</option>
-          <option value="eng+guj">{ui("English + Gujarati")}</option>
-        </select>
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-[11px] text-[var(--color-text-muted)]">
+          <p className="font-semibold text-[var(--color-text)]">{ui('Automatic language detection')}</p>
+          <p className="mt-0.5 leading-relaxed">
+            {ui('Automatic OCR detects English, Hindi, French, Spanish, Arabic, Simplified Chinese, and Gujarati (including mixed pages), skips pages that already have selectable text, and loads language packs only when needed.')}
+          </p>
+        </div>
       )}
 
       {/* Convert Image (select format, then press Run) */}

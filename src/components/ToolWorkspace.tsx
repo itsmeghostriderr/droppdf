@@ -722,7 +722,7 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       case 'ocr': {
         const res = await engine.ocr(
           file,
-          { language: ocrLang, outputSearchablePdf: ocrPdf, outputTextFile: ocrTxt },
+          { language: 'auto', outputSearchablePdf: ocrPdf, outputTextFile: ocrTxt },
           ctx,
         );
         if (ocrLang.includes('eng')) markOcrPackCached('eng');
@@ -1438,20 +1438,6 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
 
             {tool.id === 'ocr' && (
               <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium mb-1">{ui("OCR Language")}</label>
-                  <select
-                    value={ocrLang}
-                    onChange={(e) => setOcrLang(e.target.value as OcrLanguage)}
-                    className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs"
-                  >
-                    <option value="eng">{ui("English (eng)")}</option>
-                    <option value="hin">{ui("Hindi — हिन्दी (hin)")}</option>
-                    <option value="guj">{ui("Gujarati — ગુજરાતી (guj)")}</option>
-                    <option value="eng+hin">{ui("English + Hindi")}</option>
-                    <option value="eng+guj">{ui("English + Gujarati")}</option>
-                  </select>
-                </div>
                 <label className="flex items-center gap-2 text-xs cursor-pointer">
                   <input
                     type="checkbox"
@@ -1472,7 +1458,7 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
                 </label>
                 <div className="flex items-start gap-2 rounded-[10px] bg-[var(--color-surface-muted)] p-3 text-[11px] text-[var(--color-text-muted)]">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-primary)]" />
-                  <span> {ui("English, Hindi, and Gujarati traineddata packs and Tesseract WASM are bundled locally — zero network calls.")} </span>
+                  <span>{ui('Automatic OCR detects English, Hindi, French, Spanish, Arabic, Simplified Chinese, and Gujarati (including mixed pages), skips pages that already have selectable text, and loads language packs only when needed.')}</span>
                 </div>
               </div>
             )}
