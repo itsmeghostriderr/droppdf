@@ -170,11 +170,6 @@ export function PrivacyPage({ onNavigate, onOpenEncode }: TrustPageProps) {
       </section>
 
       <section className="win-card p-6 space-y-2.5">
-        <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.thirdPartyTitle}</h2>
-        <p>{t.thirdPartyBody}</p>
-      </section>
-
-      <section className="win-card p-6 space-y-2.5">
         <h2 className="text-lg font-semibold text-[var(--color-text)]">{t.donationsTitle}</h2>
         <p>{t.donationsBody}</p>
       </section>

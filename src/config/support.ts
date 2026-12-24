@@ -23,7 +23,7 @@ export const UPI_PRESET_AMOUNTS = [20, 50, 100, 200] as const;
 export const ADS_ENABLED = false;
 
 /** Date shown on /privacy. Update whenever the policy text changes. */
-export const PRIVACY_LAST_UPDATED = 'December 23, 2026';
+export const PRIVACY_LAST_UPDATED = 'December 24, 2026';
 
 export interface SupportConfigValues {
   bmacUrl: string;
