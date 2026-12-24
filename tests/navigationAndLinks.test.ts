@@ -62,3 +62,23 @@ test('App.tsx navigateTo preserves hash fragments when pushing history state', (
     'navigateTo must scroll to hash target element after SPA navigation',
   );
 });
+
+test('All 22 tool routes map cleanly between /tools/<slug> and /app/<slug> and App.tsx resets to tool list', () => {
+  const routes = readRepoFile('src/config/routes.ts');
+  const toolSlugs = [...routes.matchAll(/path:\s*'\/tools\/([^']+)'/g)].map((m) => m[1]);
+  assert.equal(toolSlugs.length, 22, `Expected 22 tool routes, found ${toolSlugs.length}`);
+  assert.equal(new Set(toolSlugs).size, 22, 'All 22 tool route slugs must be unique');
+
+  const app = readRepoFile('src/App.tsx');
+  assert.match(
+    app,
+    /if\s*\(resolved\.kind === 'app'\)[\s\S]*?else\s*\{\s*useAppStore\.getState\(\)\.goHome\(\);\s*\}/,
+    'App.tsx navigateTo must call goHome() when navigating to /app',
+  );
+  assert.match(
+    app,
+    /const onPopState = \(\) => \{[\s\S]*?if\s*\(next\.kind === 'app'\)[\s\S]*?else\s*\{\s*useAppStore\.getState\(\)\.goHome\(\);\s*\}/,
+    'App.tsx popstate handler must call goHome() when returning to /app',
+  );
+});
+

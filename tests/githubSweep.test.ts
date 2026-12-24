@@ -130,7 +130,7 @@ test('trust pages render expected sections and disclose AdSense while manual ad 
   assert.ok(privacyHtml.includes('Buy Me a Coffee'));
   assert.ok(privacyHtml.includes('Google AdSense'));
   assert.ok(privacyHtml.includes('>Advertising<'));
-  assert.ok(privacyHtml.includes('ca-pub-8385819584363142'));
+  assert.equal(privacyHtml.includes('ca-pub-8385819584363142'), false);
   assert.equal(renderToStaticMarkup(React.createElement(AdSlot, { placement: 'header' })), '');
 
   const termsHtml = renderToStaticMarkup(

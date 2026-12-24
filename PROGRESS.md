@@ -229,3 +229,37 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
   - `node --test tests/navigationAndLinks.test.ts`: **PASS** (`3/3`)
   - `npm run lint`, full `npm test`, `npm run check:i18n`, `npm run check:layout`, `npm run build`: **NOT RUN** (`node_modules` / `tsc` / `tsx` / `@babel/parser` not installed in this VM).
 
+---
+
+## 2026-12-24 — 22-Tool Navigation Test & Privacy Policy Cleanup (`v0.1.9`)
+- **TASK 1 ("All tools" / Back navigation)**:
+  - Verified `PublicToolPage.tsx` passes `onBack={() => onNavigate('/app')}` to `LazyToolWorkspace`, `ToolWorkspace.tsx` invokes `onBack ?? goHome`, and `App.tsx` resets `activeToolId` via `goHome()` on both `navigateTo('/app')` and `popstate`.
+  - Added a 4th regression test in `tests/navigationAndLinks.test.ts` verifying all 22 unique `/tools/<slug>` routes in `src/config/routes.ts` and `App.tsx`'s `navigateTo` / `popstate` reset behavior (`node --test tests/navigationAndLinks.test.ts`: **4/4 pass**).
+- **TASK 2 (Privacy Policy across all 6 languages)**:
+  - Removed the AdSense publisher ID (`ca-pub-8385819584363142`) from `privacyPage.advertisingBody` in all 6 locales (`en`, `hi`, `zh`, `es`, `fr`, `ar`) while keeping it in `index.html` and `public/ads.txt`.
+  - Removed outdated `Cloudflare Worker` / `worker/index.ts` wording from `policyScope`, `localProcessingBody`, `settingsCookieTitle`, `settingsCookieBody`, and `encodeBody` in all 6 locales, accurately describing static-only hosting (Cloudflare Pages) where `/api/settings` is unavailable and no `droppdf_settings` cookie is set.
+  - Added hosting provider access-log disclosure to `en.ts` `thirdPartyBody`, confirmed `PRIVACY_LAST_UPDATED = 'December 24, 2026'` in `src/config/support.ts`, confirmed `droppdf.support@gmail.com` contact, and confirmed no duplicate sections or internal consent-platform notes are rendered on `PrivacyPage`.
+- **Checks run (version kept at `0.1.9`, nothing pushed)**:
+  - `npm run check:version`: **PASS** (`0.1.9`)
+  - `node --test tests/navigationAndLinks.test.ts`: **PASS** (`4/4`)
+  - `npm run lint`, full `npm test`, `npm run check:i18n`, `npm run check:layout`, `npm run build`: **NOT RUN** (`node_modules` not installed in this VM).
+
+---
+
+## 2026-12-24 — Cloudflare Pages Function `/api/settings`, Privacy Updates & Full Checks (`v0.1.9`)
+- **Cloudflare Pages Function**: Created `functions/api/settings.ts` exporting `onRequest` that reuses `handleSettingsRequest` from `worker/index.ts` (no framework change, no duplicated signing logic).
+  - Secret required in Cloudflare Pages (**Settings → Environment variables**, encrypted/Secret): **`SETTINGS_SECRET`** (at least 16 characters, e.g. `openssl rand -hex 32`).
+- **Privacy text updates (all 6 languages: `en`, `hi`, `zh`, `es`, `fr`, `ar`)**:
+  - Added hosting provider access-log disclosure to `thirdPartyBody` in `hi`, `zh`, `es`, `fr`, and `ar` (matching `en`).
+  - Updated `settingsCookieBody` in all 6 locales to match the real `/api/settings` behavior on Cloudflare Pages and Workers (`SETTINGS_SECRET` enables the 1-year `droppdf_settings` HMAC-SHA-256 signed `HttpOnly; Secure; SameSite=Lax` cookie; without it, no cookie is set and preferences stay in session memory).
+- **Test update**: Updated `tests/githubSweep.test.ts` line 133 to assert `privacyHtml` does **not** include `ca-pub-8385819584363142`.
+- **Real check results (version kept at `0.1.9`, nothing committed/pushed)**:
+  - `npm ci`: **PASS** (612 packages added)
+  - `npm run lint` (`tsc --noEmit`): **PASS** (exit 0)
+  - `npm run check:i18n`: **PASS** (6 languages, 499 keys each, 0 missing/extra/empty; hardcoded UI check passed)
+  - `npm run build`: **PASS** (71 public pages + 3 noindex app shells + `404.html`; `check:dist`: 269 files, 170.58 MiB total, largest `22.81 MiB` <= `24.00 MiB`)
+  - `npm test`: **168/169** on first run (only failure was outdated `githubSweep.test.ts:133` asserting `ca-pub-8385819584363142` in privacy text); after updating line 133, `npx tsx --test tests/githubSweep.test.ts` passed **2/2**.
+  - `npm run check:layout`: **FAIL** (Playwright Chromium binary not installed at `/opt/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell`; needs `npx playwright install`).
+
+
+
