@@ -63,7 +63,11 @@ const LazyRemoveBackgroundEditor = lazy(() =>
   import('./RemoveBackgroundEditor').then((m) => ({ default: m.RemoveBackgroundEditor })),
 );
 
-export function ToolWorkspace() {
+export interface ToolWorkspaceProps {
+  onBack?: () => void;
+}
+
+export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
   const activeToolId = useAppStore((s) => s.activeToolId);
   const stagedFiles = useAppStore((s) => s.stagedFiles);
   const setStagedFiles = useAppStore((s) => s.setStagedFiles);
@@ -981,7 +985,7 @@ export function ToolWorkspace() {
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={goHome}
+            onClick={onBack ?? goHome}
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-primary)] transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

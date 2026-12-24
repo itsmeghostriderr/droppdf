@@ -118,7 +118,7 @@ export function PublicToolPage({
               </div>
             }
           >
-            <LazyToolWorkspace />
+            <LazyToolWorkspace onBack={() => onNavigate('/app')} />
           </Suspense>
         </section>
 

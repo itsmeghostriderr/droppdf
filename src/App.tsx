@@ -195,6 +195,9 @@ export default function App() {
 
   const navigateTo = useCallback((nextPath: string, replace = false) => {
     const clean = normalizePath(nextPath);
+    const hashIndex = nextPath.indexOf('#');
+    const hash = hashIndex >= 0 ? nextPath.slice(hashIndex) : '';
+    const targetUrl = `${clean}${hash}`;
     if (isInstalledApp() && (clean === '/encode' || clean.startsWith('/encode/'))) {
       const slugPart = clean.startsWith('/encode/') ? clean.slice('/encode/'.length) : undefined;
       const match = slugPart ? getEncodeRouteBySlug(slugPart) : undefined;
@@ -203,13 +206,19 @@ export default function App() {
       return;
     }
     if (typeof window !== 'undefined') {
-      if (replace) window.history.replaceState({}, '', clean);
-      else if (normalizePath(window.location.pathname) !== clean) {
-        window.history.pushState({}, '', clean);
+      if (replace) window.history.replaceState({}, '', targetUrl);
+      else if (normalizePath(window.location.pathname) !== clean || window.location.hash !== hash) {
+        window.history.pushState({}, '', targetUrl);
       }
     }
     const resolved = resolveRoute(clean);
     setRoute(resolved);
+    if (typeof window !== 'undefined' && hash.length > 1) {
+      const id = hash.slice(1);
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 150);
+    }
     if (resolved.kind === 'app') {
       if (resolved.tool) {
         if (useAppStore.getState().activeToolId !== resolved.tool.id) {

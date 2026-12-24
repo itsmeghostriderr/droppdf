@@ -213,3 +213,19 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
   - Updated `README.md` to document the public-page AdSense script and `/ads.txt` while noting manual ad units remain disabled and `/app` stays ad-free.
 - **Tests updated**: `tests/routes.test.ts` (verifies `public/ads.txt`, `dist/ads.txt`, exact AdSense script once in `<head>` of all 71 public prerendered pages, absence from `noindex` shells, and `dist/sw.js` exclusion of `ads.txt`), `tests/githubSweep.test.ts` (verifies visible `Advertising` disclosure + `AdSlot` returns empty while `ADS_ENABLED` is `false`), and `tests/wrangler.test.ts` (verifies `/ads.txt` header rules).
 - **Checks passed (version kept at `0.1.9`)**: `npm run lint`, `npm run check:version`, `npm run check:i18n`, `npm run build` (71 public pages + 3 noindex shells + `404.html`), `npm run check:dist` (269 files, largest `22.81 MiB` <= `24.00 MiB`), and `npm test` (`169/169`).
+
+---
+
+## 2026-12-24 — Tool Page Back Navigation & FAQ Localized Link Fixes (`v0.1.9`)
+- **Fix 1 (`/tools/<tool>` Back / "All tools" black screen)**:
+  - Added optional `onBack?: () => void` prop (`ToolWorkspaceProps`) in `src/components/ToolWorkspace.tsx` and wired the Back / "All tools" button to `onBack ?? goHome`.
+  - Passed `onBack={() => onNavigate('/app')}` from `src/components/PublicToolPage.tsx` so clicking Back / "All tools" on any `/tools/<tool>` page navigates cleanly to `/app` with the tool list instead of clearing `activeToolId` in-place.
+- **Fix 2 (FAQ `/docs#important` link resetting language to English)**:
+  - Updated `src/components/LandingPage.tsx` so internal links containing `#hash` (like `LANDING_FAQ_LINKS[6] = '/docs#important'`) use SPA navigation instead of triggering a full page reload; only pure same-page `#anchor` links (`href.startsWith('#')`) use native browser anchor jumps.
+  - Updated `navigateTo` in `src/App.tsx` to preserve `#hash` fragments when pushing/replacing browser history state and scroll to the target element after SPA navigation.
+- **Tests added**: `tests/navigationAndLinks.test.ts` (3 regression tests verifying `PublicToolPage` -> `ToolWorkspace` `onBack`, `LandingPage` FAQ `#hash` SPA navigation, and `App.tsx` `navigateTo` hash preservation + scrolling).
+- **Checks run (version kept at `0.1.9`, nothing pushed)**:
+  - `npm run check:version`: **PASS** (`0.1.9`)
+  - `node --test tests/navigationAndLinks.test.ts`: **PASS** (`3/3`)
+  - `npm run lint`, full `npm test`, `npm run check:i18n`, `npm run check:layout`, `npm run build`: **NOT RUN** (`node_modules` / `tsc` / `tsx` / `@babel/parser` not installed in this VM).
+

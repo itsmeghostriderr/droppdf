@@ -433,7 +433,7 @@ export function LandingPage({
                             void handleExternalAnchorClick(e, item.link!.href);
                             return;
                           }
-                          if (item.link!.href.includes('#')) {
+                          if (item.link!.href.startsWith('#')) {
                             return;
                           }
                           e.preventDefault();
