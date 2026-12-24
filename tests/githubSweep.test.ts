@@ -124,12 +124,15 @@ test('trust pages render expected sections and disclose AdSense while manual ad 
     React.createElement(PrivacyPage, { onNavigate: noop, onOpenEncode: noop }),
   );
   assert.ok(privacyHtml.includes('Privacy Policy'));
-  assert.ok(privacyHtml.includes('droppdf_settings'));
-  assert.ok(privacyHtml.includes('/api/settings'));
+  assert.ok(privacyHtml.includes('browser cookie'));
+  assert.ok(privacyHtml.includes('access logs'));
   assert.ok(privacyHtml.includes('/encode'));
   assert.ok(privacyHtml.includes('Buy Me a Coffee'));
   assert.ok(privacyHtml.includes('Google AdSense'));
   assert.ok(privacyHtml.includes('>Advertising<'));
+  assert.ok(privacyHtml.includes('Children'));
+  assert.ok(privacyHtml.includes('Changes to this policy'));
+  assert.equal(privacyHtml.includes('SETTINGS_SECRET'), false);
   assert.equal(privacyHtml.includes('ca-pub-8385819584363142'), false);
   assert.equal(renderToStaticMarkup(React.createElement(AdSlot, { placement: 'header' })), '');
 

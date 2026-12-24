@@ -261,5 +261,21 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
   - `npm test`: **168/169** on first run (only failure was outdated `githubSweep.test.ts:133` asserting `ca-pub-8385819584363142` in privacy text); after updating line 133, `npx tsx --test tests/githubSweep.test.ts` passed **2/2**.
   - `npm run check:layout`: **FAIL** (Playwright Chromium binary not installed at `/opt/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell`; needs `npx playwright install`).
 
+---
+
+## 2026-12-24 — Part 1 of 3: Footer Cleanup & Privacy Page Polish (`v0.1.9`)
+- **Footer**: Removed `"Public pages use Google AdSense."` (and translations) from `footer.noTrackingLine` in all 6 locales (`en`, `hi`, `zh`, `es`, `fr`, `ar`), leaving only the zero-file-uploads statement.
+- **Privacy page (`src/components/TrustPages.tsx`, `src/i18n/types.ts`, all 6 locales)**:
+  - Removed `SETTINGS_SECRET` and developer wording (`HMAC-SHA-256`, `Cloudflare Pages or Workers`, `droppdf_settings`, `/api/settings`) from `privacyPage.settingsCookieBody`, replacing with plain user-facing wording matching real server-optional cookie behavior.
+  - Added `childrenTitle`/`childrenBody` and `changesTitle`/`changesBody` to `src/i18n/types.ts` and all 6 locale files.
+  - Rendered **Third-party services and cookies** (including hosting access logs), **Children’s privacy**, and **Changes to this policy** directly on `PrivacyPage`, keeping the Google AdSense disclosure and `droppdf.support@gmail.com` contact email.
+- **Test update**: Updated `tests/githubSweep.test.ts` to assert visible `browser cookie`, `access logs`, `Children`, and `Changes to this policy` disclosures, and assert `SETTINGS_SECRET` and `ca-pub-8385819584363142` are absent from the privacy page text.
+- **Real check results (version kept at `0.1.9`, nothing pushed)**:
+  - `npm run lint` (`tsc --noEmit`): **PASS** (exit 0)
+  - `npm run check:i18n`: **PASS** (6 languages, 503 keys each, 0 missing/extra/empty; hardcoded UI check passed)
+  - `npm run build`: **PASS** (71 public pages + 3 noindex app shells + `404.html`; `check:dist`: 269 files, 170.58 MiB total, largest `22.81 MiB` <= `24.00 MiB`)
+  - `npm test`: **168/169** on first run (only failure was `githubSweep.test.ts` checking removed developer strings `droppdf_settings` / `/api/settings`); after updating those assertions, `npx tsx --test tests/githubSweep.test.ts` passed **2/2**.
+
+
 
 

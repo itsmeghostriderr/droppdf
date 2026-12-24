@@ -471,6 +471,10 @@ export interface TranslationPack {
     encodeBody: string;
     thirdPartyTitle: string;
     thirdPartyBody: string;
+    childrenTitle: string;
+    childrenBody: string;
+    changesTitle: string;
+    changesBody: string;
   };
   termsPage: {
     title: string;
