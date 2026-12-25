@@ -180,14 +180,8 @@ mod native_impl {
     }
 
     fn find_libreoffice_binary(app_data_dir: &Path) -> Option<PathBuf> {
-        let resolved = resolve_sidecar(SidecarKind::LibreOffice, app_data_dir);
-        if resolved.installed {
-            if let Some(p) = resolved.path {
-                let path = PathBuf::from(&p);
-                if path.is_file() {
-                    return Some(path);
-                }
-            }
+        if let Some(resolved) = resolve_sidecar(SidecarKind::LibreOffice, app_data_dir) {
+            return Some(resolved);
         }
 
         #[cfg(target_os = "windows")]

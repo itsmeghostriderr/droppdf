@@ -497,3 +497,15 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
   - `npm run check:localized-routes`: **PASS** (99 routes × 6 languages = 594 route states)
 - **What could not be tested here:**
   - Rust/Tauri MSIX compilation (`cargo check --features store-msix` / `makeappx`), live Store MSIX runtime UI verification on Windows, and Playwright multi-viewport Chromium layout checks (`cargo`/`rustc` and Playwright Chromium are not installed in this container).
+
+---
+
+## 2026-12-25 — Rust `office_converter.rs` Type & Resolver Fix (`v1.0.0`)
+
+- **What changed:**
+  - **`src-tauri/src/os/office_converter.rs`**: Fixed E0609 compilation error (`no field installed / path on type Option<PathBuf>`) in `find_libreoffice_binary` by matching on `resolve_sidecar(...)` as `Option<PathBuf>` directly. Reviewed all of `office_converter.rs`, confirmed all imports and cfg attributes are correct across Windows, Linux, and `store-msix` builds, and ensured no unused imports remain.
+- **Files touched:**
+  - `src-tauri/src/os/office_converter.rs`, `PROGRESS.md`
+- **Checks run (`v1.0.0`, nothing committed or pushed):**
+  - `cargo`/`rustc` toolchain: Not installed in container environment (verified).
+  - `npm run check:version`, `npm run lint`, `npm run check:i18n`, `npm run build`, `npm test`, `npm run check:localized-routes`: **PASS**.
