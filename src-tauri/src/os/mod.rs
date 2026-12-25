@@ -6,6 +6,8 @@ pub mod ring_state;
 pub mod settings_store;
 pub mod windows_context_menu;
 pub mod windows_drag_watcher;
+#[cfg(all(target_os = "windows", feature = "store-msix"))]
+pub mod windows_store;
 
 pub fn set_context_menu_enabled(enabled: bool, exe_path: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]

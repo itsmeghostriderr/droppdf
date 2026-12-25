@@ -16,6 +16,7 @@ import {
   UPI_PRESET_AMOUNTS,
   UPI_QR_IMAGE,
 } from '../config/support';
+import { isStoreMsixBuild } from '../config/storeBuild';
 import { isTauriRuntime } from '../engine/native';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { getTranslations } from '../i18n/translations';
@@ -50,10 +51,13 @@ export function SupportMethodsPanel({
   const inTauri = isTauriRuntime();
   const isOnline = useOnlineStatus();
 
+  const storeBuild = isStoreMsixBuild();
   const showBmac = isBmacConfigured(bmacUrl);
-  const showUpi = isUpiConfigured(upiId, upiName);
+  const showUpi = !storeBuild && isUpiConfigured(upiId, upiName);
   const showEmail = isEmailConfigured(supportEmail);
-  const hasAny = hasAnyDonationMethod({ bmacUrl, upiId, upiName, upiQrImage, supportEmail });
+  const hasAny = storeBuild
+    ? showBmac
+    : hasAnyDonationMethod({ bmacUrl, upiId, upiName, upiQrImage, supportEmail });
   const indiaTz = isIndiaTimeZone(timeZone);
 
   const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
@@ -134,6 +138,11 @@ export function SupportMethodsPanel({
       className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2.5"
     >
       <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">{t.bmacHint}</p>
+      {storeBuild && (
+        <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          {getUiText(language, 'Optional support via Buy Me a Coffee. It does not unlock any features.')}
+        </p>
+      )}
       {inTauri ? (
         <>
           <button

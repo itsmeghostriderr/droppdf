@@ -41,6 +41,7 @@ import {
   type RingToolInputMode,
 } from '../config/ringTools';
 import { APP_VERSION } from '../config/releases';
+import { isStoreMsixBuild } from '../config/storeBuild';
 import { captureHotkey, isValidHotkey } from '../config/hotkeys';
 import { getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
@@ -363,7 +364,11 @@ export function RingSettingsPanel({
             <p className="font-semibold">{ui("Windows drag watcher needs attention")}</p>
             <p className="mt-0.5">
               {diagnostics?.lastError ||
-                ui('Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Explorer right-click menu.')}
+                ui(
+                  isStoreMsixBuild()
+                    ? 'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Open with → DropPDF.'
+                    : 'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Explorer right-click menu.',
+                )}
             </p>
           </div>
         </div>
@@ -857,6 +862,12 @@ export function RingSettingsPanel({
             />
           </label>
 
+          {!isSimulator && isStoreMsixBuild() && (
+            <div className="sm:col-span-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+              {ui('Open with → DropPDF is available in File Explorer for PDF and image files.')}
+            </div>
+          )}
+
           <div className="rounded-[10px] border border-[var(--color-border)] px-3 py-2.5 text-xs space-y-2">
             <label htmlFor="ring-hotkey-choice" className="block font-medium text-[var(--color-text)]"> {ui("Global Hotkey")} </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -1151,6 +1162,7 @@ export function AboutSafetyPanel() {
   const language = useAppStore((s) => s.language);
   const ui = (text: string) => getUiText(language, text);
   const { latestVersion, isUpdateAvailable } = useLatestVersion();
+  const storeBuild = isStoreMsixBuild();
 
   return (
     <div className="space-y-4">
@@ -1166,13 +1178,15 @@ export function AboutSafetyPanel() {
         </ul>
       </div>
 
-      <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-4 space-y-1.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
-          <ShieldAlert className="w-4 h-4 shrink-0" />
-          <span>{ui("About Windows SmartScreen & Antivirus Notices")}</span>
+      {!storeBuild && (
+        <div className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 p-4 space-y-1.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>{ui("About Windows SmartScreen & Antivirus Notices")}</span>
+          </div>
+          <p className="text-xs text-[var(--color-text-muted)] leading-relaxed"> {ui("DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an “Unknown publisher” notice on first launch or flag global mouse drag hooks until signed.")} </p>
         </div>
-        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed"> {ui("DropPDF is an independent desktop app and is not yet signed with a paid Windows Authenticode certificate. Windows SmartScreen or third-party antivirus software may show an “Unknown publisher” notice on first launch or flag global mouse drag hooks until signed.")} </p>
-      </div>
+      )}
 
       <div className="rounded-[12px] bg-[var(--color-surface-muted)] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
@@ -1183,7 +1197,7 @@ export function AboutSafetyPanel() {
           <SupportButton variant="outline" />
           <div className="text-end">
             <span className="text-[var(--color-text-muted)] tabular-nums">v{APP_VERSION}</span>
-            {isUpdateAvailable && (
+            {!storeBuild && isUpdateAvailable && (
               <p className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]"> {ui("New version v")}{latestVersion} {ui("available")} </p>
             )}
           </div>

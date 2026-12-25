@@ -5,7 +5,7 @@
 
 Files never leave your device. Every operation runs locally inside Web Workers and bundled WebAssembly (`pdf-lib`, `pdfjs-dist`, `qpdf-wasm`, Tesseract OCR with 8 local language/orientation packs, and on-device ONNX background removal) or via the Tauri v2 desktop wrapper.
 
-- **Current repo version**: `0.1.10`
+- **Current repo version**: `1.0.0`
 - **Latest published release**: `v0.1.7`
 
 ---
@@ -96,9 +96,14 @@ For Tauri desktop compilation and manual offline checklists (including `/selftes
 2. In GitHub: **Repo Settings → Actions → General → Workflow permissions → Read and write**.
 3. Create and push a release tag (e.g. for the next release after `v0.1.7`):
    ```bash
-   git tag v0.1.10 && git push origin v0.1.10
+   git tag v1.0.0 && git push origin v1.0.0
    ```
 4. The **Release Desktop Installers** GitHub Actions workflow builds and publishes `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
+
+### Microsoft Store MSIX Package (Optional)
+- Trigger the manual **Build Microsoft Store MSIX** workflow (`.github/workflows/msix.yml`, `workflow_dispatch` only) on `windows-latest`, or run `scripts/build-msix.ps1` on Windows with the Windows SDK (`makepri.exe` and `makeappx.exe`).
+- Uses Cargo feature `store-msix` and frontend flag `VITE_STORE_MSIX=1`, deriving a 4-part package version (`<version>.0`, e.g. `1.0.0.0`) from `package.json` without affecting the website, `.exe`, `.msi`, or Linux builds.
+- Store build disables GitHub release update checks/prompts and the unsigned SmartScreen notice, hides UPI ID/QR while keeping optional Buy Me a Coffee support, uses `Windows.ApplicationModel.StartupTask` for autostart, and uses packaged toast notifications. *Status: MSIX packaging, WinRT `store-msix` compilation, and packaged Explorer behavior have not been verified on Windows yet.*
 
 ---
 

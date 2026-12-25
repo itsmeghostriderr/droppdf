@@ -248,6 +248,27 @@ export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
     fr: 'Les applications sur l’écran d’accueil iPhone et iPad ouvrent les liens dans une vue Safari intégrée. Touchez l’icône Safari pour passer dans votre navigateur, ou copiez le lien ci-dessus.',
     ar: 'تفتح التطبيقات المثبتة على الشاشة الرئيسية في iPhone وiPad الروابط داخل عرض Safari مضمّن. اضغط على أيقونة Safari هناك للانتقال إلى المتصفح، أو انسخ الرابط أعلاه.',
   },
+  'Optional support via Buy Me a Coffee. It does not unlock any features.': {
+    hi: 'Buy Me a Coffee के ज़रिए वैकल्पिक समर्थन। इससे कोई अतिरिक्त सुविधा अनलॉक नहीं होती।',
+    zh: '通过 Buy Me a Coffee 提供自愿支持，不会解锁任何功能。',
+    es: 'Apoyo opcional a través de Buy Me a Coffee. No desbloquea ninguna función.',
+    fr: 'Soutien facultatif via Buy Me a Coffee. Cela ne débloque aucune fonctionnalité.',
+    ar: 'دعم اختياري عبر Buy Me a Coffee. لا يفتح أي ميزات إضافية.',
+  },
+  'Open with → DropPDF is available in File Explorer for PDF and image files.': {
+    hi: 'PDF और इमेज फ़ाइलों के लिए File Explorer में "Open with → DropPDF" उपलब्ध है।',
+    zh: '对于 PDF 和图片文件，可在文件资源管理器中使用“打开方式 → DropPDF”。',
+    es: '«Abrir con → DropPDF» está disponible en el Explorador de archivos para archivos PDF e imágenes.',
+    fr: '« Ouvrir avec → DropPDF » est disponible dans l’Explorateur de fichiers pour les fichiers PDF et les images.',
+    ar: 'يتوفر خيار «فتح باستخدام ← DropPDF» في مستكشف الملفات لملفات PDF والصور.',
+  },
+  'Global mouse hook could not be installed. You can still trigger the ring with your hotkey or Open with → DropPDF.': {
+    hi: 'ग्लोबल माउस हुक इंस्टॉल नहीं हो सका। आप फिर भी हॉटकी या "Open with → DropPDF" से रिंग खोल सकते हैं।',
+    zh: '无法安装全局鼠标钩子。你仍可使用快捷键或“打开方式 → DropPDF”打开环形菜单。',
+    es: 'No se pudo instalar el gancho global del ratón. Aún puedes abrir el anillo con tu atajo o «Abrir con → DropPDF».',
+    fr: 'Le crochet souris global n’a pas pu être installé. Vous pouvez toujours ouvrir l’anneau avec votre raccourci ou « Ouvrir avec → DropPDF ».',
+    ar: 'تعذّر تثبيت خطاف الماوس العام. لا يزال بإمكانك فتح الحلقة عبر الاختصار أو «فتح باستخدام ← DropPDF».',
+  },
   'Could not open browser automatically. Copy the link above and paste it into your browser.': {
     hi: 'ब्राउज़र अपने-आप नहीं खुल सका। ऊपर दिया गया लिंक कॉपी करें और अपने ब्राउज़र में पेस्ट करें।',
     zh: '无法自动打开浏览器。请复制上方链接并粘贴到浏览器中打开。',

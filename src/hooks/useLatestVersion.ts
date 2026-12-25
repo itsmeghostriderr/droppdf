@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { APP_VERSION, getLatestRelease, type LatestReleaseInfo } from '../config/releases';
+import { isStoreMsixBuild } from '../config/storeBuild';
 
 let latestRelease: LatestReleaseInfo | null = null;
 let latestReleaseResolved = false;
@@ -13,6 +14,9 @@ function publishRelease(release: LatestReleaseInfo | null): void {
 }
 
 function loadLatestRelease(forceRefresh = false): Promise<LatestReleaseInfo | null> {
+  if (isStoreMsixBuild()) {
+    return Promise.resolve(null);
+  }
   if (forceRefresh || !latestReleasePromise) {
     latestReleasePromise = getLatestRelease(forceRefresh ? { forceRefresh: true } : undefined).then(
       (release) => {
@@ -82,18 +86,30 @@ export function isVersionNewer(latest: string, installed: string): boolean {
 }
 
 export function useLatestVersion() {
+  const storeBuild = isStoreMsixBuild();
   const [state, setState] = useState({ release: latestRelease, resolved: latestReleaseResolved });
 
   useEffect(() => {
+    if (storeBuild) return;
     listeners.add(setState);
     setState({ release: latestRelease, resolved: latestReleaseResolved });
     void loadLatestRelease();
     return () => {
       listeners.delete(setState);
     };
-  }, []);
+  }, [storeBuild]);
 
   const refreshLatestRelease = useCallback(() => loadLatestRelease(true), []);
+  if (storeBuild) {
+    return {
+      release: null,
+      loading: false,
+      lookupFailed: false,
+      latestVersion: APP_VERSION,
+      isUpdateAvailable: false,
+      refreshLatestRelease,
+    };
+  }
   const latestVersion = resolveLatestVersion(state.release?.version);
 
   return {

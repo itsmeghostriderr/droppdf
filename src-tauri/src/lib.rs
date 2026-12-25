@@ -24,7 +24,9 @@ use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, RunEvent, State, UserAttentionType, WindowEvent,
 };
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+#[cfg(not(all(target_os = "windows", feature = "store-msix")))]
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
@@ -537,7 +539,15 @@ fn platform_notify(title: String, body: String) -> Result<bool, String> {
         return Ok(true);
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", feature = "store-msix"))]
+    {
+        std::thread::spawn(move || {
+            let _ = os::windows_store::show_packaged_toast(&safe_title, &safe_body);
+        });
+        return Ok(true);
+    }
+
+    #[cfg(all(target_os = "windows", not(feature = "store-msix")))]
     {
         std::thread::spawn(move || {
             use std::os::windows::process::CommandExt;
@@ -674,13 +684,58 @@ async fn platform_pick_output_folder(app: AppHandle) -> Option<String> {
         .and_then(|p| p.as_path().map(|pb| pb.to_string_lossy().to_string()))
 }
 
+fn is_autostart_enabled_impl(app: &AppHandle) -> bool {
+    #[cfg(all(target_os = "windows", feature = "store-msix"))]
+    {
+        let _ = app;
+        return os::windows_store::is_startup_task_enabled();
+    }
+    #[cfg(not(all(target_os = "windows", feature = "store-msix")))]
+    {
+        app.autolaunch().is_enabled().unwrap_or(false)
+    }
+}
+
+fn set_autostart_enabled_impl(app: &AppHandle, enabled: bool) -> Result<bool, String> {
+    #[cfg(all(target_os = "windows", feature = "store-msix"))]
+    {
+        let _ = app;
+        return os::windows_store::set_startup_task_enabled(enabled);
+    }
+    #[cfg(not(all(target_os = "windows", feature = "store-msix")))]
+    {
+        let autostart = app.autolaunch();
+        if enabled {
+            autostart
+                .enable()
+                .map_err(|e| format!("Failed enabling autostart: {e}"))?;
+        } else {
+            autostart
+                .disable()
+                .map_err(|e| format!("Failed disabling autostart: {e}"))?;
+        }
+        Ok(autostart.is_enabled().unwrap_or(enabled))
+    }
+}
+
 #[tauri::command]
 fn platform_toggle_context_menu(enabled: bool) -> Result<(), String> {
-    let exe = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .to_string_lossy()
-        .to_string();
-    os::set_context_menu_enabled(enabled, &exe)
+    #[cfg(all(target_os = "windows", feature = "store-msix"))]
+    {
+        let _ = enabled;
+        return Err(
+            "Microsoft Store packages cannot write legacy HKCU Explorer context menu registry keys. Use Windows file associations (Open with -> DropPDF) until packaged IExplorerCommand support is added."
+                .to_string(),
+        );
+    }
+    #[cfg(not(all(target_os = "windows", feature = "store-msix")))]
+    {
+        let exe = std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .to_string_lossy()
+            .to_string();
+        os::set_context_menu_enabled(enabled, &exe)
+    }
 }
 
 #[tauri::command]
@@ -731,12 +786,7 @@ fn platform_save_ring_settings(
     }
 
     // Sync autostart setting cleanly
-    let autostart = app.autolaunch();
-    if settings.start_with_windows {
-        let _ = autostart.enable();
-    } else {
-        let _ = autostart.disable();
-    }
+    let _ = set_autostart_enabled_impl(&app, settings.start_with_windows);
 
     sync_tray_items(&app, &settings);
     let _ = app.emit("droppdf://ring-settings-changed", &settings);
@@ -748,7 +798,7 @@ fn platform_get_ring_diagnostics(
     app: AppHandle,
     diagnostics: State<'_, SharedDiagnostics>,
 ) -> FullDiagnosticsSnapshot {
-    let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_enabled = is_autostart_enabled_impl(&app);
     FullDiagnosticsSnapshot {
         base: diagnostics.snapshot(autostart_enabled),
         extra: get_overlay_extra_diagnostics(&app),
@@ -765,7 +815,7 @@ fn platform_write_diagnostics_log(
     app: AppHandle,
     diagnostics: State<'_, SharedDiagnostics>,
 ) -> Result<String, String> {
-    let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_enabled = is_autostart_enabled_impl(&app);
     diagnostics.write_full_snapshot_to_log(autostart_enabled)
 }
 
@@ -794,31 +844,22 @@ fn platform_set_autostart(
     state: State<'_, AppSettingsState>,
     enabled: bool,
 ) -> Result<bool, String> {
-    let autostart = app.autolaunch();
-    if enabled {
-        autostart
-            .enable()
-            .map_err(|e| format!("Failed enabling autostart: {e}"))?;
-    } else {
-        autostart
-            .disable()
-            .map_err(|e| format!("Failed disabling autostart: {e}"))?;
-    }
+    let applied = set_autostart_enabled_impl(&app, enabled)?;
 
     if let Ok(mut guard) = state.0.lock() {
-        guard.start_with_windows = enabled;
+        guard.start_with_windows = applied;
         guard.first_run_autostart_prompted = true;
         let data_dir = app_data_dir_or_cwd(&app);
         let _ = save_settings(&data_dir, &guard);
         let _ = app.emit("droppdf://ring-settings-changed", &*guard);
     }
 
-    Ok(autostart.is_enabled().unwrap_or(enabled))
+    Ok(applied)
 }
 
 #[tauri::command]
 fn platform_is_autostart_enabled(app: AppHandle) -> bool {
-    app.autolaunch().is_enabled().unwrap_or(false)
+    is_autostart_enabled_impl(&app)
 }
 
 #[tauri::command]
@@ -1211,15 +1252,10 @@ pub fn run() {
                         ))
                         .blocking_show();
 
-                    let autostart = app_prompt.autolaunch();
-                    if accepted {
-                        let _ = autostart.enable();
-                    } else {
-                        let _ = autostart.disable();
-                    }
+                    let applied = set_autostart_enabled_impl(&app_prompt, accepted).unwrap_or(false);
 
                     if let Ok(mut guard) = app_prompt.state::<AppSettingsState>().0.lock() {
-                        guard.start_with_windows = accepted;
+                        guard.start_with_windows = applied;
                         guard.first_run_autostart_prompted = true;
                         let data_dir = app_data_dir_or_cwd(&app_prompt);
                         let _ = save_settings(&data_dir, &guard);

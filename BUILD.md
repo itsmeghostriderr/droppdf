@@ -91,8 +91,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/msi/DropPDF_0.1.10_x64_en-US.msi`
-   - `src-tauri/target/release/bundle/nsis/DropPDF_0.1.10_x64-setup.exe`
+   - `src-tauri/target/release/bundle/msi/DropPDF_1.0.0_x64_en-US.msi`
+   - `src-tauri/target/release/bundle/nsis/DropPDF_1.0.0_x64-setup.exe`
 
 ### B. Linux (`.AppImage` and `.deb`)
 1. Install Rust:
@@ -112,8 +112,8 @@ All heavy client-side assets are bundled under `public/` and precached by Workbo
    npx tauri build
    ```
    Outputs:
-   - `src-tauri/target/release/bundle/appimage/DropPDF_0.1.10_amd64.AppImage`
-   - `src-tauri/target/release/bundle/deb/DropPDF_0.1.10_amd64.deb`
+   - `src-tauri/target/release/bundle/appimage/DropPDF_1.0.0_amd64.AppImage`
+   - `src-tauri/target/release/bundle/deb/DropPDF_1.0.0_amd64.deb`
 
 ---
 
@@ -149,7 +149,7 @@ Run every step on a real Windows 10/11 desktop after installing `DropPDF-Setup.e
 2. In GitHub: **Repo Settings -> Actions -> General -> Workflow permissions -> Read and write**.
 3. Run:
    ```bash
-   git tag v0.1.10 && git push origin v0.1.10
+   git tag v1.0.0 && git push origin v1.0.0
    ```
 4. Wait for the Actions run to finish; the release is published automatically with `DropPDF-Setup.exe`, `DropPDF-Setup.msi`, `DropPDF.AppImage`, and `DropPDF.deb`.
 5. Host the website (Vercel recommended — see Section 9; or Cloudflare Pages / Netlify / GitHub Pages using `public/_redirects` and `public/404.html`).
