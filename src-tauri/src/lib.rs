@@ -395,10 +395,18 @@ async fn platform_read_file_path(path: String) -> Result<TauriFileDto, String> {
             "image/bmp"
         } else if lower.ends_with(".heic") || lower.ends_with(".heif") {
             "image/heic"
+        } else if lower.ends_with(".svg") {
+            "image/svg+xml"
         } else if lower.ends_with(".docx") {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         } else if lower.ends_with(".xlsx") {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        } else if lower.ends_with(".xls") {
+            "application/vnd.ms-excel"
+        } else if lower.ends_with(".pptx") {
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        } else if lower.ends_with(".csv") {
+            "text/csv"
         } else {
             "application/octet-stream"
         }

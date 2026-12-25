@@ -771,7 +771,7 @@ pub fn set_overlay_popup_size(
     let center_y = cur_pos.y + (cur_size.height as i32) / 2;
 
     let mut scale = win.scale_factor().unwrap_or(1.0);
-    let mut mon_bounds: Option<(i32, i32, i32, i32)> = None;
+    let mut work_bounds: Option<(i32, i32, i32, i32)> = None;
     if let Ok(monitors) = app.available_monitors() {
         let matched = monitors.iter().find(|m| {
             let p = m.position();
@@ -783,12 +783,17 @@ pub fn set_overlay_popup_size(
         });
         if let Some(m) = matched.or_else(|| monitors.first()) {
             scale = m.scale_factor();
-            mon_bounds = Some((
-                m.position().x,
-                m.position().y,
-                m.size().width as i32,
-                m.size().height as i32,
-            ));
+            let wa = m.work_area();
+            let full = m.size();
+            let wa_w = wa.size.width as i32;
+            let wa_h = wa.size.height as i32;
+            let mut usable_h = wa_h;
+            // Fallback taskbar safety margin if a platform reports full monitor height as work_area.
+            if wa_h >= full.height as i32 {
+                let margin = (48.0 * if scale.is_finite() && scale > 0.0 { scale } else { 1.0 }).round() as i32;
+                usable_h = (wa_h - margin).max(240);
+            }
+            work_bounds = Some((wa.position.x, wa.position.y, wa_w, usable_h));
         }
     }
     let safe_scale = if scale.is_finite() && scale > 0.0 {
@@ -798,10 +803,10 @@ pub fn set_overlay_popup_size(
     };
 
     let logical_w = width_logical.clamp(280.0, 520.0);
-    let max_logical_h = mon_bounds
-        .map(|(_, _, _, mh)| ((mh as f64 / safe_scale) - 48.0).max(240.0))
+    let max_logical_h = work_bounds
+        .map(|(_, _, _, wh)| ((wh as f64 / safe_scale) - 16.0).max(220.0))
         .unwrap_or(820.0);
-    let logical_h = height_logical.clamp(120.0, max_logical_h);
+    let logical_h = height_logical.clamp(110.0, max_logical_h);
 
     let phys_w = (logical_w * safe_scale).round() as u32;
     let phys_h = (logical_h * safe_scale).round() as u32;
@@ -811,23 +816,27 @@ pub fn set_overlay_popup_size(
     if entering_popup {
         let mut next_x = center_x - (phys_w as i32) / 2;
         let mut next_y = center_y - (phys_h as i32) / 2;
-        if let Some((mx, my, mw, mh)) = mon_bounds {
-            let max_x = mx + mw - phys_w as i32;
-            let max_y = my + mh - phys_h as i32;
-            next_x = if max_x >= mx { next_x.clamp(mx, max_x) } else { mx };
-            next_y = if max_y >= my { next_y.clamp(my, max_y) } else { my };
+        if let Some((wx, wy, ww, wh)) = work_bounds {
+            let max_x = wx + ww - phys_w as i32;
+            let max_y = wy + wh - phys_h as i32;
+            next_x = if max_x >= wx { next_x.clamp(wx, max_x) } else { wx };
+            next_y = if max_y >= wy { next_y.clamp(wy, max_y) } else { wy };
         }
         let _ = win.set_position(PhysicalPosition::new(next_x, next_y));
-    } else if let Some((mx, my, mw, mh)) = mon_bounds {
-        // Keep the user's dragged position anchored; only nudge if height growth overflows the monitor.
+    } else if let Some((wx, wy, ww, wh)) = work_bounds {
+        // Keep the user's dragged position anchored; only nudge if growth overflows the work area.
         let mut next_x = cur_pos.x;
         let mut next_y = cur_pos.y;
-        let max_x = mx + mw - phys_w as i32;
-        let max_y = my + mh - phys_h as i32;
-        if next_x > max_x && max_x >= mx {
+        let max_x = wx + ww - phys_w as i32;
+        let max_y = wy + wh - phys_h as i32;
+        if next_x < wx {
+            next_x = wx;
+        } else if next_x > max_x && max_x >= wx {
             next_x = max_x;
         }
-        if next_y > max_y && max_y >= my {
+        if next_y < wy {
+            next_y = wy;
+        } else if next_y > max_y && max_y >= wy {
             next_y = max_y;
         }
         if next_x != cur_pos.x || next_y != cur_pos.y {

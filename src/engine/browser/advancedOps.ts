@@ -748,8 +748,21 @@ export async function imageCompressOp(
 ): Promise<EngineResult> {
   checkAborted(ctx?.signal);
   ctx?.onProgress?.(15, 'Compressing image locally...');
-  const inputFile = new File([new Uint8Array(file.bytes)], file.name, {
-    type: file.mimeType || 'image/jpeg',
+  const { isSvgInput } = await import('../../utils/svgSanitizer');
+  const isSvg = isSvgInput(file.bytes, file.mimeType, file.name);
+  let sourceBytes = file.bytes;
+  let sourceMime = file.mimeType || 'image/jpeg';
+  let sourceName = file.name;
+
+  if (isSvg) {
+    const svgCanvas = await decodeImageToCanvas(file.bytes, file.mimeType, file.name);
+    sourceBytes = await canvasToBytes(svgCanvas, 'image/png', 0.92);
+    sourceMime = 'image/png';
+    sourceName = `${stripExtension(file.name)}.png`;
+  }
+
+  const inputFile = new File([new Uint8Array(sourceBytes)], sourceName, {
+    type: sourceMime,
   });
 
   const { default: imageCompression } = await import('browser-image-compression');
@@ -766,7 +779,7 @@ export async function imageCompressOp(
 
   checkAborted(ctx?.signal);
   const outBytes = new Uint8Array(await compressedBlob.arrayBuffer());
-  if (outBytes.byteLength >= file.bytes.byteLength && !options.stripExif) {
+  if (!isSvg && outBytes.byteLength >= file.bytes.byteLength && !options.stripExif) {
     ctx?.onProgress?.(100, 'Done');
     return {
       files: [{ name: file.name, mimeType: file.mimeType, bytes: new Uint8Array(file.bytes) }],
@@ -779,13 +792,13 @@ export async function imageCompressOp(
     };
   }
 
-  const ext = file.name.split('.').pop() || 'jpg';
+  const ext = isSvg ? 'png' : file.name.split('.').pop() || 'jpg';
   ctx?.onProgress?.(100, 'Done');
   return {
     files: [
       {
         name: `${stripExtension(file.name)}_compressed.${ext}`,
-        mimeType: compressedBlob.type || file.mimeType,
+        mimeType: compressedBlob.type || sourceMime,
         bytes: outBytes,
       },
     ],

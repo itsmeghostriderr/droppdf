@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of['dist','server.js'])fs.rmSync(p,{recursive:true,force:true})})\"",
     "lint": "tsc --noEmit",
-    "test": "node scripts/check-version.mjs && tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/ringPart2.test.ts tests/annotate.test.ts tests/fileLimits.test.ts tests/maskProcessing.test.ts tests/base64.test.ts tests/pdfToWord.test.ts tests/officeToPdf.test.ts tests/workspace.test.ts tests/encode.test.ts tests/routes.test.ts tests/siteUrl.test.ts tests/externalLinks.test.ts tests/support.test.ts tests/githubSweep.test.ts tests/part3.test.ts tests/part4.test.ts tests/wrangler.test.ts tests/distGuard.test.ts tests/i18n.test.ts tests/settingsWorker.test.ts tests/toolPagesLocalization.test.ts",
+    "test": "node scripts/check-version.mjs && tsx --test tests/engine.test.ts tests/ringDemo.test.ts tests/releases.test.ts tests/ringSettings.test.ts tests/ringPart2.test.ts tests/annotate.test.ts tests/fileLimits.test.ts tests/maskProcessing.test.ts tests/base64.test.ts tests/pdfToWord.test.ts tests/officeToPdf.test.ts tests/svgSanitizer.test.ts tests/workspace.test.ts tests/encode.test.ts tests/routes.test.ts tests/siteUrl.test.ts tests/externalLinks.test.ts tests/support.test.ts tests/githubSweep.test.ts tests/part3.test.ts tests/part4.test.ts tests/wrangler.test.ts tests/distGuard.test.ts tests/i18n.test.ts tests/settingsWorker.test.ts tests/toolPagesLocalization.test.ts",
     "check:localized-routes": "node scripts/check-localized-routes.mjs",
     "check:layout": "node scripts/check-layout.mjs"
   },

@@ -96,9 +96,23 @@
               <uap:FileType ContentType="image/jpeg">.jpg</uap:FileType>
               <uap:FileType ContentType="image/jpeg">.jpeg</uap:FileType>
               <uap:FileType ContentType="image/webp">.webp</uap:FileType>
+              <uap:FileType ContentType="image/svg+xml">.svg</uap:FileType>
               <uap:FileType ContentType="image/bmp">.bmp</uap:FileType>
               <uap:FileType ContentType="image/heic">.heic</uap:FileType>
               <uap:FileType ContentType="image/heif">.heif</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="droppdf-office">
+            <uap:DisplayName>DropPDF Office Document</uap:DisplayName>
+            <uap:Logo>Assets\StoreLogo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document">.docx</uap:FileType>
+              <uap:FileType ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">.xlsx</uap:FileType>
+              <uap:FileType ContentType="application/vnd.ms-excel">.xls</uap:FileType>
+              <uap:FileType ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation">.pptx</uap:FileType>
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>

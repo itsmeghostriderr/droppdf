@@ -12,7 +12,7 @@ import {
   Maximize2,
   Unlock,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RingToolKey } from '../config/ringSettings';
 import type { CompressionLevel, OcrLanguage } from '../engine/types';
 import { formatComponentFileLimit } from '../i18n/componentCopy';
@@ -117,6 +117,20 @@ export function RingPopover({
   const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
   const mergeListRef = useRef<HTMLDivElement>(null);
   const dragPointerIdRef = useRef<number | null>(null);
+  const [compactLayout, setCompactLayout] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (window.screen?.availHeight || window.innerHeight || 900) <= 720;
+  });
+
+  useEffect(() => {
+    const updateCompact = () => {
+      const avail = window.screen?.availHeight || window.innerHeight || 900;
+      setCompactLayout(avail <= 720);
+    };
+    updateCompact();
+    window.addEventListener('resize', updateCompact);
+    return () => window.removeEventListener('resize', updateCompact);
+  }, []);
 
   const primaryName = files.length > 0 ? fileNameOf(files[0]) : '';
   const displayFileLabel =
@@ -170,8 +184,11 @@ export function RingPopover({
     ? formatComponentFileLimit(language, 'imageUtilities', resizePreview.memoryWarning)
     : null;
 
+  const mergeNeedsMoreFiles = toolId === 'merge' && values.mergePaths.length < 2;
+
   const canRun = useMemo(() => {
     if (running) return false;
+    if (mergeNeedsMoreFiles) return false;
     if (toolId === 'protect' || toolId === 'unlock') return pwdValidation.valid;
     if (toolId === 'split' || toolId === 'deletePages' || toolId === 'rotate') {
       return pageValidation.valid;
@@ -182,7 +199,7 @@ export function RingPopover({
     }
     if (toolId === 'watermark' && !values.watermarkText.trim()) return false;
     return true;
-  }, [running, toolId, pwdValidation.valid, pageValidation.valid, values.resizeValue, values.watermarkText, resizePreview]);
+  }, [running, mergeNeedsMoreFiles, toolId, pwdValidation.valid, pageValidation.valid, values.resizeValue, values.watermarkText, resizePreview]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     onActivity();
@@ -303,16 +320,25 @@ export function RingPopover({
       onMinimize={onMinimize && (isTauriRuntime() || running) ? onMinimize : undefined}
       onKeyDown={handleKeyDown}
       onMouseMove={onActivity}
-      panelClassName="w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]"
-      contentClassName="min-h-0 flex-1 overflow-y-auto space-y-3"
+      panelClassName={
+        compactLayout
+          ? 'w-full max-w-[400px] p-3 shadow-2xl border border-[var(--color-border)]'
+          : 'w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]'
+      }
+      contentClassName={
+        compactLayout
+          ? 'min-h-0 flex-1 overflow-y-auto space-y-2'
+          : 'min-h-0 flex-1 overflow-y-auto space-y-3'
+      }
       backdropClassName={isTauriRuntime() ? 'bg-transparent' : 'bg-black/25'}
       nativeWindowDrag={isTauriRuntime()}
+      nativeWidth={isTauriRuntime() ? (compactLayout ? 400 : 360) : undefined}
       onNativeDragStart={isTauriRuntime() ? onNativeDragStart : undefined}
       onNativeResize={isTauriRuntime() ? onNativeResize : undefined}
     >
       {/* Protect PDF */}
       {toolId === 'protect' && (
-        <div className="space-y-2.5">
+        <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
           <div className="relative">
             <input
               type={showPwd ? 'text' : 'password'}
@@ -412,7 +438,7 @@ export function RingPopover({
 
       {/* Split & Delete Pages */}
       {(toolId === 'split' || toolId === 'deletePages') && (
-        <div className="space-y-2.5">
+        <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
           {toolId === 'split' && (
             <div className="space-y-1.5">
               {(
@@ -608,7 +634,7 @@ export function RingPopover({
 
       {/* Resize Image */}
       {toolId === 'imageResize' && (
-        <div className="space-y-2.5">
+        <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
           {imageMeta && (
             <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums"> {ui("Current:")} <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} {ui("px")}</strong> · {formatBytes(imageMeta.bytes)}
             </p>
@@ -735,7 +761,14 @@ export function RingPopover({
       {/* Merge List with pointer drag reorder */}
       {toolId === 'merge' && (
         <div className="space-y-2">
-          <div ref={mergeListRef} className="max-h-36 overflow-y-auto space-y-1 pe-0.5">
+          <div
+            ref={mergeListRef}
+            className={
+              values.mergePaths.length > (compactLayout ? 6 : 8)
+                ? 'max-h-[240px] overflow-y-auto space-y-1 pe-0.5'
+                : 'space-y-1 pe-0.5'
+            }
+          >
             {values.mergePaths.map((p, idx) => {
               const showDropBefore = dragIdx !== null && dropTargetIdx === idx && dragIdx > idx;
               const showDropAfter = dragIdx !== null && dropTargetIdx === idx && dragIdx < idx;
@@ -812,6 +845,12 @@ export function RingPopover({
             className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
           />
         </div>
+      )}
+
+      {mergeNeedsMoreFiles && (
+        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+          {ui('Add at least 2 PDF files to merge.')}
+        </p>
       )}
 
       {progressText && running && (

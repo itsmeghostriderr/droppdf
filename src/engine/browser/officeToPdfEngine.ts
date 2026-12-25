@@ -21,6 +21,7 @@ import {
 } from '../../utils/docConversionHelpers';
 import { compareCanvasesSimilarity } from '../../utils/visualDiff';
 import { checkAborted, stripExtension } from './pdfLibOps';
+import { parsePptxArchive, PX_TO_PT, renderPptxModelToHtmlPages } from './pptxToPdf';
 
 export interface ExcelStyledCell {
   text: string;
@@ -363,61 +364,31 @@ function renderExcelModelToHtmlPages(
     const contentW = pageW - pad * 2;
     const naturalW = sheet.colWidthsPx.reduce((s, w) => s + w, 0) || contentW;
     const scaleX = fitWide && naturalW > contentW ? contentW / naturalW : 1;
+    const headerRowH = repeatHeader && sheet.rows.length > 0 ? Math.max(22, sheet.rowHeightsPx[0] || 24) : 0;
+    const headingReserveH = 34;
+    const bodyBudgetH = Math.max(180, pageH - pad * 2 - headingReserveH - headerRowH - 12);
 
-    const section = document.createElement('section');
-    section.className = 'droppdf-excel-page';
-    section.style.width = `${pageW}px`;
-    section.style.minHeight = `${pageH}px`;
-    section.style.padding = `${pad}px`;
-    section.style.boxSizing = 'border-box';
-    section.style.background = '#FFFFFF';
-    section.style.fontFamily = 'Noto Sans, Liberation Sans, Arial, sans-serif';
-    section.style.color = '#1B2A2A';
-
-    const heading = document.createElement('div');
-    heading.textContent = sheet.name;
-    heading.style.fontSize = '15px';
-    heading.style.fontWeight = '700';
-    heading.style.marginBottom = '10px';
-    heading.style.color = '#0B7A6B';
-    section.appendChild(heading);
-
-    const wrap = document.createElement('div');
-    wrap.style.width = '100%';
-    wrap.style.overflow = 'hidden';
-
-    const table = document.createElement('table');
-    table.style.borderCollapse = 'collapse';
-    table.style.tableLayout = 'fixed';
-    table.style.width = `${Math.round(naturalW * scaleX)}px`;
-
-    const colgroup = document.createElement('colgroup');
-    for (const cw of sheet.colWidthsPx) {
-      const col = document.createElement('col');
-      col.style.width = `${Math.max(24, Math.round(cw * scaleX))}px`;
-      colgroup.appendChild(col);
-    }
-    table.appendChild(colgroup);
-
-    const buildTr = (row: ExcelStyledCell[], rIdx: number): HTMLTableRowElement => {
+    const buildTr = (row: ExcelStyledCell[], rIdx: number, isHeaderBand = false): HTMLTableRowElement => {
       const tr = document.createElement('tr');
-      tr.style.height = `${sheet.rowHeightsPx[rIdx] || 22}px`;
+      tr.style.minHeight = `${sheet.rowHeightsPx[rIdx] || 22}px`;
       for (const cell of row) {
         if (cell.skip) continue;
-        const td = document.createElement(rIdx === 0 && repeatHeader ? 'th' : 'td');
+        const td = document.createElement(isHeaderBand ? 'th' : 'td');
         if (cell.rowSpan > 1) td.rowSpan = cell.rowSpan;
         if (cell.colSpan > 1) td.colSpan = cell.colSpan;
         td.textContent = cell.text;
         td.style.padding = '3px 5px';
         td.style.fontSize = `${Math.max(7, Math.round(cell.fontSizePt * scaleX * 1.15))}px`;
-        td.style.fontWeight = cell.bold || (rIdx === 0 && repeatHeader) ? '700' : '400';
+        td.style.fontWeight = cell.bold || isHeaderBand ? '700' : '400';
         td.style.fontStyle = cell.italic ? 'italic' : 'normal';
         td.style.color = `#${cell.colorHex}`;
         if (cell.bgHex) td.style.backgroundColor = `#${cell.bgHex}`;
-        else if (rIdx === 0 && repeatHeader) td.style.backgroundColor = '#E8F5F3';
+        else if (isHeaderBand) td.style.backgroundColor = '#E8F5F3';
         td.style.textAlign = cell.align;
         td.style.verticalAlign = 'middle';
-        td.style.whiteSpace = cell.wrapText ? 'normal' : 'nowrap';
+        const shouldWrap = cell.wrapText || scaleX < 0.85;
+        td.style.whiteSpace = shouldWrap ? 'normal' : 'nowrap';
+        td.style.wordBreak = shouldWrap ? 'break-word' : 'normal';
         td.style.overflow = 'hidden';
         td.style.border =
           cell.hasBorder || showGrid ? '1px solid #CBD5D5' : '1px solid transparent';
@@ -426,41 +397,106 @@ function renderExcelModelToHtmlPages(
       return tr;
     };
 
-    if (sheet.rows.length > 0 && repeatHeader) {
-      const thead = document.createElement('thead');
-      thead.appendChild(buildTr(sheet.rows[0], 0));
-      table.appendChild(thead);
-    }
+    const startRowIdx = repeatHeader && sheet.rows.length > 0 ? 1 : 0;
+    const rowChunks: number[][] = [];
+    let currentChunk: number[] = [];
+    let usedH = 0;
+    let activeSpanUntilRow = -1;
 
-    const tbody = document.createElement('tbody');
-    const startR = repeatHeader ? 1 : 0;
-    for (let r = startR; r < sheet.rows.length; r++) {
-      tbody.appendChild(buildTr(sheet.rows[r], r));
-    }
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    section.appendChild(wrap);
-
-    // Render embedded images/charts extracted from xl/media/*
-    if (sheet.embeddedMedia.length > 0) {
-      const mediaRow = document.createElement('div');
-      mediaRow.style.marginTop = '12px';
-      mediaRow.style.display = 'flex';
-      mediaRow.style.flexWrap = 'wrap';
-      mediaRow.style.gap = '10px';
-      for (const m of sheet.embeddedMedia) {
-        const img = document.createElement('img');
-        img.src = bytesToDataUrl(m.bytes, m.mimeType);
-        img.alt = escapeHtml(m.name);
-        img.style.maxWidth = `${Math.round(contentW * 0.48)}px`;
-        img.style.maxHeight = '240px';
-        img.style.objectFit = 'contain';
-        mediaRow.appendChild(img);
+    for (let r = startRowIdx; r < sheet.rows.length; r++) {
+      for (const cell of sheet.rows[r]) {
+        if (!cell.skip && cell.rowSpan > 1) {
+          activeSpanUntilRow = Math.max(activeSpanUntilRow, r + cell.rowSpan - 1);
+        }
       }
-      section.appendChild(mediaRow);
+      const rh = Math.max(20, sheet.rowHeightsPx[r] || 24);
+      if (currentChunk.length > 0 && usedH + rh > bodyBudgetH && r > activeSpanUntilRow) {
+        rowChunks.push(currentChunk);
+        currentChunk = [];
+        usedH = 0;
+      }
+      currentChunk.push(r);
+      usedH += rh;
+    }
+    if (currentChunk.length > 0 || rowChunks.length === 0) {
+      rowChunks.push(currentChunk);
     }
 
-    pageEls.push(section);
+    for (let chunkIdx = 0; chunkIdx < rowChunks.length; chunkIdx++) {
+      const section = document.createElement('section');
+      section.className = 'droppdf-excel-page';
+      section.style.width = `${pageW}px`;
+      section.style.minHeight = `${pageH}px`;
+      section.style.padding = `${pad}px`;
+      section.style.boxSizing = 'border-box';
+      section.style.background = '#FFFFFF';
+      section.style.fontFamily =
+        "'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', 'Liberation Sans', Arial, sans-serif";
+      section.style.color = '#1B2A2A';
+
+      const heading = document.createElement('div');
+      heading.textContent =
+        rowChunks.length > 1 ? `${sheet.name} (${chunkIdx + 1}/${rowChunks.length})` : sheet.name;
+      heading.style.fontSize = '15px';
+      heading.style.fontWeight = '700';
+      heading.style.marginBottom = '10px';
+      heading.style.color = '#0B7A6B';
+      section.appendChild(heading);
+
+      if (sheet.rows.length > 0) {
+        const wrap = document.createElement('div');
+        wrap.style.width = '100%';
+        wrap.style.overflow = 'hidden';
+
+        const table = document.createElement('table');
+        table.style.borderCollapse = 'collapse';
+        table.style.tableLayout = 'fixed';
+        table.style.width = `${Math.round(naturalW * scaleX)}px`;
+
+        const colgroup = document.createElement('colgroup');
+        for (const cw of sheet.colWidthsPx) {
+          const col = document.createElement('col');
+          col.style.width = `${Math.max(24, Math.round(cw * scaleX))}px`;
+          colgroup.appendChild(col);
+        }
+        table.appendChild(colgroup);
+
+        if (repeatHeader) {
+          const thead = document.createElement('thead');
+          thead.appendChild(buildTr(sheet.rows[0], 0, true));
+          table.appendChild(thead);
+        }
+
+        const tbody = document.createElement('tbody');
+        for (const rIdx of rowChunks[chunkIdx]) {
+          tbody.appendChild(buildTr(sheet.rows[rIdx], rIdx, false));
+        }
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        section.appendChild(wrap);
+      }
+
+      // Render embedded images/charts extracted from xl/media/* on the final page of the sheet
+      if (chunkIdx === rowChunks.length - 1 && sheet.embeddedMedia.length > 0) {
+        const mediaRow = document.createElement('div');
+        mediaRow.style.marginTop = '12px';
+        mediaRow.style.display = 'flex';
+        mediaRow.style.flexWrap = 'wrap';
+        mediaRow.style.gap = '10px';
+        for (const m of sheet.embeddedMedia) {
+          const img = document.createElement('img');
+          img.src = bytesToDataUrl(m.bytes, m.mimeType);
+          img.alt = escapeHtml(m.name);
+          img.style.maxWidth = `${Math.round(contentW * 0.48)}px`;
+          img.style.maxHeight = '240px';
+          img.style.objectFit = 'contain';
+          mediaRow.appendChild(img);
+        }
+        section.appendChild(mediaRow);
+      }
+
+      pageEls.push(section);
+    }
   }
 
   return pageEls;
@@ -719,6 +755,12 @@ export async function buildOfficePdfNodeFallback(
   let imagesPlaced = 0;
   let sourceWords = 0;
 
+  if (lower.endsWith('.ppt')) {
+    throw new Error('Legacy binary .ppt files are not supported directly offline. Please save or export as .pptx first.');
+  }
+
+  const warnings: string[] = [];
+
   if (lower.endsWith('.docx')) {
     const inspected = await inspectDocxArchive(file.bytes);
     imagesFound = inspected.mediaCount;
@@ -738,28 +780,108 @@ export async function buildOfficePdfNodeFallback(
       tables: tablesFound,
       usedFallback: isIndic,
     });
+  } else if (lower.endsWith('.pptx')) {
+    const model = await parsePptxArchive(file.bytes);
+    imagesFound = model.totalImages;
+    warnings.push(...model.warnings);
+    const font = await pdfDoc.embedStandardFont('Helvetica' as Parameters<PDFDocument['embedStandardFont']>[0]);
+
+    for (const slide of model.slides) {
+      const slideW = Math.max(240, slide.widthPx * PX_TO_PT);
+      const slideH = Math.max(180, slide.heightPx * PX_TO_PT);
+      const page = pdfDoc.addPage([slideW, slideH]);
+      const bgRgb = hexToRgb01(slide.bgHex || 'FFFFFF');
+      page.drawRectangle({ x: 0, y: 0, width: slideW, height: slideH, color: rgb(bgRgb.r, bgRgb.g, bgRgb.b) });
+
+      let slideImagesPlaced = 0;
+      for (const imgItem of slide.images) {
+        try {
+          let pdfImg: PDFImage | null = null;
+          if (imgItem.mimeType === 'image/jpeg') {
+            pdfImg = await pdfDoc.embedJpg(imgItem.bytes);
+          } else if (imgItem.mimeType === 'image/png') {
+            pdfImg = await pdfDoc.embedPng(imgItem.bytes);
+          }
+          if (pdfImg) {
+            page.drawImage(pdfImg, {
+              x: Math.max(0, imgItem.xPx * PX_TO_PT),
+              y: Math.max(0, slideH - (imgItem.yPx + imgItem.hPx) * PX_TO_PT),
+              width: Math.max(8, imgItem.wPx * PX_TO_PT),
+              height: Math.max(8, imgItem.hPx * PX_TO_PT),
+            });
+            slideImagesPlaced += 1;
+            imagesPlaced += 1;
+          }
+        } catch {
+          // Skip invalid embedded image cleanly
+        }
+      }
+
+      for (const tb of slide.textBoxes) {
+        const rawText = tb.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
+        const asciiSafe = rawText.replace(/[^\x20-\x7E\n]/g, ' ').trim();
+        if (asciiSafe) {
+          page.drawText(asciiSafe.slice(0, 800), {
+            x: Math.max(16, tb.xPx * PX_TO_PT),
+            y: Math.max(24, slideH - tb.yPx * PX_TO_PT - 14),
+            size: 11,
+            font,
+            maxWidth: Math.max(60, tb.wPx * PX_TO_PT),
+            lineHeight: 14,
+          });
+        }
+      }
+
+      tablesFound += slide.tables.length;
+      sourceWords += slide.wordCount;
+      const isIndic = containsComplexIndicScript(slide.textContent);
+      if (isIndic) fallbackPages.push(slide.index);
+      pageRows.push({
+        page: slide.index,
+        modeUsed: isIndic ? 'exact' : (options.mode || 'selectable'),
+        sourceWords: slide.wordCount,
+        images: slideImagesPlaced,
+        tables: slide.tables.length,
+        usedFallback: isIndic,
+      });
+    }
   } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
     const model = await buildExcelStyledModel(file.bytes, options.selectedSheets);
     imagesFound = model.totalMediaCount;
     const font = await pdfDoc.embedStandardFont('Helvetica' as Parameters<PDFDocument['embedStandardFont']>[0]);
     model.sheets.forEach((sh, i) => {
-      const page = pdfDoc.addPage(pageSize);
+      const orient =
+        options.orientation === 'landscape'
+          ? 'landscape'
+          : options.orientation === 'portrait'
+            ? 'portrait'
+            : sh.totalCols > 6
+              ? 'landscape'
+              : 'portrait';
+      const shPageSize: [number, number] =
+        orient === 'landscape' ? [pageSize[1], pageSize[0]] : pageSize;
+      const page = pdfDoc.addPage(shPageSize);
       tablesFound++;
-      let y = pageSize[1] - 48;
-      page.drawText(sh.name, { x: 36, y, size: 14, font });
+      let y = shPageSize[1] - 48;
+      page.drawText(sh.name.replace(/[^\x20-\x7E]/g, ' ').trim() || `Sheet ${i + 1}`, { x: 36, y, size: 14, font });
       y -= 22;
+      let sheetIndic = containsComplexIndicScript(sh.name);
       for (const row of sh.rows.slice(0, 40)) {
-        const line = row.filter((c) => !c.skip).map((c) => c.text).join(' | ').replace(/[^\x20-\x7E]/g, ' ');
-        sourceWords += countWords(line);
-        page.drawText(line.slice(0, 110), { x: 36, y, size: 9, font });
+        const rawLine = row.filter((c) => !c.skip).map((c) => c.text).join(' | ');
+        if (containsComplexIndicScript(rawLine)) sheetIndic = true;
+        sourceWords += countWords(rawLine);
+        const line = rawLine.replace(/[^\x20-\x7E]/g, ' ');
+        page.drawText(line.slice(0, 140), { x: 36, y, size: 9, font });
         y -= 14;
       }
+      if (sheetIndic) fallbackPages.push(i + 1);
       imagesPlaced += sh.embeddedMedia.length;
       pageRows.push({
         page: i + 1,
-        modeUsed: options.mode || 'selectable',
+        modeUsed: sheetIndic ? 'exact' : (options.mode || 'selectable'),
         tables: 1,
         images: sh.embeddedMedia.length,
+        usedFallback: sheetIndic,
       });
     });
   } else {
@@ -775,6 +897,7 @@ export async function buildOfficePdfNodeFallback(
   return {
     files: [{ name: `${stripExtension(file.name)}.pdf`, mimeType: 'application/pdf', bytes: outBytes }],
     summary: `Converted ${file.name} to PDF (${pdfDoc.getPageCount()} page(s)).`,
+    warnings,
     fidelityReport: {
       kind: 'officeToPdf',
       totalPages: pdfDoc.getPageCount(),
@@ -784,7 +907,7 @@ export async function buildOfficePdfNodeFallback(
       tablesFound,
       fallbackPages,
       pages: pageRows,
-      warnings: [],
+      warnings,
     },
     stats: {
       originalBytes: file.bytes.byteLength,
@@ -834,6 +957,10 @@ export async function officeToPdfEngineOp(
   try {
     let pageEls: HTMLElement[] = [];
 
+    if (lower.endsWith('.ppt')) {
+      throw new Error('Legacy binary .ppt files are not supported directly offline. Please save or export as .pptx first.');
+    }
+
     if (lower.endsWith('.docx')) {
       ctx?.onProgress?.(12, 'Rendering Word (.docx) styles, headers, tables and layers...');
       const { renderAsync } = await import('docx-preview');
@@ -855,6 +982,13 @@ export async function officeToPdfEngineOp(
       });
       pageEls = Array.from(container.querySelectorAll('section.docx')) as HTMLElement[];
       if (pageEls.length === 0) pageEls = [container];
+    } else if (lower.endsWith('.pptx')) {
+      ctx?.onProgress?.(15, 'Parsing PowerPoint slides, layouts, tables and images...');
+      const model = await parsePptxArchive(file.bytes);
+      imagesFound = model.totalImages;
+      warnings.push(...model.warnings);
+      pageEls = renderPptxModelToHtmlPages(model);
+      for (const el of pageEls) container.appendChild(el);
     } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
       ctx?.onProgress?.(15, 'Parsing Excel styles, merges, widths and media...');
       const model = await buildExcelStyledModel(file.bytes, options.selectedSheets);
@@ -870,7 +1004,7 @@ export async function officeToPdfEngineOp(
       sec.style.padding = '48px';
       sec.style.boxSizing = 'border-box';
       sec.style.background = '#FFFFFF';
-      sec.style.fontFamily = 'Noto Sans, Arial, sans-serif';
+      sec.style.fontFamily = "'Noto Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', Arial, sans-serif";
       sec.style.fontSize = `${options.fontSizePt || 11}pt`;
       sec.style.lineHeight = '1.5';
       sec.style.whiteSpace = 'pre-wrap';
@@ -892,6 +1026,26 @@ export async function officeToPdfEngineOp(
               }),
       ),
     );
+
+    // Rasterize any embedded SVG <img> tags cleanly to PNG data URLs so pdf-lib & html2canvas both embed them reliably
+    for (const img of imgs) {
+      if (img.src.startsWith('data:image/svg+xml')) {
+        try {
+          const w = Math.max(1, img.naturalWidth || img.width || 240);
+          const h = Math.max(1, img.naturalHeight || img.height || 180);
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const cCtx = c.getContext('2d');
+          if (cCtx) {
+            cCtx.drawImage(img, 0, 0, w, h);
+            img.src = c.toDataURL('image/png');
+          }
+        } catch {
+          // Leave original sanitized SVG src if canvas export is unavailable
+        }
+      }
+    }
 
     const [{ default: html2canvas }, { canvasToBytes, destroyPdfJsDocument, loadPdfJsDocument, renderPdfPageToCanvas, yieldToMainThread }] = await Promise.all([
       import('html2canvas'),

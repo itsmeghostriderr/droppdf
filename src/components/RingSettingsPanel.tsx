@@ -7,12 +7,13 @@ import {
   ClipboardCopy,
   FolderOpen,
   GripVertical,
+  Loader2,
   Play,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyRingPreset,
   DEFAULT_RING_SETTINGS,
@@ -130,15 +131,18 @@ export function RingSettingsPanel({
   isSimulator = false,
   onSettingsChange,
   onSimulateRing,
+  onClose,
 }: {
   isSimulator?: boolean;
   onSettingsChange?: (settings: RingSettings) => void;
   onSimulateRing?: (settings: RingSettings, group: RingFileGroup) => void;
+  onClose?: () => void;
 }) {
   const platform = getPlatform();
   const language = useAppStore((s) => s.language);
   const ui = (text: string) => getUiText(language, text);
   const t = getTranslations(language);
+  const [savedSettings, setSavedSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [settings, setSettings] = useState<RingSettings>(DEFAULT_RING_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [activeGroup, setActiveGroup] = useState<RingFileGroup>('pdf');
@@ -150,15 +154,16 @@ export function RingSettingsPanel({
   const [hotkeyChoice, setHotkeyChoice] = useState<HotkeyChoice>('default');
   const [customHotkey, setCustomHotkey] = useState('');
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
-  const [savingHotkey, setSavingHotkey] = useState(false);
-  const [hotkeySaved, setHotkeySaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
 
   const syncHotkeyDraft = (hotkey: string) => {
     const choice = getHotkeyChoice(hotkey);
     setHotkeyChoice(choice);
     setCustomHotkey(choice === 'custom' ? hotkey : '');
     setHotkeyError(null);
-    setHotkeySaved(false);
   };
 
   const loadData = useCallback(async () => {
@@ -166,34 +171,57 @@ export function RingSettingsPanel({
       platform.getRingSettings(),
       platform.getRingDiagnostics(),
     ]);
-    setSettings(loadedSettings);
-    syncHotkeyDraft(loadedSettings.hotkey);
+    const normalized = normalizeRingSettings(loadedSettings);
+    setSavedSettings(normalized);
+    setSettings(normalized);
+    syncHotkeyDraft(normalized.hotkey);
+    setSaveNotice(null);
+    setSaveError(null);
     setDiagnostics(diag);
     setLoaded(true);
-    onSettingsChange?.(loadedSettings);
+    onSettingsChange?.(normalized);
   }, [platform, onSettingsChange]);
 
   useEffect(() => {
     loadData();
     const unlisten = platform.listenRingSettingsChanged?.((next) => {
-      setSettings(next);
-      syncHotkeyDraft(next.hotkey);
-      onSettingsChange?.(next);
+      const normalized = normalizeRingSettings(next);
+      setSavedSettings(normalized);
+      if (!dirtyRef.current) {
+        setSettings(normalized);
+        syncHotkeyDraft(normalized.hotkey);
+      }
+      onSettingsChange?.(normalized);
     });
     return () => unlisten?.();
   }, [loadData, platform, onSettingsChange]);
 
-  const commitSettings = useCallback(
-    async (next: RingSettings) => {
-      const normalized = normalizeRingSettings(next);
-      setSettings(normalized);
-      onSettingsChange?.(normalized);
-      const saved = await platform.saveRingSettings(normalized);
-      setSettings(saved);
-      onSettingsChange?.(saved);
-    },
-    [platform, onSettingsChange],
-  );
+  const effectiveDraftHotkey =
+    hotkeyChoice === 'default'
+      ? DEFAULT_RING_SETTINGS.hotkey
+      : hotkeyChoice === 'none'
+        ? ''
+        : customHotkey;
+  const hotkeyInvalid = hotkeyChoice === 'custom' && !isValidHotkey(effectiveDraftHotkey);
+
+  const isDirty = useMemo(() => {
+    const draftNormalized = normalizeRingSettings({ ...settings, hotkey: effectiveDraftHotkey });
+    const savedNormalized = normalizeRingSettings(savedSettings);
+    return (
+      JSON.stringify(draftNormalized) !== JSON.stringify(savedNormalized) || hotkeyInvalid
+    );
+  }, [settings, effectiveDraftHotkey, savedSettings, hotkeyInvalid]);
+
+  useEffect(() => {
+    dirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  const updateDraft = useCallback((next: RingSettings) => {
+    const normalized = normalizeRingSettings(next);
+    setSettings(normalized);
+    setSaveNotice(null);
+    setSaveError(null);
+  }, []);
 
   const selectedTools = settings.toolsByGroup[activeGroup];
   const eligibleTools = useMemo(
@@ -206,7 +234,7 @@ export function RingSettingsPanel({
     const res = toggleRingToolInGroup(activeGroup, selectedTools, toolId, checked);
     setWarning(res.warning);
     if (res.warning) return;
-    commitSettings({
+    updateDraft({
       ...settings,
       toolsByGroup: {
         ...settings.toolsByGroup,
@@ -218,7 +246,7 @@ export function RingSettingsPanel({
   const handleMoveTool = (fromIdx: number, toIdx: number) => {
     const reordered = reorderRingTools(selectedTools, fromIdx, toIdx);
     setWarning(null);
-    commitSettings({
+    updateDraft({
       ...settings,
       toolsByGroup: {
         ...settings.toolsByGroup,
@@ -230,7 +258,7 @@ export function RingSettingsPanel({
   const handleApplyPreset = (preset: RingPresetId) => {
     const nextGroupTools = applyRingPreset(activeGroup, preset);
     setWarning(null);
-    commitSettings({
+    updateDraft({
       ...settings,
       toolsByGroup: {
         ...settings.toolsByGroup,
@@ -239,50 +267,68 @@ export function RingSettingsPanel({
     });
   };
 
-  const handleStartWithWindowsChange = async (checked: boolean) => {
-    const applied = await platform.setAutostartEnabled(checked);
-    await commitSettings({
+  const handleStartWithWindowsChange = (checked: boolean) => {
+    updateDraft({
       ...settings,
-      startWithWindows: applied,
-      firstRunAutostartPrompted: true,
+      startWithWindows: checked,
     });
-    const refreshed = await platform.getRingDiagnostics();
-    setDiagnostics(refreshed);
   };
 
-  const handleSaveHotkey = async () => {
-    const nextHotkey =
-      hotkeyChoice === 'default'
-        ? DEFAULT_RING_SETTINGS.hotkey
-        : hotkeyChoice === 'none'
-          ? ''
-          : customHotkey;
-    if (hotkeyChoice === 'custom' && !isValidHotkey(nextHotkey)) {
+  const handleSave = async () => {
+    if (hotkeyChoice === 'custom' && !isValidHotkey(effectiveDraftHotkey)) {
       setHotkeyError(t.ringHotkey.invalid);
-      setHotkeySaved(false);
+      setSaveError(t.ringHotkey.invalid);
+      setSaveNotice(null);
       return;
     }
 
-    setSavingHotkey(true);
+    setSaving(true);
     setHotkeyError(null);
-    setHotkeySaved(false);
+    setSaveError(null);
+    setSaveNotice(null);
     try {
-      const saved = await platform.saveRingSettings({ ...settings, hotkey: nextHotkey });
-      setSettings(saved);
-      syncHotkeyDraft(saved.hotkey);
-      onSettingsChange?.(saved);
-      setHotkeySaved(true);
+      const toSave = normalizeRingSettings({ ...settings, hotkey: effectiveDraftHotkey });
+      if (!isSimulator && toSave.startWithWindows !== savedSettings.startWithWindows) {
+        const applied = await platform.setAutostartEnabled(toSave.startWithWindows);
+        toSave.startWithWindows = applied;
+        toSave.firstRunAutostartPrompted = true;
+      }
+      const saved = await platform.saveRingSettings(toSave);
+      const normalizedSaved = normalizeRingSettings(saved);
+      setSavedSettings(normalizedSaved);
+      setSettings(normalizedSaved);
+      syncHotkeyDraft(normalizedSaved.hotkey);
+      onSettingsChange?.(normalizedSaved);
+      if (!isSimulator) {
+        const refreshed = await platform.getRingDiagnostics().catch(() => null);
+        if (refreshed) setDiagnostics(refreshed);
+      }
+      setSaveNotice(t.common.saved);
     } catch (error) {
-      setHotkeyError(error instanceof Error ? error.message : String(error));
+      const msg = error instanceof Error ? error.message : String(error);
+      setSaveError(msg);
+      if (hotkeyChoice !== getHotkeyChoice(savedSettings.hotkey) || effectiveDraftHotkey !== savedSettings.hotkey) {
+        setHotkeyError(msg);
+      }
     } finally {
-      setSavingHotkey(false);
+      setSaving(false);
     }
+  };
+
+  const handleCancel = () => {
+    setSettings(savedSettings);
+    syncHotkeyDraft(savedSettings.hotkey);
+    setWarning(null);
+    setSaveNotice(null);
+    setSaveError(null);
+    setHotkeyError(null);
+    onClose?.();
   };
 
   const handleBrowseFolder = async () => {
     const picked = await platform.pickOutputFolder();
     if (picked) {
-      await commitSettings({
+      updateDraft({
         ...settings,
         outputFolderMode: 'custom',
         customOutputFolder: picked,
@@ -384,7 +430,7 @@ export function RingSettingsPanel({
           <input
             type="checkbox"
             checked={settings.enabled}
-            onChange={(e) => commitSettings({ ...settings, enabled: e.target.checked, pausedUntil: null })}
+            onChange={(e) => updateDraft({ ...settings, enabled: e.target.checked, pausedUntil: null })}
             className="h-4 w-4 shrink-0 accent-[var(--color-primary)] cursor-pointer"
           />
         </label>
@@ -405,7 +451,7 @@ export function RingSettingsPanel({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => commitSettings({ ...settings, triggerMode: opt.id })}
+                  onClick={() => updateDraft({ ...settings, triggerMode: opt.id })}
                   className={`rounded-[8px] border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                     settings.triggerMode === opt.id
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
@@ -427,7 +473,7 @@ export function RingSettingsPanel({
                   <button
                     key={sz}
                     type="button"
-                    onClick={() => commitSettings({ ...settings, ringSize: sz })}
+                    onClick={() => updateDraft({ ...settings, ringSize: sz })}
                     className={`rounded-[8px] border py-1.5 text-xs font-medium transition cursor-pointer ${
                       settings.ringSize === sz
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
@@ -445,7 +491,7 @@ export function RingSettingsPanel({
                 type="checkbox"
                 checked={settings.animationsEnabled}
                 onChange={(e) =>
-                  commitSettings({ ...settings, animationsEnabled: e.target.checked })
+                  updateDraft({ ...settings, animationsEnabled: e.target.checked })
                 }
                 className="h-4 w-4 shrink-0 accent-[var(--color-primary)] cursor-pointer"
               />
@@ -631,7 +677,7 @@ export function RingSettingsPanel({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => commitSettings({ ...settings, imageConvertTarget: opt.id })}
+                  onClick={() => updateDraft({ ...settings, imageConvertTarget: opt.id })}
                   className={`rounded-[8px] border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                     settings.imageConvertTarget === opt.id
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
@@ -655,7 +701,7 @@ export function RingSettingsPanel({
                   step={5}
                   value={settings.imageConvertQuality}
                   onChange={(e) =>
-                    commitSettings({ ...settings, imageConvertQuality: Number(e.target.value) })
+                    updateDraft({ ...settings, imageConvertQuality: Number(e.target.value) })
                   }
                   className="w-full accent-[var(--color-primary)]"
                 />
@@ -666,7 +712,7 @@ export function RingSettingsPanel({
                   type="color"
                   value={settings.imageConvertJpgBg}
                   onChange={(e) =>
-                    commitSettings({ ...settings, imageConvertJpgBg: e.target.value })
+                    updateDraft({ ...settings, imageConvertJpgBg: e.target.value })
                   }
                   className="h-7 w-10 rounded border border-[var(--color-border)] bg-[var(--color-surface)] cursor-pointer"
                 />
@@ -691,7 +737,7 @@ export function RingSettingsPanel({
             type="checkbox"
             checked={settings.rememberLastOptions}
             onChange={(e) =>
-              commitSettings({ ...settings, rememberLastOptions: e.target.checked })
+              updateDraft({ ...settings, rememberLastOptions: e.target.checked })
             }
             className="h-4 w-4 shrink-0 accent-[var(--color-primary)] cursor-pointer"
           />
@@ -730,7 +776,7 @@ export function RingSettingsPanel({
                   <select
                     value={mode}
                     onChange={(e) =>
-                      commitSettings({
+                      updateDraft({
                         ...settings,
                         toolInputModes: {
                           ...settings.toolInputModes,
@@ -798,7 +844,7 @@ export function RingSettingsPanel({
                               ? Array.from(new Set([...currentRule, tid]))
                               : currentRule.filter((x) => x !== tid);
                             if (next.length === 0) return;
-                            commitSettings({
+                            updateDraft({
                               ...settings,
                               multiFileRules: {
                                 ...settings.multiFileRules,
@@ -843,7 +889,7 @@ export function RingSettingsPanel({
                 type="checkbox"
                 checked={settings.runInBackground}
                 onChange={(e) =>
-                  commitSettings({ ...settings, runInBackground: e.target.checked })
+                  updateDraft({ ...settings, runInBackground: e.target.checked })
                 }
                 className="h-4 w-4 shrink-0 accent-[var(--color-primary)] cursor-pointer"
               />
@@ -856,7 +902,7 @@ export function RingSettingsPanel({
               type="checkbox"
               checked={settings.openFolderAfterDone}
               onChange={(e) =>
-                commitSettings({ ...settings, openFolderAfterDone: e.target.checked })
+                updateDraft({ ...settings, openFolderAfterDone: e.target.checked })
               }
               className="h-4 w-4 shrink-0 accent-[var(--color-primary)] cursor-pointer"
             />
@@ -877,7 +923,8 @@ export function RingSettingsPanel({
                 onChange={(event) => {
                   setHotkeyChoice(event.target.value as HotkeyChoice);
                   setHotkeyError(null);
-                  setHotkeySaved(false);
+                  setSaveNotice(null);
+                  setSaveError(null);
                 }}
                 className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs text-[var(--color-text)]"
               >
@@ -902,25 +949,13 @@ export function RingSettingsPanel({
                     if (captured) {
                       setCustomHotkey(captured);
                       setHotkeyError(null);
-                      setHotkeySaved(false);
+                      setSaveNotice(null);
+                      setSaveError(null);
                     }
                   }}
                   className="min-w-0 w-full sm:w-auto sm:min-w-40 flex-1 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs text-[var(--color-text)]"
                 />
               )}
-              <button
-                type="button"
-                onClick={handleSaveHotkey}
-                disabled={
-                  savingHotkey ||
-                  (hotkeyChoice === 'custom' && !isValidHotkey(customHotkey)) ||
-                  (hotkeyChoice === getHotkeyChoice(settings.hotkey) &&
-                    (hotkeyChoice !== 'custom' || customHotkey === settings.hotkey))
-                }
-                className="rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-              >
-                {savingHotkey ? t.common.saving : t.ringHotkey.save}
-              </button>
             </div>
             <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
               {t.ringHotkey.conflictWarning}
@@ -940,11 +975,6 @@ export function RingSettingsPanel({
                 {hotkeyError}
               </p>
             )}
-            {hotkeySaved && (
-              <p role="status" className="text-[11px] text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]">
-                {t.ringHotkey.saved}
-              </p>
-            )}
           </div>
         </div>
 
@@ -955,7 +985,7 @@ export function RingSettingsPanel({
             <button
               type="button"
               onClick={() =>
-                commitSettings({ ...settings, outputFolderMode: 'next-to-original' })
+                updateDraft({ ...settings, outputFolderMode: 'next-to-original' })
               }
               className={`rounded-[8px] border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                 settings.outputFolderMode === 'next-to-original'
@@ -965,7 +995,7 @@ export function RingSettingsPanel({
             > {ui("Next to original (with suffix)")} </button>
             <button
               type="button"
-              onClick={() => commitSettings({ ...settings, outputFolderMode: 'custom' })}
+              onClick={() => updateDraft({ ...settings, outputFolderMode: 'custom' })}
               className={`rounded-[8px] border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                 settings.outputFolderMode === 'custom'
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
@@ -988,7 +1018,7 @@ export function RingSettingsPanel({
               type="text"
               value={settings.customOutputFolder}
               onChange={(e) =>
-                commitSettings({ ...settings, customOutputFolder: e.target.value })
+                updateDraft({ ...settings, customOutputFolder: e.target.value })
               }
               placeholder="C:\Users\You\Documents\DropPDF Output"
               className="w-full rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
@@ -1152,6 +1182,50 @@ export function RingSettingsPanel({
               {diagnostics.lastError}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Sticky Footer with Save / Cancel matching General tab */}
+      <div
+        className={
+          onClose
+            ? 'sticky -bottom-4 sm:-bottom-5 -mx-4 sm:-mx-6 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 sm:px-6 py-3 sm:py-3.5 space-y-2 z-10'
+            : 'rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 space-y-2'
+        }
+      >
+        {saveError && (
+          <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400 break-words">
+            {saveError}
+          </p>
+        )}
+        {saveNotice && !saveError && (
+          <p role="status" className="text-xs font-medium text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] break-words">
+            {saveNotice}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
+            {isDirty ? t.common.unsavedChanges : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 ms-auto">
+            <button
+              type="button"
+              disabled={!onClose && !isDirty}
+              onClick={handleCancel}
+              className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={!isDirty || saving || hotkeyInvalid}
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-primary-dark)] hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+              <span>{saving ? t.common.saving : t.common.save}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

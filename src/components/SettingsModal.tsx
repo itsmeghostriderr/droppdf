@@ -316,7 +316,7 @@ export function SettingsModal({ onOpenDocs }: { onOpenDocs?: () => void } = {}) 
             )}
 
             {effectiveTab === 'ring' && isTauri ? (
-              <RingSettingsPanel />
+              <RingSettingsPanel onClose={handleCancel} />
             ) : effectiveTab === 'about' && isTauri ? (
               <AboutSafetyPanel />
             ) : (

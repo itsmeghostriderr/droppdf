@@ -20,6 +20,8 @@ import {
   buildOfficePdfNodeFallback,
   inspectXlsxSheets,
 } from '../src/engine/browser/officeToPdfEngine';
+import { parsePptxArchive } from '../src/engine/browser/pptxToPdf';
+import { detectFileKind, getToolById } from '../src/engine/toolsCatalog';
 import {
   containsComplexIndicScript,
   inspectDocxArchive,
@@ -134,23 +136,20 @@ test('officeToPdf: handles rich sample .docx (header logo, shaded table, Gujarat
   assert.deepEqual(res.fidelityReport?.fallbackPages, [1]);
 });
 
-test('officeToPdf: builds styled Excel workbook model with merges, wide columns, sheet picker, and embedded xl/media image', async () => {
+test('officeToPdf: builds styled Excel workbook model with merges, wide columns, sheet picker, Gujarati/Hindi text, and landscape orientation', async () => {
   const wb = XLSX.utils.book_new();
   const ws1 = XLSX.utils.aoa_to_sheet([
-    ['Quarterly Sales Report', '', '', '', '', '', '', ''],
-    ['Region', 'Q1', 'Q2', 'Q3', 'Q4', 'Bonus', 'Tax', 'Net'],
-    ['West', 100, 120, 140, 160, 20, 30, 510],
+    ['Quarterly Sales Report', '', '', '', '', '', '', '', '', '', '', ''],
+    ['Region', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Bonus', 'Net'],
+    ['અમદાવાદ / दिल्ली', 100, 120, 140, 160, 180, 200, 210, 220, 230, 20, 1580],
   ]);
-  ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
-  ws1['!cols'] = [
-    { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-    { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-  ];
+  ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }];
+  ws1['!cols'] = Array.from({ length: 12 }, () => ({ wch: 15 }));
   XLSX.utils.book_append_sheet(wb, ws1, 'Sales');
 
   const ws2 = XLSX.utils.aoa_to_sheet([
-    ['Notes', 'Owner'],
-    ['Check totals', 'Team'],
+    ['નોંધ', 'Owner'],
+    ['हिंदी रिपोर्ट जांचें', 'Team'],
   ]);
   XLSX.utils.book_append_sheet(wb, ws2, 'Notes');
 
@@ -167,8 +166,11 @@ test('officeToPdf: builds styled Excel workbook model with merges, wide columns,
   const model = await buildExcelStyledModel(xlsxBytes, ['Sales']);
   assert.equal(model.sheets.length, 1);
   assert.equal(model.sheets[0].hasMerges, true);
-  assert.equal(model.sheets[0].rows[0][0].colSpan, 8);
+  assert.equal(model.sheets[0].totalCols, 12);
+  assert.equal(model.sheets[0].rows[0][0].colSpan, 12);
   assert.equal(model.sheets[0].rows[0][1].skip, true);
+  assert.ok(model.sheets[0].rows[2][0].text.includes('અમદાવાદ'));
+  assert.ok(model.sheets[0].rows[2][0].text.includes('दिल्ली'));
   assert.equal(model.totalMediaCount, 1);
 
   const resAll = await buildOfficePdfNodeFallback(
@@ -182,6 +184,176 @@ test('officeToPdf: builds styled Excel workbook model with merges, wide columns,
   const outPdf = await PDFDocument.load(resAll.files[0].bytes);
   assert.equal(outPdf.getPageCount(), 2, 'Expected one PDF section per Excel sheet');
   assert.equal(resAll.fidelityReport?.imagesPlaced, 1);
+  assert.deepEqual(resAll.fidelityReport?.fallbackPages, [1, 2]);
+  // Wide sheet (12 cols) switches to landscape while narrow 2-col sheet stays portrait
+  const page1Size = outPdf.getPage(0).getSize();
+  const page2Size = outPdf.getPage(1).getSize();
+  assert.ok(page1Size.width > page1Size.height, 'Wide table sheet should use landscape');
+  assert.ok(page2Size.height > page2Size.width, 'Narrow Notes sheet should use portrait');
+});
+
+test('officeToPdf: converts multi-slide .pptx with images, tables, grouped shapes, Gujarati/Hindi text, and blocks external refs', async () => {
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+</Types>`,
+  );
+  zip.file(
+    'ppt/presentation.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <p:sldIdLst>
+    <p:sldId id="256" r:id="rId1"/>
+    <p:sldId id="257" r:id="rId2"/>
+  </p:sldIdLst>
+  <p:sldSz cx="12192000" cy="6858000" type="screen16x9"/>
+</p:presentation>`,
+  );
+  zip.file(
+    'ppt/_rels/presentation.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+</Relationships>`,
+  );
+  zip.file(
+    'ppt/theme/theme1.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office Theme">
+  <a:themeElements>
+    <a:clrScheme name="DropPDF">
+      <a:dk1><a:srgbClr val="1B2A2A"/></a:dk1>
+      <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:accent1><a:srgbClr val="0F9D8A"/></a:accent1>
+    </a:clrScheme>
+  </a:themeElements>
+</a:theme>`,
+  );
+  zip.file(
+    'ppt/slides/slide1.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <p:cSld>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="F3F7F6"/></a:solidFill></p:bgPr></p:bg>
+    <p:spTree>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="600000" y="500000"/><a:ext cx="10900000" cy="1200000"/></a:xfrm></p:spPr>
+        <p:txBody>
+          <a:p><a:pPr algn="ctr"/><a:r><a:rPr sz="3200" b="1"/><a:t>ગુજરાતી અને हिंदी પ્રેઝન્ટેશન</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+      <p:pic>
+        <p:spPr><a:xfrm><a:off x="800000" y="2000000"/><a:ext cx="2400000" cy="1800000"/></a:xfrm></p:spPr>
+        <p:blipFill><a:blip r:embed="rImgSafe"/></p:blipFill>
+      </p:pic>
+      <p:pic>
+        <p:spPr><a:xfrm><a:off x="3600000" y="2000000"/><a:ext cx="2400000" cy="1800000"/></a:xfrm></p:spPr>
+        <p:blipFill><a:blip r:link="rImgEvilExternal"/></p:blipFill>
+      </p:pic>
+      <p:pic>
+        <p:spPr><a:xfrm><a:off x="6400000" y="2000000"/><a:ext cx="2400000" cy="1800000"/></a:xfrm></p:spPr>
+        <p:blipFill><a:blip r:embed="rImgTraversal"/></p:blipFill>
+      </p:pic>
+    </p:spTree>
+  </p:cSld>
+</p:sld>`,
+  );
+  zip.file(
+    'ppt/slides/_rels/slide1.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rImgSafe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>
+  <Relationship Id="rImgEvilExternal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="https://evil.example/leak.png" TargetMode="External"/>
+  <Relationship Id="rImgTraversal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../../../etc/passwd"/>
+</Relationships>`,
+  );
+  zip.file(
+    'ppt/slides/slide2.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:grpSp>
+        <p:nvGrpSpPr><p:cNvPr id="9" name="Group 1"/></p:nvGrpSpPr>
+        <p:grpSpPr><a:xfrm><a:off x="500000" y="400000"/><a:ext cx="5000000" cy="1000000"/><a:chOff x="0" y="0"/><a:chExt cx="5000000" cy="1000000"/></a:xfrm></p:grpSpPr>
+        <p:sp>
+          <p:spPr><a:xfrm><a:off x="100000" y="100000"/><a:ext cx="4800000" cy="800000"/></a:xfrm></p:spPr>
+          <p:txBody><a:p><a:r><a:t>Summary Table &amp; Metrics</a:t></a:r></a:p></p:txBody>
+        </p:sp>
+      </p:grpSp>
+      <p:graphicFrame>
+        <p:xfrm><a:off x="600000" y="1800000"/><a:ext cx="10500000" cy="3000000"/></p:xfrm>
+        <a:tbl>
+          <a:tblGrid><a:gridCol w="5250000"/><a:gridCol w="5250000"/></a:tblGrid>
+          <a:tr h="400000">
+            <a:tc><a:txBody><a:p><a:r><a:t>Metric</a:t></a:r></a:p></a:txBody></a:tc>
+            <a:tc><a:txBody><a:p><a:r><a:t>Result</a:t></a:r></a:p></a:txBody></a:tc>
+          </a:tr>
+          <a:tr h="400000">
+            <a:tc><a:txBody><a:p><a:r><a:t>Offline Speed</a:t></a:r></a:p></a:txBody></a:tc>
+            <a:tc><a:txBody><a:p><a:r><a:t>100% Local</a:t></a:r></a:p></a:txBody></a:tc>
+          </a:tr>
+        </a:tbl>
+      </p:graphicFrame>
+    </p:spTree>
+  </p:cSld>
+</p:sld>`,
+  );
+  zip.file('ppt/media/image1.png', TINY_PNG);
+
+  const pptxBytes = await zip.generateAsync({ type: 'uint8array' });
+  const parsed = await parsePptxArchive(pptxBytes);
+  assert.equal(parsed.slides.length, 2);
+  assert.equal(parsed.widthPx, 1280);
+  assert.equal(parsed.heightPx, 720);
+  assert.equal(parsed.totalImages, 1, 'External and path-traversal images must be excluded');
+  assert.equal(parsed.totalTables, 1);
+  assert.ok(parsed.slides[0].textContent.includes('ગુજરાતી'));
+  assert.ok(parsed.slides[0].textContent.includes('हिंदी'));
+  assert.ok(parsed.slides[1].textContent.includes('Summary Table & Metrics'));
+  assert.ok(parsed.warnings.some((w) => w.includes('external')));
+
+  const pdfRes = await buildOfficePdfNodeFallback(
+    {
+      name: 'deck_sample.pptx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      bytes: pptxBytes,
+    },
+    { pageSize: 'a4', mode: 'selectable' },
+  );
+  const outPdf = await PDFDocument.load(pdfRes.files[0].bytes);
+  assert.equal(outPdf.getPageCount(), 2);
+  assert.equal(pdfRes.fidelityReport?.imagesPlaced, 1);
+  assert.equal(pdfRes.fidelityReport?.tablesFound, 1);
+  assert.deepEqual(pdfRes.fidelityReport?.fallbackPages, [1]);
+  const s1Size = outPdf.getPage(0).getSize();
+  assert.ok(s1Size.width > s1Size.height, '16:9 PPTX slide should produce landscape PDF page');
+});
+
+test('officeToPdf: rejects legacy binary .ppt with clear guidance and wires .pptx/.svg into catalog', async () => {
+  await assert.rejects(
+    () =>
+      buildOfficePdfNodeFallback(
+        { name: 'legacy_deck.ppt', mimeType: 'application/vnd.ms-powerpoint', bytes: new Uint8Array([1, 2, 3]) },
+        { pageSize: 'a4' },
+      ),
+    /\.pptx/i,
+  );
+
+  assert.equal(detectFileKind('slides.pptx', ''), 'office');
+  assert.equal(detectFileKind('icon.svg', ''), 'image');
+  assert.ok(getToolById('officeToPdf').accepts.includes('.pptx'));
+  assert.ok(getToolById('imagesToPdf').accepts.includes('.svg'));
+  assert.ok(getToolById('imageUtilities').accepts.includes('.svg'));
+  assert.ok(getToolById('removeBackground').accepts.includes('.svg'));
+  assert.ok(getToolById('ocr').accepts.includes('.svg'));
 });
 
 test('visualDiff: SSIM + RMSE scorer returns 100% for identical buffers and warns < 90% on distinct buffers', () => {

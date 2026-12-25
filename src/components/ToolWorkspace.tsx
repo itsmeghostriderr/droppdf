@@ -43,6 +43,7 @@ import { getPlatform } from '../platform';
 import { useAppStore } from '../store/useAppStore';
 import type { OfficeToPdfMode, PdfToWordMode } from '../utils/docConversionHelpers';
 import { filesToEngineInputs, formatBytes } from '../utils/fileUtils';
+import { isSvgInput, sanitizeSvg } from '../utils/svgSanitizer';
 import { parsePrefillOptions } from '../utils/toolOptionsPrefill';
 import { useWorkspaceStore, createWorkFileFromEngineInput, createWorkFileFromFile, resolvePreloadForTool, workFileToEngineInput, type WorkFile } from '../store/useWorkspaceStore';
 import { FidelityReportCard } from './FidelityReportCard';
@@ -370,12 +371,27 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
             batch.map(
               ({ f, idx }) =>
                 new Promise<void>((resolve) => {
-                  const url = URL.createObjectURL(
-                    new Blob([new Uint8Array(f.bytes)], { type: f.mimeType }),
-                  );
+                  let blob: Blob;
+                  let fallbackDims: { width: number; height: number } | null = null;
+                  if (isSvgInput(f.bytes, f.mimeType, f.name)) {
+                    try {
+                      const sanitized = sanitizeSvg(f.bytes);
+                      fallbackDims = { width: sanitized.width, height: sanitized.height };
+                      blob = new Blob([sanitized.safeSvg], { type: 'image/svg+xml;charset=utf-8' });
+                    } catch {
+                      resolve();
+                      return;
+                    }
+                  } else {
+                    blob = new Blob([new Uint8Array(f.bytes)], { type: f.mimeType });
+                  }
+                  const url = URL.createObjectURL(blob);
                   const img = new Image();
                   img.onload = () => {
-                    nextDims[idx] = { width: img.naturalWidth, height: img.naturalHeight };
+                    nextDims[idx] = {
+                      width: img.naturalWidth || fallbackDims?.width || 800,
+                      height: img.naturalHeight || fallbackDims?.height || 600,
+                    };
                     URL.revokeObjectURL(url);
                     resolve();
                   };
@@ -430,8 +446,25 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       return () => {
         cancelled = true;
       };
-    } else if (primary.mimeType.startsWith('image/')) {
-      const url = URL.createObjectURL(new Blob([new Uint8Array(primary.bytes)], { type: primary.mimeType }));
+    } else if (primary.mimeType.startsWith('image/') || isSvgInput(primary.bytes, primary.mimeType, primary.name)) {
+      let previewBlob: Blob | null = null;
+      if (isSvgInput(primary.bytes, primary.mimeType, primary.name)) {
+        try {
+          const sanitized = sanitizeSvg(primary.bytes);
+          previewBlob = new Blob([sanitized.safeSvg], { type: 'image/svg+xml;charset=utf-8' });
+        } catch {
+          previewBlob = null;
+        }
+      } else {
+        previewBlob = new Blob([new Uint8Array(primary.bytes)], { type: primary.mimeType });
+      }
+      if (!previewBlob) {
+        setImagePreviewUrl(null);
+        return () => {
+          cancelled = true;
+        };
+      }
+      const url = URL.createObjectURL(previewBlob);
       setImagePreviewUrl(url);
       return () => {
         cancelled = true;
@@ -864,6 +897,10 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
     if (runLockRef.current) return;
     if (stagedFiles.length === 0) {
       setError(copy.selectFile);
+      return;
+    }
+    if (tool.id === 'merge' && stagedFiles.length < 2) {
+      setError(ui('Add at least 2 PDF files to merge.'));
       return;
     }
     if (stagedFiles.some((f) => f.bytes.byteLength === 0)) {
@@ -2063,12 +2100,23 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
             />
           )}
 
+          {tool.id === 'merge' && stagedFiles.length < 2 && (
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+              {ui('Add at least 2 PDF files to merge.')}
+            </p>
+          )}
+
           <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
-              disabled={job.running || stagedFiles.length === 0 || limitCheck?.level === 'hard'}
+              disabled={
+                job.running ||
+                stagedFiles.length === 0 ||
+                (tool.id === 'merge' && stagedFiles.length < 2) ||
+                limitCheck?.level === 'hard'
+              }
               onClick={handleRun}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-[#1B2A2A] hover:brightness-95 disabled:opacity-45 transition cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-[#1B2A2A] hover:brightness-95 disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
             >
               <Play className="w-4 h-4" />
               <span>{job.running ? t.processing : t.runTool}</span>

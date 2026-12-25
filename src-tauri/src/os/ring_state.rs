@@ -448,8 +448,8 @@ pub fn classify_extension(path_str: &str) -> FileGroup {
 
     match ext.as_str() {
         "pdf" => FileGroup::Pdf,
-        "jpg" | "jpeg" | "png" | "webp" | "heic" | "heif" | "bmp" => FileGroup::Image,
-        "doc" | "docx" | "xls" | "xlsx" => FileGroup::Office,
+        "jpg" | "jpeg" | "png" | "webp" | "svg" | "heic" | "heif" | "bmp" => FileGroup::Image,
+        "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" => FileGroup::Office,
         _ => FileGroup::Other,
     }
 }

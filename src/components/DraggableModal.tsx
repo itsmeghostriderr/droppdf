@@ -38,6 +38,7 @@ export function DraggableModal({
   minimizeLabel,
   onMinimize,
   nativeWindowDrag = false,
+  nativeWidth,
   onNativeDragStart,
   onNativeResize,
 }: {
@@ -57,10 +58,14 @@ export function DraggableModal({
   minimizeLabel?: string;
   onMinimize?: () => void;
   nativeWindowDrag?: boolean;
+  nativeWidth?: number;
   onNativeDragStart?: () => void;
   onNativeResize?: (width: number, height: number) => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const contentScrollRef = useRef<HTMLDivElement>(null);
+  const contentInnerRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<ActivePointer | null>(null);
   const lastNativeSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const [position, setPosition] = useState<ModalPosition | null>(null);
@@ -116,19 +121,81 @@ export function DraggableModal({
     if (!panel) return;
     if (nativeWindowDrag) {
       if (!onNativeResize) return;
-      const report = () => {
-        const w = Math.ceil(panel.offsetWidth || 360);
-        const h = Math.ceil(panel.scrollHeight);
+      let rafId = 0;
+      const measureAndReport = () => {
+        const currentPanel = panelRef.current;
+        if (!currentPanel) return;
+        const headerEl = headerRef.current;
+        const scrollEl = contentScrollRef.current;
+        const innerEl = contentInnerRef.current;
+
+        const panelStyle = window.getComputedStyle(currentPanel);
+        const chromeY =
+          (parseFloat(panelStyle.paddingTop) || 0) +
+          (parseFloat(panelStyle.paddingBottom) || 0) +
+          (parseFloat(panelStyle.borderTopWidth) || 0) +
+          (parseFloat(panelStyle.borderBottomWidth) || 0);
+        const headerH = headerEl ? headerEl.getBoundingClientRect().height : 0;
+
+        let contentPadY = 0;
+        if (scrollEl) {
+          const scrollStyle = window.getComputedStyle(scrollEl);
+          contentPadY =
+            (parseFloat(scrollStyle.paddingTop) || 0) +
+            (parseFloat(scrollStyle.paddingBottom) || 0);
+        }
+
+        const innerH = innerEl
+          ? Math.max(innerEl.scrollHeight, innerEl.getBoundingClientRect().height)
+          : scrollEl
+            ? scrollEl.scrollHeight
+            : currentPanel.scrollHeight;
+
+        const w = Math.ceil(nativeWidth || currentPanel.offsetWidth || 360);
+        // +4px rounding cushion prevents fractional 125%/150% DPI scaling from creating a 1px scrollbar.
+        const h = Math.ceil(chromeY + headerH + contentPadY + innerH + 4);
         const prev = lastNativeSizeRef.current;
         if (w > 0 && h > 0 && (Math.abs(w - prev.w) > 1 || Math.abs(h - prev.h) > 1)) {
           lastNativeSizeRef.current = { w, h };
           onNativeResize(w, h);
         }
       };
-      report();
-      const observer = new ResizeObserver(report);
+
+      const scheduleReport = () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(measureAndReport);
+      };
+
+      measureAndReport();
+      scheduleReport();
+
+      const observer = new ResizeObserver(scheduleReport);
       observer.observe(panel);
-      return () => observer.disconnect();
+      if (headerRef.current) observer.observe(headerRef.current);
+      if (contentInnerRef.current) observer.observe(contentInnerRef.current);
+
+      const mutationObserver = new MutationObserver(scheduleReport);
+      if (contentInnerRef.current) {
+        mutationObserver.observe(contentInnerRef.current, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          characterData: true,
+        });
+      }
+      if (headerRef.current) {
+        mutationObserver.observe(headerRef.current, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      }
+
+      return () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        observer.disconnect();
+        mutationObserver.disconnect();
+      };
     }
     const observer = new ResizeObserver(() => {
       const rect = panel.getBoundingClientRect();
@@ -144,7 +211,7 @@ export function DraggableModal({
     });
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [nativeWindowDrag, onNativeResize]);
+  }, [nativeWindowDrag, nativeWidth, onNativeResize]);
 
   const isInteractiveTarget = (target: EventTarget | null) =>
     target instanceof Element &&
@@ -219,6 +286,7 @@ export function DraggableModal({
 
   const headerNode = (
     <div
+      ref={headerRef}
       className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3 cursor-move touch-none select-none"
       onMouseDown={nativeWindowDrag ? handleNativeHeaderMouseDown : undefined}
       onPointerDown={nativeWindowDrag ? undefined : handlePointerDown}
@@ -266,6 +334,10 @@ export function DraggableModal({
       .split(/\s+/)
       .filter((c) => c && c !== 'win-glass' && !c.startsWith('shadow-') && !c.startsWith('max-w-'))
       .join(' ');
+    const scrollTokens = new Set(['min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-auto', 'overflow-hidden']);
+    const contentTokens = contentClassName.split(/\s+/).filter(Boolean);
+    const innerContentClasses = contentTokens.filter((c) => !scrollTokens.has(c)).join(' ');
+    const outerScrollClasses = contentTokens.filter((c) => scrollTokens.has(c)).join(' ');
     return (
       <div
         ref={panelRef}
@@ -279,7 +351,14 @@ export function DraggableModal({
         aria-label={ariaLabel}
       >
         {headerNode}
-        <div className={`pt-3 ${contentClassName}`}>{children}</div>
+        <div
+          ref={contentScrollRef}
+          className={`pt-3 ${outerScrollClasses || 'min-h-0 flex-1 overflow-y-auto'}`}
+        >
+          <div ref={contentInnerRef} className={innerContentClasses}>
+            {children}
+          </div>
+        </div>
       </div>
     );
   }

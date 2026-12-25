@@ -481,16 +481,17 @@ export function DesktopRingOverlay() {
           if (cancelled || !files[0]) return;
           const f = files[0];
           try {
-            const bitmap = await createImageBitmap(f, { imageOrientation: 'from-image' });
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            const { decodeImageToCanvas } = await import('../engine/browser/pdfjsHelper');
+            const canvas = await decodeImageToCanvas(bytes, f.type || '', f.name);
             if (!cancelled) {
               setImageMeta({
-                width: bitmap.width,
-                height: bitmap.height,
+                width: canvas.width,
+                height: canvas.height,
                 bytes: f.size,
                 name: f.name,
               });
             }
-            bitmap.close();
           } catch {
             if (!cancelled) setImageMeta(null);
           }
@@ -551,6 +552,12 @@ export function DesktopRingOverlay() {
           setErrorMsg(uv.error);
           return;
         }
+      } else if (toolId === 'merge') {
+        const targetMergePaths = vals.mergePaths.length > 0 ? vals.mergePaths : paths;
+        if (targetMergePaths.length < 2) {
+          setErrorMsg(ui('Add at least 2 PDF files to merge.'));
+          return;
+        }
       }
 
       runningRef.current = true;
@@ -589,13 +596,11 @@ export function DesktopRingOverlay() {
             if (inputs.length > 1) {
               setStatusMessage(`${ui('Resizing')} ${i + 1} ${ui('of')} ${inputs.length}...`);
             }
-            const bitmap = await createImageBitmap(
-              new Blob([new Uint8Array(inp.bytes)], { type: inp.mimeType || 'image/png' }),
-              { imageOrientation: 'from-image' },
-            );
+            const { decodeImageToCanvas } = await import('../engine/browser/pdfjsHelper');
+            const decodedCanvas = await decodeImageToCanvas(inp.bytes, inp.mimeType || 'image/png', inp.name);
             const calc = computeResizeDimensions({
-              origWidth: bitmap.width,
-              origHeight: bitmap.height,
+              origWidth: decodedCanvas.width,
+              origHeight: decodedCanvas.height,
               mode: vals.resizeMode,
               valueRaw: vals.resizeValue,
               secondaryValueRaw: vals.resizeSecondaryValue,
@@ -604,7 +609,6 @@ export function DesktopRingOverlay() {
               origBytes: inp.bytes.byteLength,
               fileName: inp.name,
             });
-            bitmap.close();
             if (!calc.valid) throw new Error(calc.error || 'Invalid resize dimensions.');
             if (calc.isSameSize) {
               skippedSame += 1;
@@ -916,9 +920,7 @@ export function DesktopRingOverlay() {
       const schema = getRingPopoverSchema(toolId);
       const shouldOpenPopover =
         Boolean(schema?.needsPopover) &&
-        mode !== 'defaults' &&
-        // Single PDF merge doesn't need popover
-        !(toolId === 'merge' && targetPaths.length < 2);
+        mode !== 'defaults';
 
       if (shouldOpenPopover || shouldAskImageFormat) {
         droppingRef.current = false;
@@ -1134,6 +1136,27 @@ export function DesktopRingOverlay() {
       popoverToolId
     : '';
   const showErrorCard = Boolean(errorMsg) && !popoverToolId && !toast && !running;
+  const errorCardRef = useRef<HTMLDivElement>(null);
+  const toastCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = showErrorCard ? errorCardRef.current : toast ? toastCardRef.current : null;
+    if (!el || !platform.setOverlayPopupSize) return;
+    const cardTitle = showErrorCard ? ui('Could not finish operation') : toast?.fileName || '';
+    const report = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.max(300, Math.min(400, Math.ceil(Math.max(el.offsetWidth, rect.width, 340))));
+      const h = Math.ceil(Math.max(el.scrollHeight, rect.height) + 2);
+      void platform.setOverlayPopupSize?.(w, h, cardTitle);
+    };
+    const raf = requestAnimationFrame(report);
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [showErrorCard, toast, errorMsg, platform]);
 
   return (
     <div className="relative h-screen w-screen bg-transparent select-none overflow-hidden">
@@ -1165,8 +1188,11 @@ export function DesktopRingOverlay() {
       )}
 
       {showErrorCard && (
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <div className="win-card win-glass w-full max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto p-4 shadow-2xl space-y-3">
+        <div className="fixed inset-0 flex items-center justify-center">
+          <div
+            ref={errorCardRef}
+            className="win-card w-full p-4 space-y-3 shadow-none border border-[var(--color-border)]"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
                 <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
@@ -1230,15 +1256,16 @@ export function DesktopRingOverlay() {
           onNativeDragStart={() => {
             void platform.startOverlayDrag?.();
           }}
-          onNativeResize={(_width, height) => {
-            void platform.setOverlayPopupSize?.(360, height, popoverTitle);
+          onNativeResize={(width, height) => {
+            void platform.setOverlayPopupSize?.(width, height, popoverTitle);
           }}
         />
       )}
 
       {toast && (
-        <div className="fixed inset-0 flex items-center justify-center p-4">
+        <div className="fixed inset-0 flex items-center justify-center">
           <div
+            ref={toastCardRef}
             onMouseEnter={() => {
               setResultHovered(true);
               platform.setOverlayState?.('result', true);
@@ -1248,7 +1275,7 @@ export function DesktopRingOverlay() {
               resultShownAtMsRef.current = Date.now();
               platform.setOverlayState?.('result', false);
             }}
-            className="win-card win-glass w-full max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto p-4 shadow-2xl space-y-3"
+            className="win-card w-full p-4 space-y-3 shadow-none border border-[var(--color-border)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
@@ -1257,7 +1284,7 @@ export function DesktopRingOverlay() {
                   <p className="text-xs font-semibold text-[var(--color-text)] truncate">
                     {toast.fileName}
                   </p>
-                  <p className="text-[11px] text-[var(--color-text-muted)] line-clamp-2">
+                  <p className="text-[11px] text-[var(--color-text-muted)] break-words">
                     {toast.summary}
                   </p>
                 </div>

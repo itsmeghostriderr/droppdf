@@ -22,7 +22,7 @@ pub fn set_linux_context_menu(enabled: bool, exe_path: &str) -> Result<(), Strin
     if enabled {
         fs::create_dir_all(&apps_dir).map_err(|e| e.to_string())?;
         let desktop_content = format!(
-            "[Desktop Entry]\nType=Application\nName=DropPDF\nComment=100% Offline PDF & Image Toolkit\nExec=\"{exe_path}\" %F\nIcon=droppdf\nStartupWMClass=droppdf\nTerminal=false\nCategories=Office;Utility;\nMimeType=application/pdf;image/png;image/jpeg;image/webp;\n"
+            "[Desktop Entry]\nType=Application\nName=DropPDF\nComment=100% Offline PDF & Image Toolkit\nExec=\"{exe_path}\" %F\nIcon=droppdf\nStartupWMClass=droppdf\nTerminal=false\nCategories=Office;Utility;\nMimeType=application/pdf;image/png;image/jpeg;image/webp;image/svg+xml;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;\n"
         );
         fs::write(&desktop_file, desktop_content).map_err(|e| e.to_string())?;
 
@@ -35,7 +35,7 @@ pub fn set_linux_context_menu(enabled: bool, exe_path: &str) -> Result<(), Strin
 
         fs::create_dir_all(&kde_dir).map_err(|e| e.to_string())?;
         let kde_content = format!(
-            "[Desktop Entry]\nType=Service\nMimeType=application/pdf;image/png;image/jpeg;image/webp;\nActions=OpenDropPDF;\n\n[Desktop Action OpenDropPDF]\nName=Open with DropPDF\nExec=\"{exe_path}\" %F\n"
+            "[Desktop Entry]\nType=Service\nMimeType=application/pdf;image/png;image/jpeg;image/webp;image/svg+xml;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;\nActions=OpenDropPDF;\n\n[Desktop Action OpenDropPDF]\nName=Open with DropPDF\nExec=\"{exe_path}\" %F\n"
         );
         fs::write(&kde_desktop, kde_content).map_err(|e| e.to_string())?;
     } else {

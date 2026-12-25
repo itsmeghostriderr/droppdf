@@ -1,5 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { isSvgInput, sanitizeSvg } from '../../utils/svgSanitizer';
 
 let workerConfigured = false;
 
@@ -176,6 +177,31 @@ export async function decodeImageToCanvas(
   mimeType: string,
   fileName?: string,
 ): Promise<HTMLCanvasElement> {
+  if (isSvgInput(bytes, mimeType, fileName)) {
+    const sanitized = sanitizeSvg(bytes);
+    const svgBlob = new Blob([sanitized.safeSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error(`Unable to decode SVG image "${fileName || 'file'}".`));
+        el.src = url;
+      });
+      const width = Math.max(1, img.naturalWidth || sanitized.width);
+      const height = Math.max(1, img.naturalHeight || sanitized.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Could not initialize 2D image canvas.');
+      ctx.drawImage(img, 0, 0, width, height);
+      return canvas;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   const blob = new Blob([new Uint8Array(bytes)], { type: mimeType || 'image/png' });
   try {
     const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });

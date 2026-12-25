@@ -100,8 +100,8 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     category: 'convert-to-pdf',
     name: 'Images to PDF',
     shortName: 'Img to PDF',
-    description: 'Turn JPG, PNG, or WebP images into a clean multi-page PDF.',
-    accepts: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',
+    description: 'Turn JPG, PNG, WebP, or SVG images into a clean multi-page PDF.',
+    accepts: 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg',
     acceptKinds: ['image'],
     allowMultiple: true,
     ringOrder: 1,
@@ -111,8 +111,9 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     category: 'convert-to-pdf',
     name: 'Office to PDF',
     shortName: 'Office PDF',
-    description: 'Convert Word (.docx), Excel (.xlsx/.csv), or text files to PDF.',
-    accepts: '.docx,.xlsx,.xls,.csv,.txt,.md',
+    description: 'Convert Word (.docx), PowerPoint (.pptx), Excel (.xlsx/.csv), or text files to PDF.',
+    accepts:
+      '.docx,.xlsx,.xls,.pptx,.csv,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
     acceptKinds: ['office'],
     allowMultiple: true,
     ringOrder: 1,
@@ -145,7 +146,7 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     name: 'OCR (Searchable PDF)',
     shortName: 'OCR',
     description: 'Recognize English, Hindi, or Gujarati text into searchable PDF + TXT.',
-    accepts: '.pdf,application/pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',
+    accepts: '.pdf,application/pdf,image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg',
     acceptKinds: ['pdf', 'image'],
     allowMultiple: false,
     ringOrder: 9,
@@ -254,8 +255,8 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     category: 'images',
     name: 'Image Utilities',
     shortName: 'Image Tools',
-    description: 'Resize, compress, convert PNG/JPG/WebP, and strip EXIF/GPS data.',
-    accepts: 'image/png,image/jpeg,image/webp,image/heic,.png,.jpg,.jpeg,.webp,.heic',
+    description: 'Resize, compress, convert PNG/JPG/WebP/SVG, and strip EXIF/GPS data.',
+    accepts: 'image/png,image/jpeg,image/webp,image/svg+xml,image/heic,.png,.jpg,.jpeg,.webp,.svg,.heic',
     acceptKinds: ['image'],
     allowMultiple: true,
     ringOrder: 2,
@@ -266,7 +267,7 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     name: 'Remove Background',
     shortName: 'Remove BG',
     description: 'Cut out subjects locally with quality presets, mask controls, and touch-up brushes.',
-    accepts: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',
+    accepts: 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg',
     acceptKinds: ['image'],
     allowMultiple: true,
     ringOrder: 3,
@@ -291,15 +292,21 @@ export function detectFileKind(fileName: string, mimeType: string): 'pdf' | 'ima
     lower.endsWith('.jpg') ||
     lower.endsWith('.jpeg') ||
     lower.endsWith('.webp') ||
+    lower.endsWith('.svg') ||
     lower.endsWith('.heic') ||
     lower.endsWith('.heif')
   ) {
     return 'image';
   }
   if (
+    mime.includes('wordprocessingml') ||
+    mime.includes('spreadsheetml') ||
+    mime.includes('presentationml') ||
     lower.endsWith('.docx') ||
     lower.endsWith('.xlsx') ||
     lower.endsWith('.xls') ||
+    lower.endsWith('.pptx') ||
+    lower.endsWith('.ppt') ||
     lower.endsWith('.csv') ||
     lower.endsWith('.txt') ||
     lower.endsWith('.md')

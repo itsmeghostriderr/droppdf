@@ -283,4 +283,11 @@ export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
     fr: 'Vous êtes hors ligne. Connectez-vous d’abord à Internet pour ouvrir ce lien dans votre navigateur.',
     ar: 'أنت غير متصل بالإنترنت. اتصل بالإنترنت أولاً لفتح هذا الرابط في متصفحك.',
   },
+  'Add at least 2 PDF files to merge.': {
+    hi: 'मर्ज करने के लिए कम से कम 2 PDF फ़ाइलें जोड़ें।',
+    zh: '请至少添加 2 个 PDF 文件以进行合并。',
+    es: 'Agrega al menos 2 archivos PDF para combinar.',
+    fr: 'Ajoutez au moins 2 fichiers PDF à fusionner.',
+    ar: 'أضف ملفَّي PDF على الأقل للدمج.',
+  },
 };
