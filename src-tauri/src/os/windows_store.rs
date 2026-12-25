@@ -1,13 +1,38 @@
 //! Windows Store (MSIX) specific integrations.
 //! Compiled only when building on Windows with `--features store-msix`.
 
-use windows_store::core::HSTRING;
-use windows_store::ApplicationModel::{StartupTask, StartupTaskState};
-use windows_store::Data::Xml::Dom::XmlDocument;
-use windows_store::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::core::HSTRING;
+use windows::ApplicationModel::{StartupTask, StartupTaskState};
+use windows::Data::Xml::Dom::XmlDocument;
+use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
 /// Must match `<uap5:StartupTask TaskId="..." />` in `src-tauri/msix/AppxManifest.xml.template`.
 pub const STARTUP_TASK_ID: &str = "DropPDFStartup";
+
+/// Ensures COM is initialized for WinRT calls made from spawned worker threads.
+/// If the thread is already initialized (including STA), `CoInitializeEx` returns
+/// `RPC_E_CHANGED_MODE` (`is_ok() == false`) and `Drop` will not uninitialize it.
+struct ComGuard {
+    should_uninit: bool,
+}
+
+impl ComGuard {
+    fn init_mta() -> Self {
+        let should_uninit = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).is_ok() };
+        Self { should_uninit }
+    }
+}
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        if self.should_uninit {
+            unsafe {
+                CoUninitialize();
+            }
+        }
+    }
+}
 
 fn escape_xml_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -25,6 +50,7 @@ fn escape_xml_text(input: &str) -> String {
 }
 
 pub fn is_startup_task_enabled() -> bool {
+    let _com = ComGuard::init_mta();
     let task_id = HSTRING::from(STARTUP_TASK_ID);
     let Ok(op) = StartupTask::GetAsync(&task_id) else {
         return false;
@@ -39,6 +65,7 @@ pub fn is_startup_task_enabled() -> bool {
 }
 
 pub fn set_startup_task_enabled(enabled: bool) -> Result<bool, String> {
+    let _com = ComGuard::init_mta();
     let task_id = HSTRING::from(STARTUP_TASK_ID);
     let task = StartupTask::GetAsync(&task_id)
         .and_then(|op| op.get())
@@ -69,6 +96,7 @@ pub fn set_startup_task_enabled(enabled: bool) -> Result<bool, String> {
 }
 
 pub fn show_packaged_toast(title: &str, body: &str) -> Result<(), String> {
+    let _com = ComGuard::init_mta();
     let safe_title = escape_xml_text(title);
     let safe_body = escape_xml_text(body);
     let xml = format!(
