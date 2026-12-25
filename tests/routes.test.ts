@@ -13,9 +13,9 @@ import {
 } from '../src/config/routes';
 import { TOOLS_CATALOG } from '../src/engine/toolsCatalog';
 
-test('route table covers all 22 tools with unique slugs and complete metadata', () => {
-  assert.equal(TOOL_ROUTES.length, 22);
-  assert.equal(TOOLS_CATALOG.length, 22);
+test('route table covers all 24 tools with unique slugs and complete metadata', () => {
+  assert.equal(TOOL_ROUTES.length, 24);
+  assert.equal(TOOLS_CATALOG.length, 24);
 
   const slugs = new Set<string>();
   const ids = new Set<string>();

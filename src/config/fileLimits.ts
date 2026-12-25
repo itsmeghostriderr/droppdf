@@ -206,6 +206,18 @@ export const TOOL_FILE_LIMITS: Record<ToolId, ToolFileLimits> = {
     suggestSplit: false,
     note: 'Preserves full original resolution by upscaling the mask; large images use more RAM.',
   },
+  powerpointToPdf: {
+    warnMB: 20,
+    strongMB: 50,
+    suggestSplit: false,
+    note: 'Desktop uses local Microsoft Office or LibreOffice when installed; browser uses built-in engine.',
+  },
+  excelToPdf: {
+    warnMB: 20,
+    strongMB: 50,
+    suggestSplit: false,
+    note: 'Desktop uses local Microsoft Office or LibreOffice when installed; browser uses SheetJS + built-in engine.',
+  },
   officeToPdf: {
     warnMB: 20,
     strongMB: 50,
@@ -569,10 +581,10 @@ export const BIG_FILE_GUIDE_ROWS: BigFileGuideRow[] = [
   },
   {
     group: 'Office to PDF',
-    tools: 'Word / Excel / CSV / TXT to PDF',
+    tools: 'PowerPoint / Excel / Word / CSV / TXT to PDF',
     comfortable: `Up to ${TOOL_FILE_LIMITS.officeToPdf.warnMB} MB`,
     strongWarn: `${TOOL_FILE_LIMITS.officeToPdf.strongMB} MB`,
     hardLimit: 'Soft warning',
-    notes: 'Local docx-preview, styled Excel sheets, bundled fonts & auto Exact fallback for Indic scripts.',
+    notes: 'Desktop uses local Microsoft Office or LibreOffice if available; browser uses built-in engine with bundled fonts.',
   },
 ];

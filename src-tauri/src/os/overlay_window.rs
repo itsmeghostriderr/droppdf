@@ -802,18 +802,26 @@ pub fn set_overlay_popup_size(
         1.0
     };
 
-    let logical_w = width_logical.clamp(280.0, 520.0);
+    let max_logical_w = work_bounds
+        .map(|(_, _, ww, _)| ((ww as f64 / safe_scale) - 16.0).max(280.0))
+        .unwrap_or(520.0)
+        .min(520.0);
+    let logical_w = width_logical.clamp(280.0, max_logical_w);
     let max_logical_h = work_bounds
         .map(|(_, _, _, wh)| ((wh as f64 / safe_scale) - 16.0).max(220.0))
         .unwrap_or(820.0);
     let logical_h = height_logical.clamp(110.0, max_logical_h);
 
-    let phys_w = (logical_w * safe_scale).round() as u32;
-    let phys_h = (logical_h * safe_scale).round() as u32;
-
-    let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+    // Use ceil() so fractional 125%/150% DPI scaling never loses 1px and triggers a scrollbar.
+    let mut phys_w = (logical_w * safe_scale).ceil() as u32;
+    let mut phys_h = (logical_h * safe_scale).ceil() as u32;
+    if let Some((_, _, ww, wh)) = work_bounds {
+        phys_w = phys_w.min(ww.max(280) as u32);
+        phys_h = phys_h.min(wh.max(110) as u32);
+    }
 
     if entering_popup {
+        let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
         let mut next_x = center_x - (phys_w as i32) / 2;
         let mut next_y = center_y - (phys_h as i32) / 2;
         if let Some((wx, wy, ww, wh)) = work_bounds {
@@ -824,24 +832,24 @@ pub fn set_overlay_popup_size(
         }
         let _ = win.set_position(PhysicalPosition::new(next_x, next_y));
     } else if let Some((wx, wy, ww, wh)) = work_bounds {
-        // Keep the user's dragged position anchored; only nudge if growth overflows the work area.
+        // Keep the user's dragged position anchored; move up/left if growth overflows the work area.
         let mut next_x = cur_pos.x;
         let mut next_y = cur_pos.y;
-        let max_x = wx + ww - phys_w as i32;
-        let max_y = wy + wh - phys_h as i32;
-        if next_x < wx {
-            next_x = wx;
-        } else if next_x > max_x && max_x >= wx {
-            next_x = max_x;
-        }
-        if next_y < wy {
-            next_y = wy;
-        } else if next_y > max_y && max_y >= wy {
-            next_y = max_y;
-        }
-        if next_x != cur_pos.x || next_y != cur_pos.y {
+        let max_x = (wx + ww - phys_w as i32).max(wx);
+        let max_y = (wy + wh - phys_h as i32).max(wy);
+        next_x = next_x.clamp(wx, max_x);
+        next_y = next_y.clamp(wy, max_y);
+        if next_x < cur_pos.x || next_y < cur_pos.y {
             let _ = win.set_position(PhysicalPosition::new(next_x, next_y));
+            let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+        } else {
+            let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
+            if next_x != cur_pos.x || next_y != cur_pos.y {
+                let _ = win.set_position(PhysicalPosition::new(next_x, next_y));
+            }
         }
+    } else {
+        let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
     }
 
     Ok(())

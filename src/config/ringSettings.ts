@@ -209,7 +209,7 @@ export const RING_ELIGIBLE_TOOLS: RingToolMeta[] = [
 export const DEFAULT_RING_TOOLS_BY_GROUP: Record<RingFileGroup, RingToolKey[]> = {
   pdf: ['merge', 'split', 'compress', 'pdfToWord', 'ocr', 'protect', 'rotate'],
   image: ['imagesToPdf', 'imageCompress', 'imageResize', 'imageConvert', 'removeBackground'],
-  office: ['officeToPdf'],
+  office: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
 };
 
 export const RING_TOOL_PRESETS: Record<
@@ -229,10 +229,10 @@ export const RING_TOOL_PRESETS: Record<
     default: [...DEFAULT_RING_TOOLS_BY_GROUP.image],
   },
   office: {
-    simple: ['officeToPdf'],
-    standard: ['officeToPdf'],
-    all: ['officeToPdf'],
-    default: ['officeToPdf'],
+    simple: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
+    standard: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
+    all: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
+    default: [...DEFAULT_RING_TOOLS_BY_GROUP.office],
   },
 };
 
@@ -466,7 +466,13 @@ export function normalizeRingSettings(raw: unknown): RingSettings {
     toolsByGroup: {
       pdf: sanitizeGroupTools('pdf', toolsRaw.pdf),
       image: sanitizeGroupTools('image', toolsRaw.image),
-      office: sanitizeGroupTools('office', toolsRaw.office),
+      office: (() => {
+        const sanitized = sanitizeGroupTools('office', toolsRaw.office);
+        if (sanitized.length === 1 && sanitized[0] === 'officeToPdf') {
+          return [...DEFAULT_RING_TOOLS_BY_GROUP.office];
+        }
+        return sanitized;
+      })(),
     },
     imageConvertTarget,
     imageConvertQuality,
@@ -480,7 +486,13 @@ export function normalizeRingSettings(raw: unknown): RingSettings {
       pdfs: sanitizeRuleList(rulesRaw.pdfs, DEFAULT_MULTI_FILE_RULES.pdfs),
       images: sanitizeRuleList(rulesRaw.images, DEFAULT_MULTI_FILE_RULES.images),
       mixed: sanitizeRuleList(rulesRaw.mixed, DEFAULT_MULTI_FILE_RULES.mixed),
-      office: sanitizeRuleList(rulesRaw.office, DEFAULT_MULTI_FILE_RULES.office),
+      office: (() => {
+        const sanitized = sanitizeRuleList(rulesRaw.office, DEFAULT_MULTI_FILE_RULES.office);
+        if (sanitized.length === 1 && sanitized[0] === 'officeToPdf') {
+          return [...DEFAULT_MULTI_FILE_RULES.office];
+        }
+        return sanitized;
+      })(),
     },
     lastUsedToolOptions: sanitizeLastUsedOptions(obj.lastUsedToolOptions),
   };

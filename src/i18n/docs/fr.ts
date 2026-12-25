@@ -80,6 +80,28 @@ export const DOCS_FR: LocaleDocsBundle = {
       tips: 'Redimensionnez d’abord les très grandes photos (>25 MP) si vous en regroupez des dizaines.',
       webVsDesktop: 'Même moteur sur web et bureau.',
     },
+    powerpointToPdf: {
+      whatItDoes: 'Convertit des présentations PowerPoint (.pptx et .ppt) en PDF localement, via Microsoft Office ou LibreOffice sur ordinateur si disponibles, ou avec le moteur intégré.',
+      whenToUse: [
+        'Partager un diaporama en PDF à mise en page figée pour préserver polices et alignements.',
+        'Imprimer ou archiver des supports PowerPoint sans ouvrir d’éditeur Office.',
+        'Convertir des fichiers .pptx ou .ppt hors ligne sous Windows ou Linux avec Office ou LibreOffice locaux.',
+      ],
+      options: 'Format de page (A4, US Letter), Résolution DPI (150/200), Mode de sortie (Texte sélectionnable ou Image exacte) et couche OCR facultative.',
+      tips: 'Sur ordinateur, installez Microsoft Office ou LibreOffice pour une fidélité optimale des thèmes complexes ; sinon le moteur de base est utilisé automatiquement.',
+      webVsDesktop: 'Le navigateur utilise le moteur local intégré. Sur bureau Windows et Linux, Microsoft Office ou LibreOffice locaux sont utilisés avec macros et liens externes désactivés.',
+    },
+    excelToPdf: {
+      whatItDoes: 'Convertit des classeurs Excel (.xlsx, .xls, .csv) en pages PDF nettes localement, via Microsoft Office ou LibreOffice sur ordinateur lorsque disponibles.',
+      whenToUse: [
+        'Exporter tableaux financiers, factures ou relevés vers PDF sans aucun envoi.',
+        'Adapter les feuilles larges sur une seule page de large en mode Paysage.',
+        'Convertir des fichiers .xlsx, .xls ou .csv directement sur votre appareil.',
+      ],
+      options: 'Choix des feuilles, Ajuster sur une page en largeur, Quadrillage, En-têtes répétés, Orientation et Mode de sortie.',
+      tips: 'Sur ordinateur, Microsoft Office ou LibreOffice préservent les zones d’impression et graphiques complexes ; sinon le moteur de base prend le relais.',
+      webVsDesktop: 'Le navigateur utilise le moteur local SheetJS. Sur bureau Windows et Linux, Microsoft Office ou LibreOffice locaux s’exécutent en arrière-plan si installés.',
+    },
     officeToPdf: {
       whatItDoes: 'Convertit Word (.docx), Excel (.xlsx/.xls/.csv) et texte (.txt/.md) en PDF localement avec polices intégrées.',
       whenToUse: [
@@ -341,7 +363,7 @@ export const DOCS_FR: LocaleDocsBundle = {
     },
     {
       q: 'Est-ce vraiment gratuit ?',
-      a: 'Oui. Les 22 outils PDF et image hors ligne sont gratuits, sans compte, sans limite quotidienne et sans filigrane. Un soutien facultatif aide à maintenir le projet.',
+      a: 'Oui. Les 24 outils PDF et image hors ligne sont gratuits, sans compte, sans limite quotidienne et sans filigrane. Un soutien facultatif aide à maintenir le projet.',
     },
     {
       q: 'Quelles tailles de fichiers fonctionnent ?',

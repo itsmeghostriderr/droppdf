@@ -1,3 +1,4 @@
+import type { NativeOfficeConvertResponse } from '../../platform/types';
 import type {
   AnnotateOptions,
   CompressOptions,
@@ -181,8 +182,84 @@ export class TauriPdfEngine implements PdfEngine {
   pdfToExcel(file: EngineFileInput, options: PdfToExcelOptions, ctx?: EngineContext) {
     return invokeEngineCommand('engine_pdf_to_excel', [file], options, ctx);
   }
-  officeToPdf(file: EngineFileInput, options: OfficeToPdfOptions, ctx?: EngineContext) {
-    return invokeEngineCommand('engine_office_to_pdf', [file], options, ctx);
+  async officeToPdf(file: EngineFileInput, options: OfficeToPdfOptions, ctx?: EngineContext): Promise<EngineResult> {
+    if (ctx?.signal?.aborted) {
+      throw new DOMException('Operation was cancelled by user.', 'AbortError');
+    }
+
+    const nativeEligible = /\.(pptx?|xlsx?|csv|docx?)$/i.test(file.name);
+    if (nativeEligible) {
+      ctx?.onProgress?.(12, 'Running native desktop engine...');
+      try {
+        const res = await tauriInvoke<NativeOfficeConvertResponse>('platform_convert_office_to_pdf', {
+          fileName: file.name,
+          bytes: Array.from(file.bytes),
+          options: {
+            fitToPageWidth: options.fitToPageWidth,
+            orientation: options.orientation,
+          },
+        });
+
+        if (ctx?.signal?.aborted) {
+          throw new DOMException('Operation was cancelled by user.', 'AbortError');
+        }
+
+        if (res?.status === 'converted' && Array.isArray(res.pdfBytes) && res.pdfBytes.length > 0) {
+          const outBytes = new Uint8Array(res.pdfBytes);
+          let pageCount = 1;
+          try {
+            const { PDFDocument } = await import('pdf-lib');
+            const pdf = await PDFDocument.load(outBytes, { ignoreEncryption: true });
+            pageCount = pdf.getPageCount();
+          } catch {
+            // keep default pageCount
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'document';
+          const engineLabel =
+            res.engineUsed === 'microsoft-office' ? 'Microsoft Office' : 'LibreOffice';
+          ctx?.onProgress?.(100, 'Done');
+          return {
+            files: [
+              {
+                name: `${baseName}.pdf`,
+                mimeType: 'application/pdf',
+                bytes: outBytes,
+              },
+            ],
+            summary: `${engineLabel}: ${pageCount} PDF page(s) exported locally`,
+            conversionEngine: res.engineUsed === 'microsoft-office' ? 'microsoft-office' : 'libreoffice',
+            usedBasicFallback: false,
+            stats: {
+              originalBytes: file.bytes.byteLength,
+              outputBytes: outBytes.byteLength,
+              pageCount,
+            },
+          };
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw err;
+        }
+        // Native Office / LibreOffice unavailable or failed -> fall through to basic engine
+      }
+    }
+
+    if (typeof document === 'undefined') {
+      const { buildOfficePdfNodeFallback } = await import('../browser/officeToPdfEngine');
+      const fallbackRes = await buildOfficePdfNodeFallback(file, options);
+      return {
+        ...fallbackRes,
+        conversionEngine: 'basic',
+        usedBasicFallback: true,
+      };
+    }
+    const { BrowserPdfEngine } = await import('../browser');
+    const fallbackRes = await new BrowserPdfEngine().officeToPdf(file, options, ctx);
+    return {
+      ...fallbackRes,
+      conversionEngine: 'basic',
+      usedBasicFallback: true,
+    };
   }
   imageResize(file: EngineFileInput, options: ImageResizeOptions, ctx?: EngineContext) {
     return invokeEngineCommand('engine_image_resize', [file], options, ctx);

@@ -13,9 +13,9 @@ Files never leave your device. Every operation runs locally inside Web Workers a
 ## Features
 
 - **Radial Drop Ring & `Ctrl+Shift+D`**: Drag any PDF, image, or Office document onto the window (or use the desktop drag ring / global shortcut) to summon a radial tool ring right at your pointer, with customizable slots, trigger modes, and diagnostics.
-- **22 PDF & Image Tools** (`src/engine/toolsCatalog.ts`):
+- **24 PDF & Image Tools** (`src/engine/toolsCatalog.ts`):
   - **Organize (6)**: Merge PDFs, Split PDF, Rotate Pages, Reorder Pages, Delete Pages, Compress PDF
-  - **Convert to PDF (2)**: Images to PDF, Office to PDF (`.docx`/`.xlsx`/`.xls`/`.csv`/`.txt`/`.md`)
+  - **Convert to PDF (4)**: Images to PDF, PowerPoint to PDF (`.pptx`/`.ppt`), Excel to PDF (`.xlsx`/`.xls`/`.csv`), Office to PDF (`.docx`/`.xlsx`/`.xls`/`.csv`/`.pptx`/`.txt`/`.md`) — desktop builds automatically use locally installed Microsoft Office (Windows) or LibreOffice in the background with macros/external links disabled, falling back cleanly to the built-in JS engine
   - **Convert from PDF (5)**: PDF to Images, Extract Text, OCR (Searchable PDF), PDF to Word (`.docx`), PDF to Excel (`.xlsx`)
   - **Edit & Secure (7)**: Add Password (AES-256 via `qpdf-wasm`), Remove Password, Watermark, Page Numbers, Metadata Editor, Flatten PDF, Sign & Annotate
   - **Images (2)**: Image Utilities (Resize, Compress, Convert PNG/JPG/WebP, EXIF/GPS strip), Remove Background (local ONNX with quality presets, mask sliders, Restore/Erase brushes, PNG/WebP/JPG export)
@@ -103,7 +103,7 @@ For Tauri desktop compilation and manual offline checklists (including `/selftes
 ### Microsoft Store MSIX Package (Optional)
 - Trigger the manual **Build Microsoft Store MSIX** workflow (`.github/workflows/msix.yml`, `workflow_dispatch` only) on `windows-latest`, or run `scripts/build-msix.ps1` on Windows with the Windows SDK (`makepri.exe` and `makeappx.exe`).
 - Uses Cargo feature `store-msix` and frontend flag `VITE_STORE_MSIX=1`, deriving a 4-part package version (`<version>.0`, e.g. `1.0.0.0`) from `package.json` without affecting the website, `.exe`, `.msi`, or Linux builds.
-- Store build disables GitHub release update checks/prompts and the unsigned SmartScreen notice, hides UPI ID/QR while keeping optional Buy Me a Coffee support, uses `Windows.ApplicationModel.StartupTask` for autostart, and uses packaged toast notifications. *Status: MSIX packaging, WinRT `store-msix` compilation, and packaged Explorer behavior have not been verified on Windows yet.*
+- Store build disables GitHub release update checks/prompts, hides the unsigned SmartScreen notice and web download links, hides UPI ID/QR while keeping optional Buy Me a Coffee support, uses `Windows.ApplicationModel.StartupTask` for autostart, uses packaged toast notifications, and keeps the built-in JS Office converter (MSIX VFS/AppContainer isolation prevents reliable out-of-process third-party Office COM / desktop binary calls). *Status: MSIX packaging, WinRT `store-msix` compilation, and packaged Explorer behavior have not been verified on Windows yet.*
 
 ---
 

@@ -225,7 +225,7 @@ for (const lang of expectedLanguages) {
   }
 }
 
-// Verify DOCS_BUNDLES.en covers all 22 tools, has no empty strings, and keys match across locales
+// Verify DOCS_BUNDLES.en covers all 24 tools, has no empty strings, and keys match across locales
 for (const { id: toolId } of TOOLS_CATALOG) {
   if (!DOCS_BUNDLES.en.tools[toolId]) {
     errors.push(`[en] Missing docs tool entry for: ${toolId}`);

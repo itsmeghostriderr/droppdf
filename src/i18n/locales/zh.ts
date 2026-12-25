@@ -84,6 +84,14 @@ export const zh: TranslationPack = {
       name: '图片转 PDF',
       description: '将 JPG、PNG 或 WebP 图片合并为整洁可打印的 PDF。',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint 转 PDF',
+      description: '在本地将 PowerPoint (.pptx/.ppt) 演示文稿转换为清晰的 PDF 页面。',
+    },
+    excelToPdf: {
+      name: 'Excel 转 PDF',
+      description: '在本地将 Excel (.xlsx/.xls/.csv) 工作簿转换为排版整洁的 PDF。',
+    },
     officeToPdf: {
       name: 'Office 转 PDF',
       description: '在本地将 Word (.docx)、Excel (.xlsx/.csv) 和文本文件转为 PDF。',
@@ -202,9 +210,9 @@ export const zh: TranslationPack = {
   },
   meta: {
     homeTitle: 'DropPDF — 100% 离线 PDF 与图片工具箱',
-    homeDesc: '包含 22 个离线 PDF 和图片工具及环形拖放菜单的免费本地工具箱。无需账号、无需上传，文件永不离开您的设备。',
+    homeDesc: '包含 24 个离线 PDF 和图片工具及环形拖放菜单的免费本地工具箱。无需账号、无需上传，文件永不离开您的设备。',
     docsTitle: '使用文档与工具指南 | DropPDF',
-    docsDesc: '全部 22 个离线 DropPDF 工具的使用说明、文件大小限制、安装步骤与故障排除。',
+    docsDesc: '全部 24 个离线 DropPDF 工具的使用说明、文件大小限制、安装步骤与故障排除。',
     downloadTitle: '下载 DropPDF（Windows 与 Linux）| DropPDF',
     downloadDesc: '免费下载 Windows 和 Linux 桌面版，或安装离线 Web 应用。所有文件均保留在本地设备。',
     privacyTitle: '隐私政策 — 本地与私密 | DropPDF',
@@ -476,7 +484,7 @@ export const zh: TranslationPack = {
     desktopTitle: 'Windows 系统要求',
     desktopBody: '将任意 PDF、图片或 Office 文档拖入环形工具菜单，或在任意文件夹按 Ctrl+Shift+D。',
     privacyTitle: '100% 本地与私密',
-    privacyBody: '无需账号，无文件上传。安装后全部 22 个核心工具均可完全离线运行，不加载广告脚本。',
+    privacyBody: '无需账号，无文件上传。安装后全部 24 个核心工具均可完全离线运行，不加载广告脚本。',
     popularToolsTitle: '或立即在线使用',
   },
   toolPage: {

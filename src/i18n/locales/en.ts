@@ -88,6 +88,14 @@ export const en: TranslationPack = {
       name: 'Images to PDF',
       description: 'Combine JPG, PNG, or WebP images into a clean, printable PDF.',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint to PDF',
+      description: 'Convert PowerPoint (.pptx/.ppt) slides into clean PDF pages locally.',
+    },
+    excelToPdf: {
+      name: 'Excel to PDF',
+      description: 'Convert Excel (.xlsx/.xls/.csv) workbooks into formatted PDF pages locally.',
+    },
     officeToPdf: {
       name: 'Office to PDF',
       description: 'Convert Word (.docx), Excel (.xlsx/.csv), and text files to PDF locally.',
@@ -208,10 +216,10 @@ export const en: TranslationPack = {
   meta: {
     homeTitle: 'DropPDF — 100% Offline PDF & Image Toolkit',
     homeDesc:
-      'Free local-first toolkit with 22 offline PDF and image tools plus a radial drop ring. No account, no upload — files never leave your device.',
+      'Free local-first toolkit with 24 offline PDF and image tools plus a radial drop ring. No account, no upload — files never leave your device.',
     docsTitle: 'Documentation & Tool Guides | DropPDF',
     docsDesc:
-      'Practical guides, file size limits, install steps, and troubleshooting for all 22 offline DropPDF tools. Files never leave your device.',
+      'Practical guides, file size limits, install steps, and troubleshooting for all 24 offline DropPDF tools. Files never leave your device.',
     downloadTitle: 'Download DropPDF for Windows & Linux | DropPDF',
     downloadDesc:
       'Get the free DropPDF desktop app for Windows and Linux or install the offline web app. Work locally so your files never leave your device.',
@@ -496,7 +504,7 @@ export const en: TranslationPack = {
       'Drag any PDF, image, or Office document straight into the radial tool ring or press Ctrl+Shift+D from any folder window.',
     privacyTitle: '100% local & private',
     privacyBody:
-      'No account and no file uploads. All 22 core tools work completely offline after install without loading ad scripts.',
+      'No account and no file uploads. All 24 core tools work completely offline after install without loading ad scripts.',
     popularToolsTitle: 'Or use online right now',
   },
   toolPage: {

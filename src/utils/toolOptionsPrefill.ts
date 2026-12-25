@@ -133,7 +133,7 @@ export function parsePrefillOptions(
     out.wordMode = raw.mode;
   }
 
-  if (toolId === 'officeToPdf') {
+  if (toolId === 'officeToPdf' || toolId === 'powerpointToPdf' || toolId === 'excelToPdf') {
     if (raw.mode === 'selectable' || raw.mode === 'exact') out.officeMode = raw.mode;
     if (raw.pageSize === 'a4' || raw.pageSize === 'letter') out.officePageSize = raw.pageSize;
     if (raw.dpi === 150 || raw.dpi === 200) out.officeDpi = raw.dpi;

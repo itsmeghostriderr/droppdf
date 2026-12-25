@@ -84,6 +84,14 @@ export const ar: TranslationPack = {
       name: 'صور إلى PDF',
       description: 'اجمع صور JPG وPNG وWebP في ملف PDF منظم وجاهز للطباعة.',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint إلى PDF',
+      description: 'حوّل عروض PowerPoint (.pptx/.ppt) إلى صفحات PDF واضحة محلياً.',
+    },
+    excelToPdf: {
+      name: 'Excel إلى PDF',
+      description: 'حوّل جداول Excel (.xlsx/.xls/.csv) إلى صفحات PDF منسقة محلياً.',
+    },
     officeToPdf: {
       name: 'Office إلى PDF',
       description: 'حوّل ملفات Word (.docx) وExcel (.xlsx/.csv) والنصوص إلى PDF محلياً.',
@@ -204,7 +212,7 @@ export const ar: TranslationPack = {
   meta: {
     homeTitle: 'DropPDF — مجموعة أدوات PDF والصور 100% دون اتصال',
     homeDesc:
-      'مجموعة مجانية تضم 22 أداة محلية لملفات PDF والصور وحلقة إفلات دائرية. دون حساب أو رفع — ملفاتك لا تغادر جهازك.',
+      'مجموعة مجانية تضم 24 أداة محلية لملفات PDF والصور وحلقة إفلات دائرية. دون حساب أو رفع — ملفاتك لا تغادر جهازك.',
     docsTitle: 'الدليل وشروحات الأدوات | DropPDF',
     docsDesc: 'إرشادات عملية وحدود حجم الملفات وخطوات التثبيت لجميع أدوات DropPDF المحلية.',
     downloadTitle: 'تنزيل DropPDF لنظامي Windows وLinux | DropPDF',
@@ -478,7 +486,7 @@ export const ar: TranslationPack = {
     desktopTitle: 'متطلبات Windows',
     desktopBody: 'اسحب أي ملف PDF أو صورة أو Office مباشرة إلى الحلقة أو اضغط Ctrl+Shift+D.',
     privacyTitle: '100% محلي وخاص',
-    privacyBody: 'دون حساب ودون رفع ملفات. تعمل جميع الأدوات الـ 22 دون اتصال بعد التثبيت ودون تحميل نصوص إعلانية.',
+    privacyBody: 'دون حساب ودون رفع ملفات. تعمل جميع الأدوات الـ 24 دون اتصال بعد التثبيت ودون تحميل نصوص إعلانية.',
     popularToolsTitle: 'أو استخدمه الآن عبر الإنترنت',
   },
   toolPage: {

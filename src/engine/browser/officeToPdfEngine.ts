@@ -19,6 +19,7 @@ import {
   type OfficeToPdfMode,
   type PageFidelityRow,
 } from '../../utils/docConversionHelpers';
+import { isStoreMsixBuild } from '../../config/storeBuild';
 import { compareCanvasesSimilarity } from '../../utils/visualDiff';
 import { checkAborted, stripExtension } from './pdfLibOps';
 import { parsePptxArchive, PX_TO_PT, renderPptxModelToHtmlPages } from './pptxToPdf';
@@ -1181,9 +1182,11 @@ export async function officeToPdfEngineOp(
       }
     }
 
-    warnings.push(
-      'Browser Office-to-PDF preserves rich layouts via local rendering and bundled Noto/Liberation fonts. A future native Windows LibreOffice engine gives even closer Office theme parity.',
-    );
+    if (!isStoreMsixBuild()) {
+      warnings.push(
+        'Browser Office-to-PDF preserves rich layouts via local rendering and bundled Noto/Liberation fonts. A future native Windows LibreOffice engine gives even closer Office theme parity.',
+      );
+    }
 
     const report: FidelityReport = {
       kind: 'officeToPdf',

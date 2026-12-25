@@ -49,14 +49,14 @@ test('every navigation item resolves to a valid route in routes.ts and has no Gi
   const groups = getNavToolGroups();
   assert.equal(groups.length, 5);
   const allNavTools = groups.flatMap((g) => g.tools);
-  assert.equal(allNavTools.length, 22);
+  assert.equal(allNavTools.length, 24);
   for (const tool of allNavTools) {
     assert.ok(publicPaths.has(tool.path), `Tool dropdown link "${tool.path}" missing from routes.ts`);
   }
 });
 
-test('all 22 toolPages entries have complete copy, limits, accepted types, and OCR languages', () => {
-  assert.equal(TOOL_ROUTES.length, 22);
+test('all 24 toolPages entries have complete copy, limits, accepted types, and OCR languages', () => {
+  assert.equal(TOOL_ROUTES.length, 24);
   for (const route of TOOL_ROUTES) {
     const content = TOOL_PAGE_CONTENT[route.id];
     assert.ok(content, `Missing tool page content for ${route.id}`);
@@ -172,7 +172,7 @@ test('DownloadPage shows fallback when lookup fails and renders SHA-256 only whe
   assert.ok(withDigestHtml.includes('>Copy<'));
 });
 
-test('LandingPage renders unique accessible names for all 22 tool cards and dynamic Encode count', () => {
+test('LandingPage renders unique accessible names for all 24 tool cards and dynamic Encode count', () => {
   const noop = () => {};
   const html = renderToStaticMarkup(
     React.createElement(LandingPage, {
@@ -185,9 +185,9 @@ test('LandingPage renders unique accessible names for all 22 tool cards and dyna
     }),
   );
 
-  // All 22 tool cards link to /tools/<slug> with unique aria-label="Open ..."
+  // All 24 tool cards link to /tools/<slug> with unique aria-label="Open ..."
   const cardMatches = [...html.matchAll(/href="(\/tools\/[^"]+)"[^>]*aria-label="([^"]+)"/g)];
-  assert.equal(cardMatches.length, 22, `Expected 22 tool cards, found ${cardMatches.length}`);
+  assert.equal(cardMatches.length, 24, `Expected 24 tool cards, found ${cardMatches.length}`);
 
   const labels = new Set<string>();
   const hrefs = new Set<string>();

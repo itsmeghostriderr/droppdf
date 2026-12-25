@@ -80,6 +80,28 @@ export const DOCS_EN: LocaleDocsBundle = {
       tips: 'Resize huge camera images (>25 MP) first if combining dozens of photos in a browser.',
       webVsDesktop: 'Same engine on web and desktop.',
     },
+    powerpointToPdf: {
+      whatItDoes: 'Converts PowerPoint (.pptx and .ppt) presentations into PDF locally, using Microsoft Office or LibreOffice on desktop when available or the built-in JS engine.',
+      whenToUse: [
+        'Sharing a slide deck as a fixed-layout PDF so fonts and spacing stay consistent everywhere.',
+        'Printing or archiving PowerPoint handouts without opening an Office editor.',
+        'Converting .pptx or legacy .ppt files offline on Windows or Linux desktop using local Microsoft Office or LibreOffice.',
+      ],
+      options: 'Page size (A4, US Letter), Render DPI (150/200), Output Mode (Selectable Text or Exact Look Image), and optional OCR layer.',
+      tips: 'On desktop, install Microsoft Office or LibreOffice for slide transitions, SmartArt, and complex theme fidelity; otherwise the built-in engine is used automatically.',
+      webVsDesktop: 'Browser uses the built-in local engine. Windows and Linux desktop automatically use locally installed Microsoft Office or LibreOffice with macros and external links disabled, falling back to the basic engine if unavailable.',
+    },
+    excelToPdf: {
+      whatItDoes: 'Converts Excel workbooks (.xlsx, .xls, .csv) into clean PDF pages locally, using Microsoft Office or LibreOffice on desktop when available or the built-in engine.',
+      whenToUse: [
+        'Exporting financial tables, invoices, or attendance registers cleanly to PDF.',
+        'Fitting wide spreadsheets cleanly onto one page wide in Landscape orientation.',
+        'Converting .xlsx, .xls, or .csv files locally without uploading sensitive numbers.',
+      ],
+      options: 'Sheet selection, Fit to one page wide, Gridlines, Repeating headers, Orientation, Page size, and Output Mode.',
+      tips: 'On desktop, installed Microsoft Office or LibreOffice preserves complex workbook print areas and charts; otherwise DropPDF converts locally using its built-in engine.',
+      webVsDesktop: 'Browser uses the built-in local SheetJS engine. Windows and Linux desktop use local Microsoft Office or LibreOffice cleanly in the background when installed, or fall back to the built-in engine.',
+    },
     officeToPdf: {
       whatItDoes: 'Converts Word (.docx), Excel (.xlsx/.xls/.csv), and plain text (.txt/.md) files to PDF locally using docx-preview, SheetJS styled parsing, and bundled Noto/Liberation fonts.',
       whenToUse: [
@@ -341,7 +363,7 @@ export const DOCS_EN: LocaleDocsBundle = {
     },
     {
       q: 'Is it really free?',
-      a: 'Yes. All 22 offline PDF and image tools are free to use with no account, no daily file limit, and no watermarks. Optional support helps keep the project going.',
+      a: 'Yes. All 24 offline PDF and image tools are free to use with no account, no daily file limit, and no watermarks. Optional support helps keep the project going.',
     },
     {
       q: 'Which file sizes work?',

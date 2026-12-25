@@ -203,7 +203,11 @@ test('per-type defaults match desktop specification', () => {
     'imageConvert',
     'removeBackground',
   ]);
-  assert.deepEqual(DEFAULT_RING_TOOLS_BY_GROUP.office, ['officeToPdf']);
+  assert.deepEqual(DEFAULT_RING_TOOLS_BY_GROUP.office, [
+    'powerpointToPdf',
+    'excelToPdf',
+    'officeToPdf',
+  ]);
 });
 
 test('toggleRingToolInGroup enforces max 8 segments and min 3 segments (min 1 for Office)', () => {

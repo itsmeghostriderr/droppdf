@@ -85,8 +85,8 @@ test('Theme contrast meets WCAG AA >= 4.5:1 across all 18 light & dark token pai
   );
 });
 
-test('All 22 tool pages have non-empty headers across all 6 UI languages and Gujarati UI is removed', async () => {
-  assert.equal(TOOLS_CATALOG.length, 22);
+test('All 24 tool pages have non-empty headers across all 6 UI languages and Gujarati UI is removed', async () => {
+  assert.equal(TOOLS_CATALOG.length, 24);
   assert.equal('gu' in TRANSLATIONS, false, 'Gujarati (gu) must not exist in UI TRANSLATIONS');
   const langs = ['en', 'hi', 'zh', 'es', 'fr', 'ar'] as const;
   await Promise.all(langs.map((lang) => loadLanguagePack(lang)));

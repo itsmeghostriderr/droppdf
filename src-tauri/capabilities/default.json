@@ -34,6 +34,14 @@
         { "url": "https://github.com/*" },
         { "url": "https://objects.githubusercontent.com/*" },
         { "url": "https://release-assets.githubusercontent.com/*" },
+        { "url": "https://www.instagram.com/*" },
+        { "url": "https://instagram.com/*" },
+        { "url": "https://www.facebook.com/*" },
+        { "url": "https://facebook.com/*" },
+        { "url": "https://x.com/*" },
+        { "url": "https://www.x.com/*" },
+        { "url": "https://www.threads.com/*" },
+        { "url": "https://threads.com/*" },
         { "url": "mailto:*" }
       ]
     }

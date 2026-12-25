@@ -19,6 +19,7 @@ import { getPdfEngine } from '../engine';
 import { getPdfPageCount, renderPdfPageDataUrl } from '../engine/browser/pdfjsHelper';
 import { readPdfMetadataOp } from '../engine/browser/pdfLibOps';
 import { isTauriRuntime } from '../engine/native';
+import { isStoreMsixBuild } from '../config/storeBuild';
 import { getToolById } from '../engine/toolsCatalog';
 import type {
   AnnotationPlacement,
@@ -338,7 +339,10 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       setStagedPageCount(undefined);
     }
 
-    if (activeToolId === 'officeToPdf' && /\.(xlsx|xls|csv)$/i.test(primary.name)) {
+    if (
+      (activeToolId === 'officeToPdf' || activeToolId === 'excelToPdf') &&
+      /\.(xlsx|xls|csv)$/i.test(primary.name)
+    ) {
       import('../engine/browser/officeToPdfEngine')
         .then(({ inspectXlsxSheets }) => {
           if (cancelled) return;
@@ -744,6 +748,8 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
       case 'compress':
         return engine.compress(file, { level: compressLevel }, ctx);
       case 'officeToPdf':
+      case 'powerpointToPdf':
+      case 'excelToPdf':
         return engine.officeToPdf(
           file,
           {
@@ -1273,7 +1279,7 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
               </div>
             )}
 
-            {tool.id === 'officeToPdf' && (
+            {(tool.id === 'officeToPdf' || tool.id === 'powerpointToPdf' || tool.id === 'excelToPdf') && (
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{t.docConvert.officeMode}</label>
@@ -2036,6 +2042,29 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
                   style={{ width: `${Math.max(4, job.percent)}%` }}
                 />
               </div>
+              {!isTauriRuntime() &&
+                !isStoreMsixBuild() &&
+                (tool.id === 'powerpointToPdf' ||
+                  tool.id === 'excelToPdf' ||
+                  tool.id === 'officeToPdf') && (
+                  <div
+                    role="status"
+                    className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-2.5 text-xs text-[var(--color-text-muted)] space-y-1"
+                  >
+                    <p>
+                      {ui(
+                        'For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed.',
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={goToDownloadSection}
+                      className="font-semibold text-[var(--color-primary)] underline cursor-pointer"
+                    >
+                      {ui('Download desktop app')}
+                    </button>
+                  </div>
+                )}
             </div>
           )}
 
@@ -2273,6 +2302,51 @@ export function ToolWorkspace({ onBack }: ToolWorkspaceProps = {}) {
               {latestResult.fidelityReport && (
                 <FidelityReportCard report={latestResult.fidelityReport} />
               )}
+
+              {isTauriRuntime() && latestResult.conversionEngine && (
+                <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] space-y-1">
+                  <p className="font-semibold">
+                    {latestResult.conversionEngine === 'microsoft-office'
+                      ? ui('Engine: Microsoft Office')
+                      : latestResult.conversionEngine === 'libreoffice'
+                        ? ui('Engine: LibreOffice')
+                        : ui('Engine: Basic built-in engine')}
+                  </p>
+                  {latestResult.usedBasicFallback && (
+                    <p className="text-[var(--color-text-muted)]">
+                      {ui(
+                        isStoreMsixBuild()
+                          ? 'Converted with the built-in engine. Complex layouts may look different from the original.'
+                          : 'Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results.',
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!isTauriRuntime() &&
+                (tool.id === 'powerpointToPdf' ||
+                  tool.id === 'excelToPdf' ||
+                  tool.id === 'officeToPdf') && (
+                  <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text-muted)] space-y-1">
+                    <p>
+                      {ui(
+                        isStoreMsixBuild()
+                          ? 'Converted with the built-in engine. Complex layouts may look different from the original.'
+                          : 'For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed.',
+                      )}
+                    </p>
+                    {!isStoreMsixBuild() && (
+                      <button
+                        type="button"
+                        onClick={goToDownloadSection}
+                        className="font-semibold text-[var(--color-primary)] underline cursor-pointer"
+                      >
+                        {ui('Download desktop app')}
+                      </button>
+                    )}
+                  </div>
+                )}
 
               {latestResult.warnings?.map((w, idx) => (
                 <p

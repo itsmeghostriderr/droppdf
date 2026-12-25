@@ -23,12 +23,15 @@ import {
   computeBatchResizeResults,
   computeResizeDimensions,
   parsePageRangeSpec,
+  partitionMergePaths,
+  resolveRingPopupLayoutMetrics,
   resolveUniqueFileName,
   sanitizeOptionNamesForDiagnostics,
   stripPasswordsFromObject,
   validateProtectPasswords,
   validateUnlockPassword,
 } from '../src/utils/ringHelpers.js';
+import { UI_TEXT_EXTRAS } from '../src/i18n/uiTextExtras.js';
 
 test('desktopRingReducer handles popover-open -> running -> result -> auto-hide and suppresses drag hides', () => {
   let state = desktopRingReducer(INITIAL_DESKTOP_RING_MACHINE_STATE, {
@@ -394,7 +397,7 @@ test('multi-file rules engine classifies pdfs, images, mixed, office, and preser
   assert.equal(officeRes.multiFileRule, 'office');
   assert.deepEqual(
     officeRes.tools.map((t) => t.id),
-    ['officeToPdf'],
+    ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
   );
 
   // Single PDF hides Merge (needs 2+ PDFs) while keeping all other configured PDF tools
@@ -504,4 +507,59 @@ test('canRunToolWithDefaults and password stripping protect security invariants'
   assert.equal(normalized.lastUsedToolOptions.protect, undefined);
   assert.equal(normalized.lastUsedToolOptions.unlock, undefined);
   assert.deepEqual(normalized.lastUsedToolOptions.watermark, { text: 'DRAFT', opacity: 0.3 });
+});
+
+test('ring popup layout metrics adapt across 100%, 125%, 150% DPI and 1366x768, and merge shortens long lists with +N more', () => {
+  // 1920x1080 @ 100%
+  const desktop = resolveRingPopupLayoutMetrics('protect', 1920, 1032);
+  assert.equal(desktop.compact, false);
+  assert.equal(desktop.ultraCompact, false);
+  assert.equal(desktop.width, 420);
+  assert.equal(desktop.maxMergeRows, 5);
+
+  const desktopNarrowTool = resolveRingPopupLayoutMetrics('unlock', 1920, 1032);
+  assert.equal(desktopNarrowTool.width, 380);
+
+  // 1366x768 @ 100% (taskbar leaves ~728px) -> compact activates cleanly
+  const laptop100 = resolveRingPopupLayoutMetrics('protect', 1366, 728);
+  assert.equal(laptop100.compact, true);
+  assert.equal(laptop100.ultraCompact, false);
+  assert.equal(laptop100.width, 440);
+  assert.equal(laptop100.maxMergeRows, 4);
+
+  // 1366x768 @ 125% (~1092x576 logical) -> compact mode
+  const laptop125 = resolveRingPopupLayoutMetrics('imageResize', 1092, 576);
+  assert.equal(laptop125.compact, true);
+  assert.equal(laptop125.ultraCompact, false);
+  assert.equal(laptop125.width, 440);
+  assert.equal(laptop125.maxMergeRows, 4);
+
+  // 1366x768 @ 150% (~910x480 logical) -> ultraCompact mode
+  const laptop150 = resolveRingPopupLayoutMetrics('merge', 910, 480);
+  assert.equal(laptop150.compact, true);
+  assert.equal(laptop150.ultraCompact, true);
+  assert.equal(laptop150.width, 440);
+  assert.equal(laptop150.maxMergeRows, 3);
+
+  // 1920x1080 @ 150% (~1280x688 logical) -> compact mode
+  const fhd150 = resolveRingPopupLayoutMetrics('split', 1280, 688);
+  assert.equal(fhd150.compact, true);
+  assert.equal(fhd150.width, 440);
+
+  // Merge long file list partitioning
+  const nineFiles = Array.from({ length: 9 }, (_, i) => `C:\\Docs\\part-${i + 1}.pdf`);
+  const partitioned = partitionMergePaths(nineFiles, laptop150.maxMergeRows);
+  assert.equal(partitioned.visible.length, 3);
+  assert.equal(partitioned.hiddenCount, 6);
+
+  const twoFiles = partitionMergePaths(['a.pdf', 'b.pdf'], desktop.maxMergeRows);
+  assert.equal(twoFiles.visible.length, 2);
+  assert.equal(twoFiles.hiddenCount, 0);
+
+  // '+{count} more' is translated in all 5 non-English languages
+  const moreEntry = UI_TEXT_EXTRAS['+{count} more'];
+  assert.ok(moreEntry);
+  for (const lang of ['hi', 'zh', 'es', 'fr', 'ar'] as const) {
+    assert.ok(moreEntry[lang]?.includes('{count}'), `missing {count} in ${lang}`);
+  }
 });

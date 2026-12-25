@@ -80,6 +80,28 @@ export const DOCS_ES: LocaleDocsBundle = {
       tips: 'Redimensiona fotos enormes (>25 MP) antes de combinar decenas en el navegador.',
       webVsDesktop: 'Mismo motor en web y escritorio.',
     },
+    powerpointToPdf: {
+      whatItDoes: 'Convierte presentaciones PowerPoint (.pptx y .ppt) a PDF localmente, usando Microsoft Office o LibreOffice en escritorio cuando están instalados o el motor integrado.',
+      whenToUse: [
+        'Compartir una presentación como PDF de diseño fijo para conservar fuentes y márgenes.',
+        'Imprimir o archivar diapositivas sin abrir un editor de Office.',
+        'Convertir archivos .pptx o .ppt sin conexión en Windows o Linux usando Office o LibreOffice locales.',
+      ],
+      options: 'Tamaño de página (A4, US Letter), DPI (150/200), Modo de salida (Texto seleccionable o Imagen exacta) y capa OCR opcional.',
+      tips: 'En escritorio, instala Microsoft Office o LibreOffice para obtener mejor fidelidad en diseños complejos; si no, se usa el motor básico automáticamente.',
+      webVsDesktop: 'El navegador usa el motor local integrado. En escritorio Windows y Linux usa Microsoft Office o LibreOffice locales con macros y enlaces externos desactivados.',
+    },
+    excelToPdf: {
+      whatItDoes: 'Convierte libros de Excel (.xlsx, .xls, .csv) en páginas PDF limpias localmente, usando Microsoft Office o LibreOffice en escritorio cuando están disponibles.',
+      whenToUse: [
+        'Exportar tablas financieras, facturas o registros a PDF sin subir datos.',
+        'Ajustar hojas anchas a una sola página de ancho en orientación horizontal.',
+        'Convertir archivos .xlsx, .xls o .csv directamente en tu equipo.',
+      ],
+      options: 'Selección de hojas, Ajustar a una página de ancho, Líneas de cuadrícula, Encabezados repetidos, Orientación y Modo de salida.',
+      tips: 'En escritorio, Microsoft Office o LibreOffice instalados conservan áreas de impresión y gráficos; de lo contrario se usa el motor básico local.',
+      webVsDesktop: 'El navegador usa el motor local SheetJS. En escritorio Windows y Linux usa Microsoft Office o LibreOffice en segundo plano si están instalados.',
+    },
     officeToPdf: {
       whatItDoes: 'Convierte Word (.docx), Excel (.xlsx/.xls/.csv) y texto (.txt/.md) a PDF localmente con fuentes incluidas.',
       whenToUse: [
@@ -341,7 +363,7 @@ export const DOCS_ES: LocaleDocsBundle = {
     },
     {
       q: '¿Es realmente gratis?',
-      a: 'Sí. Las 22 herramientas offline de PDF e imagen son gratuitas, sin cuenta, sin límite diario y sin marcas de agua. El apoyo voluntario ayuda a mantener el proyecto.',
+      a: 'Sí. Las 24 herramientas offline de PDF e imagen son gratuitas, sin cuenta, sin límite diario y sin marcas de agua. El apoyo voluntario ayuda a mantener el proyecto.',
     },
     {
       q: '¿Qué tamaños de archivo funcionan?',

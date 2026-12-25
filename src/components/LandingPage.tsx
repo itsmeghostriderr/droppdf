@@ -153,7 +153,7 @@ export function LandingPage({
           </p>
         </section>
 
-        {/* b) TOOL GRID (all 22 tools, every card links to /tools/<slug> with unique aria-label) */}
+        {/* b) TOOL GRID (all 24 tools, every card links to /tools/<slug> with unique aria-label) */}
         <section id="tools" className="scroll-mt-20 mx-auto max-w-[1040px] px-4 sm:px-6 py-10">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>

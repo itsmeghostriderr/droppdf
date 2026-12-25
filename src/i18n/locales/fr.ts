@@ -88,6 +88,14 @@ export const fr: TranslationPack = {
       name: 'Images en PDF',
       description: 'Assemblez des photos JPG, PNG ou WebP en un PDF propre et imprimable.',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint en PDF',
+      description: 'Convertissez vos présentations PowerPoint (.pptx/.ppt) en PDF localement.',
+    },
+    excelToPdf: {
+      name: 'Excel en PDF',
+      description: 'Convertissez vos classeurs Excel (.xlsx/.xls/.csv) en pages PDF localement.',
+    },
     officeToPdf: {
       name: 'Office en PDF',
       description: 'Convertissez Word (.docx), Excel (.xlsx/.csv) et texte en PDF localement.',
@@ -208,10 +216,10 @@ export const fr: TranslationPack = {
   meta: {
     homeTitle: 'DropPDF — Boîte à outils PDF et image 100 % hors ligne',
     homeDesc:
-      'Suite locale gratuite de 22 outils PDF et image hors ligne avec anneau radial. Sans compte ni téléversement.',
+      'Suite locale gratuite de 24 outils PDF et image hors ligne avec anneau radial. Sans compte ni téléversement.',
     docsTitle: 'Documentation et guides | DropPDF',
     docsDesc:
-      'Guides pratiques, limites de fichiers, installation et dépannage pour les 22 outils hors ligne DropPDF.',
+      'Guides pratiques, limites de fichiers, installation et dépannage pour les 24 outils hors ligne DropPDF.',
     downloadTitle: 'Télécharger DropPDF pour Windows et Linux | DropPDF',
     downloadDesc:
       'Téléchargez l’application de bureau gratuite pour Windows et Linux ou installez la web app hors ligne.',
@@ -491,7 +499,7 @@ export const fr: TranslationPack = {
     desktopTitle: 'Prérequis Windows',
     desktopBody: 'Glissez un PDF, une image ou un fichier Office dans l’anneau radial ou appuyez sur Ctrl+Shift+D.',
     privacyTitle: '100 % local et privé',
-    privacyBody: 'Sans compte et sans envoi de fichiers. Les 22 outils fonctionnent hors ligne après installation sans charger de scripts publicitaires.',
+    privacyBody: 'Sans compte et sans envoi de fichiers. Les 24 outils fonctionnent hors ligne après installation sans charger de scripts publicitaires.',
     popularToolsTitle: 'Ou utilisez-le en ligne maintenant',
   },
   toolPage: {

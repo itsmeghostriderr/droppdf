@@ -88,6 +88,14 @@ export const hi: TranslationPack = {
       name: 'इमेज से PDF',
       description: 'JPG, PNG या WebP फ़ोटो को साफ़, प्रिंट करने योग्य PDF में जोड़ें।',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint से PDF',
+      description: 'PowerPoint (.pptx/.ppt) स्लाइड्स को लोकल रूप से साफ़ PDF में बदलें।',
+    },
+    excelToPdf: {
+      name: 'Excel से PDF',
+      description: 'Excel (.xlsx/.xls/.csv) शीट्स को लोकल रूप से फ़ॉर्मेट किए गए PDF में बदलें।',
+    },
     officeToPdf: {
       name: 'Office से PDF',
       description: 'Word (.docx), Excel (.xlsx/.csv) और टेक्स्ट फ़ाइलों को लोकल रूप से PDF बनाएं।',
@@ -208,10 +216,10 @@ export const hi: TranslationPack = {
   meta: {
     homeTitle: 'DropPDF — 100% ऑफ़लाइन PDF और इमेज टूलकिट',
     homeDesc:
-      '22 ऑफ़लाइन PDF और इमेज टूल्स तथा रेडियल ड्रॉप रिंग के साथ मुफ़्त लोकल टूलकिट। न खाता, न अपलोड — आपकी फ़ाइलें डिवाइस से बाहर नहीं जातीं।',
+      '24 ऑफ़लाइन PDF और इमेज टूल्स तथा रेडियल ड्रॉप रिंग के साथ मुफ़्त लोकल टूलकिट। न खाता, न अपलोड — आपकी फ़ाइलें डिवाइस से बाहर नहीं जातीं।',
     docsTitle: 'डॉक्यूमेंटेशन और टूल गाइड | DropPDF',
     docsDesc:
-      'सभी 22 ऑफ़लाइन DropPDF टूल्स के लिए उपयोग गाइड, फ़ाइल सीमाएं, इंस्टॉलेशन और समस्या निवारण।',
+      'सभी 24 ऑफ़लाइन DropPDF टूल्स के लिए उपयोग गाइड, फ़ाइल सीमाएं, इंस्टॉलेशन और समस्या निवारण।',
     downloadTitle: 'Windows और Linux के लिए DropPDF डाउनलोड करें | DropPDF',
     downloadDesc:
       'Windows और Linux के लिए मुफ़्त डेस्कटॉप ऐप या ऑफ़लाइन वेब ऐप इंस्टॉल करें। आपकी फ़ाइलें हमेशा आपके डिवाइस पर रहती हैं।',
@@ -491,7 +499,7 @@ export const hi: TranslationPack = {
     desktopTitle: 'Windows आवश्यकताएं',
     desktopBody: 'किसी भी PDF, इमेज या Office फ़ाइल को सीधे रेडियल रिंग में खींचें या Ctrl+Shift+D दबाएं।',
     privacyTitle: '100% लोकल और निजी',
-    privacyBody: 'न खाता, न फ़ाइल अपलोड। इंस्टॉल के बाद सभी 22 टूल्स बिना विज्ञापन स्क्रिप्ट के पूरी तरह ऑफ़लाइन चलते हैं।',
+    privacyBody: 'न खाता, न फ़ाइल अपलोड। इंस्टॉल के बाद सभी 24 टूल्स बिना विज्ञापन स्क्रिप्ट के पूरी तरह ऑफ़लाइन चलते हैं।',
     popularToolsTitle: 'या अभी ऑनलाइन उपयोग करें',
   },
   toolPage: {

@@ -1,6 +1,6 @@
 {
   "name": "DropPDF",
-  "description": "Local-first offline PDF and image toolkit with a radial drop ring and 22 client-side tools.",
+  "description": "Local-first offline PDF and image toolkit with a radial drop ring and 24 client-side tools.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

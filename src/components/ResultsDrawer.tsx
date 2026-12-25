@@ -1,5 +1,7 @@
 import { AlertCircle, Download, ExternalLink, Eye, FileText, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { isStoreMsixBuild } from '../config/storeBuild';
+import { isTauriRuntime } from '../engine/native';
 import type { OutputFile } from '../engine/types';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
@@ -251,6 +253,50 @@ export function ResultsDrawer() {
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-[var(--color-text-muted)] break-words">{item.result.summary}</p>
+                  {isTauriRuntime() && item.result.conversionEngine && (
+                    <div className="mt-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] space-y-0.5">
+                      <p className="font-semibold text-[var(--color-text)]">
+                        {item.result.conversionEngine === 'microsoft-office'
+                          ? getUiText(language, 'Engine: Microsoft Office')
+                          : item.result.conversionEngine === 'libreoffice'
+                            ? getUiText(language, 'Engine: LibreOffice')
+                            : getUiText(language, 'Engine: Basic built-in engine')}
+                      </p>
+                      {item.result.usedBasicFallback && (
+                        <p className="text-[var(--color-text-muted)]">
+                          {getUiText(
+                            language,
+                            isStoreMsixBuild()
+                              ? 'Converted with the built-in engine. Complex layouts may look different from the original.'
+                              : 'Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results.',
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {!isTauriRuntime() &&
+                    (item.toolId === 'powerpointToPdf' ||
+                      item.toolId === 'excelToPdf' ||
+                      item.toolId === 'officeToPdf') && (
+                      <div className="mt-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] text-[var(--color-text-muted)] space-y-1">
+                        <p>
+                          {getUiText(
+                            language,
+                            isStoreMsixBuild()
+                              ? 'Converted with the built-in engine. Complex layouts may look different from the original.'
+                              : 'For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed.',
+                          )}
+                        </p>
+                        {!isStoreMsixBuild() && (
+                          <a
+                            href="/download"
+                            className="inline-block font-semibold text-[var(--color-primary)] underline"
+                          >
+                            {getUiText(language, 'Download desktop app')}
+                          </a>
+                        )}
+                      </div>
+                    )}
                   <div className="mt-3 space-y-1.5">
                     {item.result.files.map((file, fIdx) => (
                       <div

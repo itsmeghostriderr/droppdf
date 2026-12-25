@@ -32,6 +32,14 @@ export interface OpenToolWithFilesPayload {
   options?: Record<string, unknown>;
 }
 
+export interface NativeOfficeConvertResponse {
+  status: 'converted' | 'unavailable' | 'failed';
+  engineUsed?: 'microsoft-office' | 'libreoffice' | null;
+  detail?: string | null;
+  pdfBytes?: number[] | null;
+  isStoreBuild?: boolean;
+}
+
 export type OverlayStateKind = 'ring-visible' | 'popover-open' | 'running' | 'result';
 export type TaskbarProgressStatus = 'none' | 'normal' | 'indeterminate' | 'error' | 'paused';
 
@@ -45,6 +53,12 @@ export interface PlatformBridge {
   fileExists?(path: string): Promise<boolean>;
   setContextMenuIntegration?(enabled: boolean): Promise<void>;
   getSidecarStatus?(): Promise<Record<string, boolean>>;
+  isStoreBuildNative?(): Promise<boolean>;
+  convertOfficeToPdfNative?(
+    fileName: string,
+    bytes: Uint8Array,
+    options?: { fitToPageWidth?: boolean; orientation?: string },
+  ): Promise<NativeOfficeConvertResponse>;
 
   // Desktop Ring & System Settings APIs (isolated from UI)
   getRingSettings(): Promise<RingSettings>;

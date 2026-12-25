@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Copy, Mail, Moon, ShieldCheck, Sun } from 'lucide-rea
 import { type ReactNode, useState } from 'react';
 import {
   buildContactMailto,
+  getConfiguredSocialLinks,
   hasAnyDonationMethod,
   isEmailConfigured,
   PRIVACY_LAST_UPDATED,
@@ -11,9 +12,11 @@ import { CREATOR_URL } from '../config/site';
 import { TOOL_COUNT } from '../engine/toolsCatalog';
 import { getComponentCopy } from '../i18n/componentCopy';
 import { getTranslations } from '../i18n/translations';
+import { getUiText } from '../i18n/uiText';
 import { useAppStore } from '../store/useAppStore';
 import { handleExternalAnchorClick } from '../utils/externalLinks';
 import { SiteFooter } from './SiteFooter';
+import { SocialLinks } from './SocialLinks';
 import { SupportMethodsPanel } from './SupportModal';
 import { SupportButton } from './SupportButton';
 
@@ -380,6 +383,7 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
   const copy = getComponentCopy(language);
   const t = getTranslations(language).contactPage;
   const emailReady = isEmailConfigured();
+  const hasSocialLinks = getConfiguredSocialLinks().length > 0;
   const hasDonations = hasAnyDonationMethod();
   const [copiedEmail, setCopiedEmail] = useState(false);
 
@@ -449,6 +453,15 @@ export function ContactPage({ onNavigate, onOpenEncode }: TrustPageProps) {
           <p>{t.emailPlaceholderNote}</p>
         )}
       </section>
+
+      {hasSocialLinks && (
+        <section className="win-card p-6 space-y-3">
+          <h2 className="text-base font-semibold text-[var(--color-text)]">
+            {getUiText(language, 'Social media')}
+          </h2>
+          <SocialLinks includeEmail={false} />
+        </section>
+      )}
 
       <section className="win-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

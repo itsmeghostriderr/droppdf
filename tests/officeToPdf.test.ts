@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   BorderStyle,
   Document,
@@ -15,13 +17,21 @@ import {
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import * as XLSX from 'xlsx';
+import { TOOL_FILE_LIMITS } from '../src/config/fileLimits';
+import { DEFAULT_MULTI_FILE_RULES } from '../src/config/ringTools';
+import { DEFAULT_RING_TOOLS_BY_GROUP } from '../src/config/ringSettings';
+import { TOOL_ROUTES } from '../src/config/routes';
+import { isStoreMsixBuild } from '../src/config/storeBuild';
 import {
   buildExcelStyledModel,
   buildOfficePdfNodeFallback,
   inspectXlsxSheets,
 } from '../src/engine/browser/officeToPdfEngine';
 import { parsePptxArchive } from '../src/engine/browser/pptxToPdf';
-import { detectFileKind, getToolById } from '../src/engine/toolsCatalog';
+import { TauriPdfEngine } from '../src/engine/native';
+import { detectFileKind, getToolById, TOOLS_CATALOG } from '../src/engine/toolsCatalog';
+import { ALLOWED_LANGUAGES } from '../src/i18n/translations';
+import { UI_TEXT_EXTRAS } from '../src/i18n/uiTextExtras';
 import {
   containsComplexIndicScript,
   inspectDocxArchive,
@@ -377,4 +387,209 @@ test('visualDiff: SSIM + RMSE scorer returns 100% for identical buffers and warn
   const diff = computeImageSimilarity(a, c, w, h);
   assert.ok(diff.similarityPct < 90);
   assert.equal(diff.warnBelow90, true);
+});
+
+test('powerpointToPdf and excelToPdf are wired into catalog, routes, limits, ring defaults, and all 6 UI languages', () => {
+  for (const id of ['powerpointToPdf', 'excelToPdf'] as const) {
+    assert.ok(TOOLS_CATALOG.some((t) => t.id === id), `Missing ${id} in TOOLS_CATALOG`);
+    assert.ok(TOOL_ROUTES.some((r) => r.id === id), `Missing ${id} in TOOL_ROUTES`);
+    assert.ok(TOOL_FILE_LIMITS[id], `Missing ${id} in TOOL_FILE_LIMITS`);
+    assert.ok(DEFAULT_RING_TOOLS_BY_GROUP.office.includes(id), `Missing ${id} in DEFAULT_RING_TOOLS_BY_GROUP.office`);
+    assert.ok(DEFAULT_MULTI_FILE_RULES.office.includes(id), `Missing ${id} in DEFAULT_MULTI_FILE_RULES.office`);
+  }
+
+  const ppt = getToolById('powerpointToPdf');
+  assert.ok(ppt.accepts.includes('.pptx'));
+  assert.ok(ppt.accepts.includes('.ppt'));
+  const xls = getToolById('excelToPdf');
+  assert.ok(xls.accepts.includes('.xlsx'));
+  assert.ok(xls.accepts.includes('.xls'));
+  assert.ok(xls.accepts.includes('.csv'));
+
+  const extraKeys = [
+    'For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed.',
+    'Download desktop app',
+    'Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results.',
+    'Engine: Microsoft Office',
+    'Engine: LibreOffice',
+    'Engine: Basic built-in engine',
+    'Converted with the built-in engine. Complex layouts may look different from the original.',
+  ] as const;
+
+  for (const key of extraKeys) {
+    const entry = UI_TEXT_EXTRAS[key];
+    assert.ok(entry, `Missing UI_TEXT_EXTRAS key: ${key}`);
+    for (const lang of ALLOWED_LANGUAGES.filter((l) => l !== 'en')) {
+      assert.ok(entry[lang]?.trim(), `Missing ${lang} translation for "${key}"`);
+      assert.notEqual(entry[lang], key, `${lang} translation for "${key}" matched English`);
+    }
+  }
+});
+
+test('buildOfficePdfNodeFallback converts .pptx and .xlsx cleanly in basic mode', async () => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['Item', 'Qty'],
+    ['Paper', 10],
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Inventory');
+  const xlsxBytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+
+  const xlsxResult = await buildOfficePdfNodeFallback(
+    {
+      name: 'inventory.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      bytes: xlsxBytes,
+    },
+    { pageSize: 'a4' },
+  );
+  const loadedXlsxPdf = await PDFDocument.load(xlsxResult.files[0].bytes);
+  assert.ok(loadedXlsxPdf.getPageCount() >= 1);
+
+  const pptxZip = new JSZip();
+  pptxZip.file(
+    '[Content_Types].xml',
+    `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>`,
+  );
+  pptxZip.file(
+    'ppt/presentation.xml',
+    `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`,
+  );
+  pptxZip.file(
+    'ppt/_rels/presentation.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>`,
+  );
+  pptxZip.file(
+    'ppt/slides/slide1.xml',
+    `<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Hello Slide</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+  );
+  const pptxBytes = await pptxZip.generateAsync({ type: 'uint8array' });
+  const pptxResult = await buildOfficePdfNodeFallback(
+    {
+      name: 'deck.pptx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      bytes: pptxBytes,
+    },
+    { pageSize: 'a4' },
+  );
+  const loadedPptxPdf = await PDFDocument.load(pptxResult.files[0].bytes);
+  assert.equal(loadedPptxPdf.getPageCount(), 1);
+});
+
+test('TauriPdfEngine.officeToPdf handles microsoft-office, libreoffice, and fallback to basic engine', async () => {
+  const samplePdf = await PDFDocument.create();
+  samplePdf.addPage();
+  const samplePdfBytes = Array.from(await samplePdf.save());
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Col'], ['Val']]), 'Sheet1');
+  const xlsxBytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+
+  const g = globalThis as unknown as { window?: Record<string, unknown> };
+  const prevWindow = g.window;
+
+  try {
+    let mockedResponse: Record<string, unknown> = {
+      status: 'converted',
+      engineUsed: 'microsoft-office',
+      pdfBytes: samplePdfBytes,
+      isStoreBuild: false,
+    };
+
+    g.window = {
+      __TAURI__: {
+        core: {
+          invoke: async (cmd: string) => {
+            assert.equal(cmd, 'platform_convert_office_to_pdf');
+            return mockedResponse;
+          },
+        },
+      },
+    };
+
+    const nativeEngine = new TauriPdfEngine();
+    const msRes = await nativeEngine.officeToPdf(
+      {
+        name: 'report.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        bytes: xlsxBytes,
+      },
+      { pageSize: 'a4' },
+    );
+    assert.equal(msRes.conversionEngine, 'microsoft-office');
+    assert.equal(msRes.usedBasicFallback, false);
+    assert.equal((await PDFDocument.load(msRes.files[0].bytes)).getPageCount(), 1);
+
+    mockedResponse = {
+      status: 'converted',
+      engineUsed: 'libreoffice',
+      pdfBytes: samplePdfBytes,
+      isStoreBuild: false,
+    };
+    const loRes = await nativeEngine.officeToPdf(
+      {
+        name: 'slides.pptx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        bytes: new Uint8Array([1, 2, 3]),
+      },
+      { pageSize: 'a4' },
+    );
+    assert.equal(loRes.conversionEngine, 'libreoffice');
+    assert.equal(loRes.usedBasicFallback, false);
+
+    mockedResponse = {
+      status: 'unavailable',
+      engineUsed: null,
+      detail: 'msix-store-sandbox',
+      pdfBytes: null,
+      isStoreBuild: true,
+    };
+    const fallbackRes = await nativeEngine.officeToPdf(
+      {
+        name: 'report.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        bytes: xlsxBytes,
+      },
+      { pageSize: 'a4' },
+    );
+    assert.equal(fallbackRes.conversionEngine, 'basic');
+    assert.equal(fallbackRes.usedBasicFallback, true);
+    assert.ok((await PDFDocument.load(fallbackRes.files[0].bytes)).getPageCount() >= 1);
+  } finally {
+    g.window = prevWindow;
+  }
+});
+
+test('Store MSIX guard disables download link and native converter disables external Office COM under store-msix', () => {
+  const prevEnv = process.env.VITE_STORE_MSIX;
+  try {
+    process.env.VITE_STORE_MSIX = '1';
+    assert.equal(isStoreMsixBuild(), true);
+  } finally {
+    if (prevEnv === undefined) delete process.env.VITE_STORE_MSIX;
+    else process.env.VITE_STORE_MSIX = prevEnv;
+  }
+
+  const workspaceSrc = fs.readFileSync(path.resolve('src/components/ToolWorkspace.tsx'), 'utf8');
+  const drawerSrc = fs.readFileSync(path.resolve('src/components/ResultsDrawer.tsx'), 'utf8');
+  const ringOverlaySrc = fs.readFileSync(path.resolve('src/components/DesktopRingOverlay.tsx'), 'utf8');
+  const officeEngineSrc = fs.readFileSync(path.resolve('src/engine/browser/officeToPdfEngine.ts'), 'utf8');
+  const rustConverterSrc = fs.readFileSync(path.resolve('src-tauri/src/os/office_converter.rs'), 'utf8');
+
+  const storeMsg = 'Converted with the built-in engine. Complex layouts may look different from the original.';
+  assert.ok(workspaceSrc.includes('{!isStoreMsixBuild() && ('), 'ToolWorkspace must hide download link in Store build');
+  assert.ok(workspaceSrc.includes('!isTauriRuntime() &&\n                !isStoreMsixBuild()'), 'ToolWorkspace processing banner must stay hidden in Store build');
+  assert.ok(workspaceSrc.includes(storeMsg), 'ToolWorkspace must show Store-safe built-in engine message');
+  assert.ok(drawerSrc.includes('{!isStoreMsixBuild() && ('), 'ResultsDrawer must hide download link in Store build');
+  assert.ok(drawerSrc.includes(storeMsg), 'ResultsDrawer must show Store-safe built-in engine message');
+  assert.ok(ringOverlaySrc.includes('isStoreMsixBuild()') && ringOverlaySrc.includes(storeMsg), 'DesktopRingOverlay must show Store-safe built-in engine message');
+  assert.ok(officeEngineSrc.includes('if (!isStoreMsixBuild())'), 'officeToPdfEngine must suppress LibreOffice warning in Store builds');
+  assert.ok(
+    rustConverterSrc.includes('feature = "store-msix"') && rustConverterSrc.includes('msix-store-sandbox'),
+    'Rust converter must safely stay on basic engine in store-msix builds',
+  );
+  assert.ok(
+    rustConverterSrc.includes('AutomationSecurity = 3') && rustConverterSrc.includes('DisableMacrosExecution'),
+    'Rust converter must disable macros and external links for Microsoft Office and LibreOffice',
+  );
 });

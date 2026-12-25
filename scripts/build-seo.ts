@@ -286,7 +286,7 @@ function runPostBuild() {
   const homeMarkup = buildPrerenderMarkup({
     h1: PAGE_ROUTES.home.h1,
     description: PAGE_ROUTES.home.description,
-    note: 'Every one of the 22 tools works offline. Files never leave your device.',
+    note: `Every one of the ${TOOL_ROUTES.length} tools works offline. Files never leave your device.`,
     extraLinks: TOOL_ROUTES.map((t) => ({ href: t.path, label: t.name })),
   });
   emitPage(
@@ -316,7 +316,7 @@ function runPostBuild() {
     );
   }
 
-  // 5) /tools/<slug> (all 22 tools)
+  // 5) /tools/<slug> (all tools)
   for (const tool of TOOL_ROUTES) {
     const content = getToolPageContent(tool.id);
     const head = buildHeadTags({

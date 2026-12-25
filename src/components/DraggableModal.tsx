@@ -68,7 +68,10 @@ export function DraggableModal({
   const contentInnerRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<ActivePointer | null>(null);
   const lastNativeSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const onNativeResizeRef = useRef(onNativeResize);
+  onNativeResizeRef.current = onNativeResize;
   const [position, setPosition] = useState<ModalPosition | null>(null);
+  const [needsScrollFallback, setNeedsScrollFallback] = useState(false);
 
   useLayoutEffect(() => {
     if (nativeWindowDrag) {
@@ -76,6 +79,7 @@ export function DraggableModal({
       lastNativeSizeRef.current = { w: 0, h: 0 };
       return;
     }
+    setNeedsScrollFallback(false);
     const panel = panelRef.current;
     if (!panel) return;
     const rect = panel.getBoundingClientRect();
@@ -120,9 +124,14 @@ export function DraggableModal({
     const panel = panelRef.current;
     if (!panel) return;
     if (nativeWindowDrag) {
-      if (!onNativeResize) return;
+      if (!onNativeResizeRef.current) return;
+      lastNativeSizeRef.current = { w: 0, h: 0 };
       let rafId = 0;
+      let settleTimer: number | null = null;
+      let cancelled = false;
+
       const measureAndReport = () => {
+        if (cancelled) return;
         const currentPanel = panelRef.current;
         if (!currentPanel) return;
         const headerEl = headerRef.current;
@@ -151,19 +160,35 @@ export function DraggableModal({
             ? scrollEl.scrollHeight
             : currentPanel.scrollHeight;
 
-        const w = Math.ceil(nativeWidth || currentPanel.offsetWidth || 360);
-        // +4px rounding cushion prevents fractional 125%/150% DPI scaling from creating a 1px scrollbar.
-        const h = Math.ceil(chromeY + headerH + contentPadY + innerH + 4);
+        const partsHeight = chromeY + headerH + contentPadY + innerH;
+        const naturalPanelHeight = Math.max(
+          partsHeight,
+          needsScrollFallback ? 0 : currentPanel.getBoundingClientRect().height,
+          needsScrollFallback ? 0 : currentPanel.scrollHeight,
+        );
+
+        const w = Math.ceil(nativeWidth || currentPanel.getBoundingClientRect().width || 380);
+        // +6px safety cushion ensures 125%/150% DPI fractional rounding never triggers a 1px scrollbar.
+        const h = Math.ceil(naturalPanelHeight + 6);
+
+        const maxScreenH = Math.max(220, (window.screen?.availHeight || window.innerHeight || 900) - 24);
+        const hitScreenCap =
+          h > maxScreenH && window.innerHeight > 120 && h > window.innerHeight + 2;
+        setNeedsScrollFallback((prev) => (prev === hitScreenCap ? prev : hitScreenCap));
+
         const prev = lastNativeSizeRef.current;
-        if (w > 0 && h > 0 && (Math.abs(w - prev.w) > 1 || Math.abs(h - prev.h) > 1)) {
+        if (w > 0 && h > 0 && (Math.abs(w - prev.w) >= 1 || Math.abs(h - prev.h) >= 1)) {
           lastNativeSizeRef.current = { w, h };
-          onNativeResize(w, h);
+          onNativeResizeRef.current?.(w, h);
         }
       };
 
       const scheduleReport = () => {
+        if (cancelled) return;
         if (rafId) cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(measureAndReport);
+        if (settleTimer !== null) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(measureAndReport, 60);
       };
 
       measureAndReport();
@@ -191,10 +216,21 @@ export function DraggableModal({
         });
       }
 
+      window.addEventListener('resize', scheduleReport);
+      const fonts = document.fonts;
+      if (fonts) {
+        void fonts.ready.then(scheduleReport);
+        fonts.addEventListener?.('loadingdone', scheduleReport);
+      }
+
       return () => {
+        cancelled = true;
         if (rafId) cancelAnimationFrame(rafId);
+        if (settleTimer !== null) window.clearTimeout(settleTimer);
         observer.disconnect();
         mutationObserver.disconnect();
+        window.removeEventListener('resize', scheduleReport);
+        fonts?.removeEventListener?.('loadingdone', scheduleReport);
       };
     }
     const observer = new ResizeObserver(() => {
@@ -211,7 +247,7 @@ export function DraggableModal({
     });
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [nativeWindowDrag, nativeWidth, onNativeResize]);
+  }, [nativeWindowDrag, nativeWidth, needsScrollFallback]);
 
   const isInteractiveTarget = (target: EventTarget | null) =>
     target instanceof Element &&
@@ -330,18 +366,46 @@ export function DraggableModal({
   );
 
   if (nativeWindowDrag) {
-    const cleanPanelClasses = panelClassName
+    const nativeWidthClasses: Record<number, string> = {
+      340: 'w-[340px]',
+      360: 'w-[360px]',
+      380: 'w-[380px]',
+      400: 'w-[400px]',
+      420: 'w-[420px]',
+      440: 'w-[440px]',
+      460: 'w-[460px]',
+      480: 'w-[480px]',
+    };
+    const panelTokens = panelClassName
       .split(/\s+/)
-      .filter((c) => c && c !== 'win-glass' && !c.startsWith('shadow-') && !c.startsWith('max-w-'))
-      .join(' ');
-    const scrollTokens = new Set(['min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-auto', 'overflow-hidden']);
+      .filter(
+        (c) =>
+          c &&
+          c !== 'win-glass' &&
+          c !== 'w-full' &&
+          !c.startsWith('shadow-') &&
+          !c.startsWith('max-w-'),
+      );
+    const hasCustomPadding = panelTokens.some((c) => /^p(?:[xytrbl])?-/.test(c));
+    const widthClass =
+      (nativeWidth ? nativeWidthClasses[Math.round(nativeWidth)] : undefined) || 'w-[380px]';
+    const cleanPanelClasses = panelTokens.join(' ');
+    const scrollTokens = new Set([
+      'min-h-0',
+      'flex-1',
+      'overflow-y-auto',
+      'overflow-auto',
+      'overflow-hidden',
+    ]);
     const contentTokens = contentClassName.split(/\s+/).filter(Boolean);
     const innerContentClasses = contentTokens.filter((c) => !scrollTokens.has(c)).join(' ');
     const outerScrollClasses = contentTokens.filter((c) => scrollTokens.has(c)).join(' ');
     return (
       <div
         ref={panelRef}
-        className={`win-card flex max-h-screen w-full flex-col overflow-hidden p-4 shadow-none ${cleanPanelClasses}`}
+        className={`win-card flex max-w-full flex-col overflow-x-hidden shadow-none ${
+          needsScrollFallback ? 'max-h-screen overflow-y-hidden' : ''
+        } ${hasCustomPadding ? '' : 'p-4'} ${widthClass} ${cleanPanelClasses}`}
         onClick={(event) => event.stopPropagation()}
         onDragStart={(event) => event.preventDefault()}
         onKeyDown={onKeyDown}
@@ -353,7 +417,11 @@ export function DraggableModal({
         {headerNode}
         <div
           ref={contentScrollRef}
-          className={`pt-3 ${outerScrollClasses || 'min-h-0 flex-1 overflow-y-auto'}`}
+          className={`pt-3 ${
+            needsScrollFallback
+              ? outerScrollClasses || 'min-h-0 flex-1 overflow-y-auto'
+              : 'overflow-visible'
+          }`}
         >
           <div ref={contentInnerRef} className={innerContentClasses}>
             {children}

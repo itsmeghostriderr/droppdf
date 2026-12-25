@@ -15,7 +15,7 @@ const fileOfMB = (mb: number, name = 'test.pdf') => ({ name, sizeBytes: mb * MB 
 
 test('every tool in TOOLS_CATALOG has an entry in TOOL_FILE_LIMITS', () => {
   assert.equal(TOOLS_CATALOG.length, TOOL_COUNT);
-  assert.equal(TOOL_COUNT, 22);
+  assert.equal(TOOL_COUNT, 24);
   for (const tool of TOOLS_CATALOG) {
     assert.ok(TOOL_FILE_LIMITS[tool.id], `Missing fileLimits config for tool "${tool.id}"`);
   }

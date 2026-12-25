@@ -82,7 +82,14 @@ fn default_tools_by_group() -> HashMap<String, Vec<String>> {
         .map(String::from)
         .collect(),
     );
-    map.insert("office".to_string(), vec!["officeToPdf".to_string()]);
+    map.insert(
+        "office".to_string(),
+        vec![
+            "powerpointToPdf".to_string(),
+            "excelToPdf".to_string(),
+            "officeToPdf".to_string(),
+        ],
+    );
     map
 }
 

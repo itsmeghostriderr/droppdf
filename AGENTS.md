@@ -41,6 +41,7 @@ DropPDF (`v1.0.0`) is a 100% offline, local-first PDF, image, and Base64/Encode 
 - Never introduce or expose secrets.
 - Verify changes with the relevant checks before claiming done.
 - Keep all 6 UI languages (`en`, `hi`, `zh`, `es`, `fr`, `ar`), Arabic RTL, Gujarati OCR (OCR-only, not a UI language), all 41 Encode tools, and localization tests intact.
+- At the end of every task that changes files, update `AGENTS.md` if project rules, stack, commands, or folder structure changed (project rules only, no task history), and append a dated entry to `PROGRESS.md` listing what changed, files touched, real checks run, and what could not be tested.
 
 ## Permanent README & Version Rules
 1. **README**: After any change to features, languages, platforms, commands, setup, or deploy, update `README.md` in the same task. Do not describe unfinished work as done.

@@ -10,10 +10,10 @@ import {
   TOOL_PAGE_LOCALIZED_CONTENT,
 } from '../src/content/toolPages';
 
-test('All 22 public tool pages expose complete content for all six locales', async () => {
+test('All 24 public tool pages expose complete content for all six locales', async () => {
   await Promise.all(ALLOWED_LANGUAGES.filter((language) => language !== 'en').map(loadLanguagePack));
 
-  assert.equal(TOOL_ROUTES.length, 22);
+  assert.equal(TOOL_ROUTES.length, 24);
   for (const route of TOOL_ROUTES) {
     const localized = TOOL_PAGE_LOCALIZED_CONTENT[route.id];
     assert.ok(localized, `Missing localized content for ${route.id}`);

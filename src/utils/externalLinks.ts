@@ -15,6 +15,14 @@ const ALLOWED_EXTERNAL_HOSTS = new Set<string>([
   'github.com',
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
+  'instagram.com',
+  'www.instagram.com',
+  'facebook.com',
+  'www.facebook.com',
+  'x.com',
+  'www.x.com',
+  'threads.com',
+  'www.threads.com',
 ]);
 
 export type ExternalOpenMethod =

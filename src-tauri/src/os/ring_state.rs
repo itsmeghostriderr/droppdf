@@ -449,7 +449,7 @@ pub fn classify_extension(path_str: &str) -> FileGroup {
     match ext.as_str() {
         "pdf" => FileGroup::Pdf,
         "jpg" | "jpeg" | "png" | "webp" | "svg" | "heic" | "heif" | "bmp" => FileGroup::Image,
-        "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" => FileGroup::Office,
+        "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "csv" => FileGroup::Office,
         _ => FileGroup::Other,
     }
 }
@@ -817,5 +817,18 @@ mod tests {
             }),
             Some(RingHideReason::Escape)
         );
+    }
+
+    #[test]
+    fn office_extensions_classify_as_office_group() {
+        for ext_file in ["slides.pptx", "legacy.ppt", "book.xlsx", "old.xls", "data.csv", "doc.docx"] {
+            assert_eq!(classify_extension(ext_file), FileGroup::Office);
+        }
+        let classified = classify_selection(&[
+            "deck.pptx".to_string(),
+            "sheet.xlsx".to_string(),
+            "table.csv".to_string(),
+        ]);
+        assert!(matches!(classified, Some((FileGroup::Office, paths)) if paths.len() == 3));
     }
 }

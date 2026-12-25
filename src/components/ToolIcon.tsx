@@ -13,6 +13,7 @@ import {
   Merge,
   Minimize2,
   PenTool,
+  Presentation,
   RefreshCw,
   RotateCw,
   ScanText,
@@ -48,6 +49,10 @@ export function ToolIcon({
       return <Minimize2 className={className} />;
     case 'imagesToPdf':
       return <ImageIcon className={className} />;
+    case 'powerpointToPdf':
+      return <Presentation className={className} />;
+    case 'excelToPdf':
+      return <FileSpreadsheet className={className} />;
     case 'officeToPdf':
       return <FileType className={className} />;
     case 'pdfToImages':

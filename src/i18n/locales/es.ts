@@ -88,6 +88,14 @@ export const es: TranslationPack = {
       name: 'Imágenes a PDF',
       description: 'Une fotos JPG, PNG o WebP en un PDF limpio y listo para imprimir.',
     },
+    powerpointToPdf: {
+      name: 'PowerPoint a PDF',
+      description: 'Convierte presentaciones PowerPoint (.pptx/.ppt) a PDF localmente.',
+    },
+    excelToPdf: {
+      name: 'Excel a PDF',
+      description: 'Convierte libros Excel (.xlsx/.xls/.csv) en páginas PDF con formato localmente.',
+    },
     officeToPdf: {
       name: 'Office a PDF',
       description: 'Convierte Word (.docx), Excel (.xlsx/.csv) y texto a PDF localmente.',
@@ -208,10 +216,10 @@ export const es: TranslationPack = {
   meta: {
     homeTitle: 'DropPDF — Kit local de PDF e imágenes 100% sin conexión',
     homeDesc:
-      'Kit gratuito con 22 herramientas offline de PDF e imagen y anillo radial. Sin cuenta ni subidas: tus archivos nunca salen de tu dispositivo.',
+      'Kit gratuito con 24 herramientas offline de PDF e imagen y anillo radial. Sin cuenta ni subidas: tus archivos nunca salen de tu dispositivo.',
     docsTitle: 'Documentación y guías | DropPDF',
     docsDesc:
-      'Guías prácticas, límites de archivo, pasos de instalación y solución de problemas para las 22 herramientas offline de DropPDF.',
+      'Guías prácticas, límites de archivo, pasos de instalación y solución de problemas para las 24 herramientas offline de DropPDF.',
     downloadTitle: 'Descargar DropPDF para Windows y Linux | DropPDF',
     downloadDesc:
       'Obtén la app de escritorio gratuita para Windows y Linux o instala la web app sin conexión.',
@@ -491,7 +499,7 @@ export const es: TranslationPack = {
     desktopTitle: 'Requisitos de Windows',
     desktopBody: 'Arrastra cualquier PDF, imagen u Office directamente al anillo o pulsa Ctrl+Shift+D.',
     privacyTitle: '100% local y privado',
-    privacyBody: 'Sin cuenta y sin subida de archivos. Las 22 herramientas funcionan sin conexión tras instalar y sin cargar scripts publicitarios.',
+    privacyBody: 'Sin cuenta y sin subida de archivos. Las 24 herramientas funcionan sin conexión tras instalar y sin cargar scripts publicitarios.',
     popularToolsTitle: 'O úsalo en línea ahora mismo',
   },
   toolPage: {

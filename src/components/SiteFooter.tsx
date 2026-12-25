@@ -7,6 +7,7 @@ import { useAppStore } from '../store/useAppStore';
 import { AdSlot } from './AdSlot';
 import { CREATOR_URL } from '../config/site';
 import { handleExternalAnchorClick } from '../utils/externalLinks';
+import { SocialLinks } from './SocialLinks';
 
 export interface SiteFooterProps {
   onNavigate?: (path: string) => void;
@@ -79,78 +80,82 @@ export function SiteFooter({
           </button>
         </div>
 
-        <nav
-          aria-label={t.common.footerNavAria}
-          className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[var(--color-border)]/70 pt-3"
-        >
-          <a
-            href="/about"
-            onClick={(e) => handleLink(e, '/about')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[var(--color-border)]/70 pt-3">
+          <nav
+            aria-label={t.common.footerNavAria}
+            className="flex flex-wrap items-center gap-x-5 gap-y-1 min-w-0"
           >
-            {t.footer.about}
-          </a>
-          <a
-            href="/privacy"
-            onClick={(e) => handleLink(e, '/privacy')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
-          >
-            {t.footer.privacy}
-          </a>
-          <a
-            href="/terms"
-            onClick={(e) => handleLink(e, '/terms')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
-          >
-            {t.footer.terms}
-          </a>
-          <a
-            href="/contact"
-            onClick={(e) => handleLink(e, '/contact')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
-          >
-            {t.footer.contact}
-          </a>
-          {!inTauri && (
             <a
-              href="/download"
-              onClick={(e) => handleLink(e, '/download')}
+              href="/about"
+              onClick={(e) => handleLink(e, '/about')}
               className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
             >
-              {t.landing.navDownload}
+              {t.footer.about}
             </a>
-          )}
-          <a
-            href="/docs"
-            onClick={(e) => handleLink(e, '/docs')}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
-          >
-            {t.navDocs}
-          </a>
-          <a
-            href="/encode"
-            onClick={(e) => {
-              if (onOpenEncode) {
-                e.preventDefault();
-                onOpenEncode();
-              } else {
-                handleLink(e, '/encode');
-              }
-            }}
-            className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
-          >
-            {t.encode.navLabel}
-          </a>
-          {onOpenApp && (
-            <button
-              type="button"
-              onClick={onOpenApp}
-              className="inline-flex items-center min-h-[44px] sm:min-h-0 sm:ms-auto font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer text-start"
+            <a
+              href="/privacy"
+              onClick={(e) => handleLink(e, '/privacy')}
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
             >
-              {t.common.launchWorkspace}
-            </button>
-          )}
-        </nav>
+              {t.footer.privacy}
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => handleLink(e, '/terms')}
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+            >
+              {t.footer.terms}
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => handleLink(e, '/contact')}
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+            >
+              {t.footer.contact}
+            </a>
+            {!inTauri && (
+              <a
+                href="/download"
+                onClick={(e) => handleLink(e, '/download')}
+                className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+              >
+                {t.landing.navDownload}
+              </a>
+            )}
+            <a
+              href="/docs"
+              onClick={(e) => handleLink(e, '/docs')}
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+            >
+              {t.navDocs}
+            </a>
+            <a
+              href="/encode"
+              onClick={(e) => {
+                if (onOpenEncode) {
+                  e.preventDefault();
+                  onOpenEncode();
+                } else {
+                  handleLink(e, '/encode');
+                }
+              }}
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 hover:text-[var(--color-text)] hover:underline underline-offset-4"
+            >
+              {t.encode.navLabel}
+            </a>
+            {onOpenApp && (
+              <button
+                type="button"
+                onClick={onOpenApp}
+                className="inline-flex items-center min-h-[44px] sm:min-h-0 font-semibold text-[var(--color-primary-dark)] dark:text-[var(--color-primary)] hover:underline underline-offset-4 cursor-pointer text-start"
+              >
+                {t.common.launchWorkspace}
+              </button>
+            )}
+          </nav>
+
+          <SocialLinks includeEmail className="shrink-0" />
+        </div>
       </div>
     </footer>
   );

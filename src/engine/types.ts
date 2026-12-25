@@ -8,6 +8,8 @@ export type ToolId =
   | 'deletePages'
   | 'compress'
   | 'imagesToPdf'
+  | 'powerpointToPdf'
+  | 'excelToPdf'
   | 'officeToPdf'
   | 'pdfToImages'
   | 'extractText'
@@ -53,6 +55,8 @@ export interface EngineStats {
   height?: number;
 }
 
+export type OfficeConversionEngine = 'microsoft-office' | 'libreoffice' | 'basic';
+
 export interface EngineResult {
   files: OutputFile[];
   summary: string;
@@ -60,6 +64,8 @@ export interface EngineResult {
   warnings?: string[];
   textPreview?: string;
   fidelityReport?: FidelityReport;
+  conversionEngine?: OfficeConversionEngine;
+  usedBasicFallback?: boolean;
 }
 
 export interface EngineContext {

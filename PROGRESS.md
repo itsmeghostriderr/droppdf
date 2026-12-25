@@ -417,3 +417,83 @@ Scope: **Read-only code review** (no app code, framework, project structure, or 
 - **Issues 4–5 (Lag & Preview Failures):** Lowered Windows drag worker thread priority, cached `SM_SWAPBUTTON`, skipped `WM_MOUSEMOVE` when no drag button is down, bounded hook channel (`sync_channel(32)`), added `IsUserAnAdmin` UIPI warning, moved Rust file I/O to `spawn_blocking`, bounded `ToolWorkspace` preloads/decodes to batches of 2, and added `destroyPdfJsDocument()` (`cleanup()` + `loadingTask.destroy()`) for PDF.js v6 teardown across `pdfjsHelper.ts`, `PdfPreviewPane.tsx`, `advancedOps.ts`, `officeToPdfEngine.ts`, and `pdfToWordEngine.ts`. Expanded Tauri CSP (`blob:`/`data:` for frames, objects, media, workers), created reusable `PdfPreviewPane.tsx` (canvas rendering, page controls, timeout, clear failure classification, Download + Open in new tab), and wired it into `ResultsDrawer.tsx`, `Base64Tool.tsx`, and `EncodePage.tsx`.
 - **Version & README:** Bumped `0.1.9` → `0.1.10` across `package.json`, `package-lock.json` (root lines 3 & 9), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `.github/workflows/release.yml`, `AGENTS.md`, `README.md`, `BUILD.md`, and `scripts/check-localized-routes.mjs` mock release fixture. Kept `Latest published release: v0.1.7` and dependency ranges unchanged. Updated `README.md` with all 8 OCR packs in `public/tesseract/lang/` and `functions/api/settings.ts`.
 - **Verification:** `check:version` **PASS** (`0.1.10`), `check:i18n` **PASS** (6 languages, 503 keys each; hardcoded UI check passed), `npm run lint` (`tsc --noEmit`) **PASS**, `npm test` **PASS** (169/169), `tests/navigationAndLinks.test.ts` **PASS** (4/4), `compile_applet` / `npm run build` + `check:dist` **PASS** (277 / 20000 files, 178.47 MiB total, largest file 22.81 MiB <= 24.00 MiB). **Not tested here:** `cargo check` / Tauri native compilation, Windows/Linux installers & runtime behavior, Explorer drag/UIPI, X11/Wayland/Flatpak/Snap, taskbar progress/toasts, and Playwright/Chromium GUI checks (`rustc`, `cargo`, `tauri`, `playwright`, `chromium` are not installed in this container). Nothing committed, tagged, or pushed.
+
+---
+
+## 2026-12-24 / 2026-12-25 — Backfill Summary: Store MSIX Packaging, `v1.0.0` Bump, Ring UX, Merge Guard & Safe SVG
+
+- **Microsoft Store MSIX & `v1.0.0` bump:** Added `store-msix` Cargo feature + `VITE_STORE_MSIX=1` build support (`src-tauri/src/os/windows_store.rs`, `src/config/storeBuild.ts`, `.github/workflows/msix.yml`, `scripts/build-msix.ps1`, AppxManifest & assets), bumped app version `0.1.10` → `1.0.0` across repo (`1.0.0.0` for MSIX), disabled update prompts/SmartScreen/UPI ID+QR in Store builds while keeping optional Buy Me a Coffee, and replaced unavailable context-menu toggle in Store builds with an `"Open with → DropPDF"` note across all 6 languages.
+- **UI & Engine fixes across all builds:**
+  - **Ring popups (`src-tauri/src/os/overlay_window.rs`, `DesktopRingOverlay.tsx`, `RingPopover.tsx`, `DraggableModal.tsx`)**: Dynamic native window sizing to full content height/width with no scrollbar, multi-column compact layout on constrained DPI/screens.
+  - **Ring settings (`RingSettingsPanel.tsx`, `SettingsModal.tsx`)**: Deferred draft state with explicit Save button and discard-on-close matching the General tab.
+  - **Merge PDF & Safe SVG (`src/utils/svgSanitizer.ts`, image tools)**: Disabled Merge process button with `<2` files and added 6-language hint; added safe SVG input sanitization & rasterization in image tools.
+
+---
+
+## 2026-12-25 — PowerPoint to PDF, Excel to PDF & Local Desktop Office/LibreOffice Conversion (`v1.0.0`)
+
+- **What changed:**
+  - Promoted **`powerpointToPdf`** (`/tools/powerpoint-to-pdf`, `.pptx`/`.ppt`) and **`excelToPdf`** (`/tools/excel-to-pdf`, `.xlsx`/`.xls`/`.csv`) to first-class visible tools across web, desktop, and the drop ring (`24` core tools total) alongside **`officeToPdf`**, in all 6 languages (`en`, `hi`, `zh`, `es`, `fr`, `ar`), updating sitemap & SEO pages.
+  - Added `src-tauri/src/os/office_converter.rs` for non-Store Windows and Linux desktop builds: converts locally in the background using installed **Microsoft Office** (Windows COM via PowerShell with `CREATE_NO_WINDOW`) or **LibreOffice** (`soffice`/`libreoffice` with isolated temp user profile), enforces a `75s` timeout, disables macros (`AutomationSecurity = 3`, `DisableMacrosExecution=true`) and external link updates, stages temp copies so source files are never modified, and terminates only processes started by DropPDF.
+  - Wired `TauriPdfEngine.officeToPdf` to report the engine used (`Microsoft Office`, `LibreOffice`, or `Basic built-in engine` on fallback) and fall back cleanly to the built-in JS engine (`BrowserPdfEngine` / `buildOfficePdfNodeFallback`) when neither suite is installed or fails, displaying `"Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results."`. Lazy-loaded `pdf-lib` inside `TauriPdfEngine.officeToPdf` to keep the web entry bundle lean (`<= 153 KB gz`).
+  - Browser mode keeps the built-in JS engine and displays `"For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed."` with a `/download` button during processing and on results; Store (`MSIX`) builds hide download links (`!isStoreMsixBuild()`) and keep the built-in JS engine safely (`msix-store-sandbox`), since MSIX temp VFS redirection and AppContainer/packaged COM restrictions prevent reliable out-of-process third-party Office COM / binary execution.
+  - Updated `AGENTS.md` with the permanent end-of-task `AGENTS.md`/`PROGRESS.md` rule and updated `README.md` for `24` tools and desktop/MSIX Office conversion behavior.
+- **Files touched:**
+  - Rust: `src-tauri/src/os/office_converter.rs` (created), `src-tauri/src/os/mod.rs`, `src-tauri/src/os/ring_state.rs`, `src-tauri/src/os/settings_store.rs`, `src-tauri/src/lib.rs`
+  - Engine/Config/Platform: `src/engine/types.ts`, `src/engine/toolsCatalog.ts`, `src/engine/native/index.ts`, `src/config/routes.ts`, `src/config/fileLimits.ts`, `src/config/ringTools.ts`, `src/config/ringSettings.ts`, `src/platform/types.ts`, `src/platform/tauri.ts`, `src/utils/toolOptionsPrefill.ts`
+  - UI/Content/i18n: `src/components/ToolIcon.tsx`, `src/components/ToolWorkspace.tsx`, `src/components/DesktopRingOverlay.tsx`, `src/components/ResultsDrawer.tsx`, `src/components/DocsPage.tsx`, `src/content/toolPages.ts`, `src/i18n/uiTextExtras.ts`, `src/i18n/componentCopy.ts`, `src/i18n/locales/{en,hi,zh,es,fr,ar}.ts`, `src/i18n/docs/{en,hi,zh,es,fr,ar}.ts`
+  - Scripts/Tests/Docs: `scripts/build-seo.ts`, `public/sitemap.xml`, `tests/{officeToPdf,routes,fileLimits,navigationAndLinks,toolPagesLocalization,part3,part4,encode,ringSettings,ringPart2}.test.ts`, `AGENTS.md`, `README.md`, `PROGRESS.md`
+- **Checks run (`v1.0.0`, nothing committed or pushed):**
+  - `npm run check:version`: **PASS** (`1.0.0` matched across all tracked files)
+  - `npm run lint` (`tsc --noEmit`): **PASS** (exit 0)
+  - `npm run check:i18n`: **PASS** (6 languages, 507 keys each, 0 missing/extra/empty; hardcoded UI text check passed)
+  - `npm test`: **PASS** (**181/181 passed**, 0 failed, incl. `.pptx`/`.xlsx`, `TauriPdfEngine` Office/LibreOffice/fallback mocks, and Store MSIX guards)
+  - `npm run build` + `npm run check:dist`: **PASS** (284 / 20000 files, `178.68 MiB` total, largest file `22.81 MiB` <= `24.00 MiB`, initial entry chunk <= `153 KB gz`)
+  - `npm run check:localized-routes`: **PASS** (99 routes × 6 languages = 594 route states)
+- **What could not be tested here:**
+  - Rust compilation (`cargo check` / `cargo test --lib` with and without `--features store-msix`) — `cargo`/`rustc` are not installed in this Linux container.
+  - Real Windows COM automation against installed Microsoft PowerPoint / Excel / Word, real Linux & Windows LibreOffice (`soffice --headless`), `75s` timeout process-tree cleanup, MSIX packaged runtime behavior, and Playwright multi-viewport checks (`npx playwright` browser binary not installed).
+
+---
+
+## 2026-12-25 — Social Media Links in Footer & Contact Page (`v1.0.0`)
+
+- **What changed:**
+  - Added local `SocialLinks` component (`src/components/SocialLinks.tsx`) using official inline vector logos (Instagram gradient, Facebook `#0866FF` with white inner backdrop, monochrome X & Threads switching black/white across light/dark themes, plus a clean teal mail envelope SVG for footer only) with `w-5 h-5` icons, uniform sizing/spacing, `rel="noopener noreferrer"`, accessible `aria-label`/`title` tooltips across all 6 UI languages (`src/i18n/uiText.ts`), and RTL-safe flex wrapping.
+  - Configured Instagram (`https://www.instagram.com/droppdf`), Facebook (`https://www.facebook.com/profile.php?id=61597748262223`), X (`https://x.com/droppdf/`), and Threads (`https://www.threads.com/@droppdf`) plus `isSocialUrlConfigured` / `getConfiguredSocialLinks` guards in `src/config/support.ts` so missing or placeholder URLs automatically hide their icons; switched `qrcode` to dynamic `await import('qrcode')` inside async QR helpers so `SiteFooter` does not bloat the initial JS entry bundle.
+  - Added `SocialLinks` (with `mailto:droppdf.support@gmail.com`) to `src/components/SiteFooter.tsx` and added a `Social media` section with only the 4 social icons to `ContactPage` in `src/components/TrustPages.tsx` (leaving existing email controls untouched).
+  - Updated external link allowlists across `src/utils/externalLinks.ts`, `src-tauri/src/lib.rs` (`is_allowed_external_host`), and `src-tauri/capabilities/default.json` (`opener:allow-open-url`) so desktop and MSIX Store builds open social and mailto links in the external browser/client.
+  - Added unit tests in `tests/externalLinks.test.ts` and `tests/support.test.ts`.
+- **Checks run (`v1.0.0`, nothing committed or pushed):**
+  - `npm run check:version`: **PASS** (`1.0.0`)
+  - `npm run lint` (`tsc --noEmit`): **PASS**
+  - `npm run check:i18n`: **PASS** (6 UI languages, hardcoded UI check passed)
+  - `npm run build` + `npm run check:dist`: **PASS** (all files `<= 24.00 MiB`, initial entry chunk `<= 153 KB gz`)
+  - `npm test`: **PASS** (**182/182 passed**, 0 failed)
+  - `npm run check:localized-routes`: **PASS** (99 routes × 6 languages = 594 route states)
+- **What could not be tested here:**
+  - Rust compilation (`cargo check` / `tauri` desktop/MSIX build) — `cargo`/`rustc` are not installed in this container.
+  - Live external browser / mail client launch from packaged Windows, Linux, and MSIX apps, and Playwright Chromium layout checks (Playwright Chromium binary not installed).
+
+---
+
+## 2026-12-25 — Store MSIX Office Conversion Message & `22` → `24` Tool Count Update (`v1.0.0`)
+
+- **What changed:**
+  - **Store (MSIX) built-in engine message (all 6 UI languages: `en`, `hi`, `zh`, `es`, `fr`, `ar`)**: Added `"Converted with the built-in engine. Complex layouts may look different from the original."` in `src/i18n/uiTextExtras.ts` and gated Office conversion banners/warnings in `src/components/DesktopRingOverlay.tsx`, `src/components/ResultsDrawer.tsx`, `src/components/ToolWorkspace.tsx`, and `src/engine/browser/officeToPdfEngine.ts` using `isStoreMsixBuild()` so Store builds never suggest installing Microsoft Office or LibreOffice.
+  - **Current tool count `22` → `24`**: Updated current app/offline descriptions and comments in `index.html`, `metadata.json`, `public/offline.html`, `src/components/LandingPage.tsx`, and `scripts/check-i18n.mjs` from `22` to `24` while leaving earlier historical entries intact (`src-tauri/msix/AppxManifest.xml.template` contains no numeric `22` tool count).
+  - **Tests updated**: Extended `tests/officeToPdf.test.ts` (6-language coverage for the Store built-in engine string + `isStoreMsixBuild()` gating across Workspace, ResultsDrawer, DesktopRingOverlay, and `officeToPdfEngine`) and `tests/storeMsix.test.ts` (asserting `24` rather than `22` in `index.html`, `metadata.json`, and `public/offline.html`).
+- **Files touched:**
+  - `src/i18n/uiTextExtras.ts`, `src/components/DesktopRingOverlay.tsx`, `src/components/ResultsDrawer.tsx`, `src/components/ToolWorkspace.tsx`, `src/engine/browser/officeToPdfEngine.ts`
+  - `index.html`, `metadata.json`, `public/offline.html`, `src/components/LandingPage.tsx`, `scripts/check-i18n.mjs`
+  - `tests/officeToPdf.test.ts`, `tests/storeMsix.test.ts`, `PROGRESS.md`
+- **Checks run (`v1.0.0`, nothing committed or pushed):**
+  - `npm run check:version`: **PASS** (`1.0.0`)
+  - `npm run lint` (`tsc --noEmit`): **PASS**
+  - `npm run check:i18n`: **PASS** (6 languages, hardcoded UI check passed)
+  - `npm run build` + `npm run check:dist`: **PASS** (285 files, `178.70 MiB` total, largest file `22.81 MiB` <= `24.00 MiB`, initial entry chunk <= `153 KB gz`)
+  - `npm test`: **PASS** (**182/182 passed**, 0 failed)
+  - `npx tsx --test tests/storeMsix.test.ts tests/officeToPdf.test.ts`: **PASS** (**16/16 passed**, 0 failed)
+  - `npm run check:localized-routes`: **PASS** (99 routes × 6 languages = 594 route states)
+- **What could not be tested here:**
+  - Rust/Tauri MSIX compilation (`cargo check --features store-msix` / `makeappx`), live Store MSIX runtime UI verification on Windows, and Playwright multi-viewport Chromium layout checks (`cargo`/`rustc` and Playwright Chromium are not installed in this container).

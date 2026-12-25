@@ -345,6 +345,55 @@ export const UI_TEXT: Record<string, LocalizedText> = {
   'Move down': { hi: 'नीचे ले जाएँ', zh: '下移', es: 'Bajar', fr: 'Descendre', ar: 'تحريك للأسفل' },
   'Output filename (e.g. combined_merged.pdf)': { hi: 'आउटपुट फ़ाइल नाम (जैसे combined_merged.pdf)', zh: '输出文件名（例如 combined_merged.pdf）', es: 'Nombre del archivo de salida (ej. combined_merged.pdf)', fr: 'Nom du fichier de sortie (ex. combined_merged.pdf)', ar: 'اسم ملف الناتج (مثال: combined_merged.pdf)' },
   'Open in app instead': { hi: 'इसके बजाय ऐप में खोलें', zh: '改在应用中打开', es: 'Abrir en la app', fr: 'Ouvrir dans l’app', ar: 'فتح في التطبيق بدلاً من ذلك' },
+  'Social links': {
+    hi: 'सोशल लिंक',
+    zh: '社交链接',
+    es: 'Redes sociales',
+    fr: 'Réseaux sociaux',
+    ar: 'روابط التواصل الاجتماعي',
+  },
+  'Social media': {
+    hi: 'सोशल मीडिया',
+    zh: '社交媒体',
+    es: 'Redes sociales',
+    fr: 'Réseaux sociaux',
+    ar: 'وسائل التواصل الاجتماعي',
+  },
+  'Follow DropPDF on Instagram': {
+    hi: 'Instagram पर DropPDF को फ़ॉलो करें',
+    zh: '在 Instagram 上关注 DropPDF',
+    es: 'Sigue a DropPDF en Instagram',
+    fr: 'Suivre DropPDF sur Instagram',
+    ar: 'تابع DropPDF على إنستغرام',
+  },
+  'Follow DropPDF on Facebook': {
+    hi: 'Facebook पर DropPDF को फ़ॉलो करें',
+    zh: '在 Facebook 上关注 DropPDF',
+    es: 'Sigue a DropPDF en Facebook',
+    fr: 'Suivre DropPDF sur Facebook',
+    ar: 'تابع DropPDF على فيسبوك',
+  },
+  'Follow DropPDF on X (Twitter)': {
+    hi: 'X (Twitter) पर DropPDF को फ़ॉलो करें',
+    zh: '在 X (Twitter) 上关注 DropPDF',
+    es: 'Sigue a DropPDF en X (Twitter)',
+    fr: 'Suivre DropPDF sur X (Twitter)',
+    ar: 'تابع DropPDF على X (تويتر)',
+  },
+  'Follow DropPDF on Threads': {
+    hi: 'Threads पर DropPDF को फ़ॉलो करें',
+    zh: '在 Threads 上关注 DropPDF',
+    es: 'Sigue a DropPDF en Threads',
+    fr: 'Suivre DropPDF sur Threads',
+    ar: 'تابع DropPDF على ثريدز',
+  },
+  'Email DropPDF support': {
+    hi: 'DropPDF सहायता को ईमेल करें',
+    zh: '给 DropPDF 支持发送电子邮件',
+    es: 'Enviar correo al soporte de DropPDF',
+    fr: 'Envoyer un e-mail au support DropPDF',
+    ar: 'أرسل بريداً إلكترونياً إلى دعم DropPDF',
+  },
 };
 
 let mergedUiText: Record<string, LocalizedText> = { ...UI_TEXT };

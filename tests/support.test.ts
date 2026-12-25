@@ -5,6 +5,8 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NotFoundPage } from '../src/components/NotFoundPage';
+import { SiteFooter } from '../src/components/SiteFooter';
+import { SocialLinks } from '../src/components/SocialLinks';
 import { SupportMethodsPanel } from '../src/components/SupportModal';
 import { AboutPage, ContactPage, PrivacyPage, TermsPage } from '../src/components/TrustPages';
 import { getAllPublicRoutes, PAGE_ROUTES } from '../src/config/routes';
@@ -24,10 +26,12 @@ import {
   isConfigured,
   isEmailConfigured,
   isIndiaTimeZone,
+  isSocialUrlConfigured,
   isUpiConfigured,
   isUpiIdValid,
   markSupportNudgeShown,
   SITE_NAME as SUPPORT_SITE_NAME,
+  SOCIAL_LINKS,
   SUPPORT_EMAIL,
   type StorageLike,
   UPI_ID,
@@ -411,4 +415,79 @@ test('trust pages (/privacy, /terms, /about, /contact) are registered and includ
       assert.ok(sitemap.includes(`${p}</loc>`), `sitemap.xml missing ${p}`);
     }
   }
+});
+
+test('SocialLinks validates URLs, hides missing/placeholder icons, and renders official local SVGs in footer and contact page', () => {
+  assert.deepEqual(
+    SOCIAL_LINKS.map((item) => [item.id, item.url]),
+    [
+      ['instagram', 'https://www.instagram.com/droppdf'],
+      ['facebook', 'https://www.facebook.com/profile.php?id=61597748262223'],
+      ['x', 'https://x.com/droppdf/'],
+      ['threads', 'https://www.threads.com/@droppdf'],
+    ],
+  );
+
+  // Placeholder / missing / unsafe URLs are rejected
+  assert.equal(isSocialUrlConfigured('', 'instagram'), false);
+  assert.equal(isSocialUrlConfigured('https://www.instagram.com/YOUR_HANDLE', 'instagram'), false);
+  assert.equal(isSocialUrlConfigured('https://example.com/droppdf', 'instagram'), false);
+  assert.equal(isSocialUrlConfigured('http://www.instagram.com/droppdf', 'instagram'), false);
+  assert.equal(isSocialUrlConfigured('https://www.instagram.com/', 'instagram'), false);
+  assert.equal(isSocialUrlConfigured('https://www.instagram.com/droppdf', 'instagram'), true);
+
+  // Footer includes all 4 social links + mailto:droppdf.support@gmail.com
+  const footerHtml = renderToStaticMarkup(React.createElement(SiteFooter, {}));
+  assert.ok(footerHtml.includes('href="https://www.instagram.com/droppdf"'));
+  assert.ok(footerHtml.includes('href="https://www.facebook.com/profile.php?id=61597748262223"'));
+  assert.ok(footerHtml.includes('href="https://x.com/droppdf/"'));
+  assert.ok(footerHtml.includes('href="https://www.threads.com/@droppdf"'));
+  assert.ok(footerHtml.includes('href="mailto:droppdf.support@gmail.com"'));
+  assert.ok(footerHtml.includes('rel="noopener noreferrer"'));
+  assert.ok(footerHtml.includes('aria-label="Follow DropPDF on Instagram"'));
+  assert.ok(footerHtml.includes('title="Follow DropPDF on Instagram"'));
+  assert.ok(footerHtml.includes('aria-label="Email DropPDF support"'));
+  assert.ok(footerHtml.includes('title="Email DropPDF support"'));
+  assert.ok(footerHtml.includes('text-black dark:text-white'));
+  assert.equal(/<img|<script|<iframe/i.test(footerHtml), false);
+
+  // Contact page keeps existing email box intact and renders only the 4 social icons (no extra mail icon)
+  const noop = () => {};
+  const contactHtml = renderToStaticMarkup(
+    React.createElement(ContactPage, { onNavigate: noop, onOpenEncode: noop }),
+  );
+  assert.ok(contactHtml.includes('href="https://www.instagram.com/droppdf"'));
+  assert.ok(contactHtml.includes('href="https://www.facebook.com/profile.php?id=61597748262223"'));
+  assert.ok(contactHtml.includes('href="https://x.com/droppdf/"'));
+  assert.ok(contactHtml.includes('href="https://www.threads.com/@droppdf"'));
+  // Footer renders mailto:droppdf.support@gmail.com once; ContactPage social card does not add an extra email icon
+  const bareMailtoMatches = contactHtml.match(/href="mailto:droppdf\.support@gmail\.com"/g) ?? [];
+  assert.equal(bareMailtoMatches.length, 1);
+
+  // Missing/placeholder links or placeholder email hide only the corresponding icons
+  const partialHtml = renderToStaticMarkup(
+    React.createElement(SocialLinks, {
+      includeEmail: true,
+      supportEmail: 'support@example.com',
+      socialLinks: [
+        { id: 'instagram', name: 'Instagram', labelKey: 'Follow DropPDF on Instagram', url: '' },
+        { id: 'facebook', name: 'Facebook', labelKey: 'Follow DropPDF on Facebook', url: 'https://www.facebook.com/YOUR_PAGE' },
+        { id: 'x', name: 'X (Twitter)', labelKey: 'Follow DropPDF on X (Twitter)', url: 'https://x.com/droppdf/' },
+        { id: 'threads', name: 'Threads', labelKey: 'Follow DropPDF on Threads', url: 'https://www.threads.com/@droppdf' },
+      ],
+    }),
+  );
+  assert.equal(partialHtml.includes('instagram.com'), false);
+  assert.equal(partialHtml.includes('facebook.com'), false);
+  assert.equal(partialHtml.includes('mailto:'), false);
+  assert.ok(partialHtml.includes('href="https://x.com/droppdf/"'));
+  assert.ok(partialHtml.includes('href="https://www.threads.com/@droppdf"'));
+
+  const emptyHtml = renderToStaticMarkup(
+    React.createElement(SocialLinks, {
+      includeEmail: false,
+      socialLinks: [],
+    }),
+  );
+  assert.equal(emptyHtml, '');
 });

@@ -6,12 +6,12 @@ import type { LocalizedText } from './uiText';
  */
 export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
   // DocsPage /encode loading & offline notice
-  'You appear to be offline. The full /encode sub-tool list loads when connected to the internet; all 22 core tools above work offline.': {
-    hi: 'आप अभी ऑफ़लाइन प्रतीत होते हैं। /encode उप-टूल की पूरी सूची इंटरनेट से जुड़ने पर लोड होती है; ऊपर दिए सभी 22 मुख्य टूल ऑफ़लाइन काम करते हैं।',
-    zh: '您当前似乎处于离线状态。完整的 /encode 子工具列表将在联网时加载；上方全部 22 个核心工具均可离线使用。',
-    es: 'Parece que estás sin conexión. La lista completa de subherramientas de /encode se carga al conectarse a internet; las 22 herramientas principales anteriores funcionan sin conexión.',
-    fr: 'Vous semblez hors ligne. La liste complète des sous-outils /encode se charge avec une connexion internet ; les 22 outils principaux ci-dessus fonctionnent hors ligne.',
-    ar: 'يبدو أنك غير متصل بالإنترنت. يتم تحميل القائمة الكاملة لأدوات /encode الفرعية عند الاتصال؛ بينما تعمل جميع الأدوات الأساسية الـ 22 أعلاه دون اتصال.',
+  'You appear to be offline. The full /encode sub-tool list loads when connected to the internet; all 24 core tools above work offline.': {
+    hi: 'आप अभी ऑफ़लाइन प्रतीत होते हैं। /encode उप-टूल की पूरी सूची इंटरनेट से जुड़ने पर लोड होती है; ऊपर दिए सभी 24 मुख्य टूल ऑफ़लाइन काम करते हैं।',
+    zh: '您当前似乎处于离线状态。完整的 /encode 子工具列表将在联网时加载；上方全部 24 个核心工具均可离线使用。',
+    es: 'Parece que estás sin conexión. La lista completa de subherramientas de /encode se carga al conectarse a internet; las 24 herramientas principales anteriores funcionan sin conexión.',
+    fr: 'Vous semblez hors ligne. La liste complète des sous-outils /encode se charge avec une connexion internet ; les 24 outils principaux ci-dessus fonctionnent hors ligne.',
+    ar: 'يبدو أنك غير متصل بالإنترنت. يتم تحميل القائمة الكاملة لأدوات /encode الفرعية عند الاتصال؛ بينما تعمل جميع الأدوات الأساسية الـ 24 أعلاه دون اتصال.',
   },
   'Loading /encode sub-tool list...': {
     hi: '/encode उप-टूल सूची लोड हो रही है...',
@@ -48,6 +48,7 @@ export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
   'Running...': { hi: 'चल रहा है...', zh: '正在运行...', es: 'Ejecutando...', fr: 'Exécution...', ar: 'جارٍ التشغيل...' },
   'Run': { hi: 'चलाएँ', zh: '运行', es: 'Ejecutar', fr: 'Lancer', ar: 'تشغيل' },
   'Drag to reorder': { hi: 'क्रम बदलने के लिए खींचें', zh: '拖动以重新排序', es: 'Arrastrar para reordenar', fr: 'Glisser pour réordonner', ar: 'اسحب لإعادة الترتيب' },
+  '+{count} more': { hi: '+{count} और', zh: '还有 +{count} 个', es: '+{count} más', fr: '+{count} de plus', ar: '+{count} أخرى' },
 
   // DesktopRingOverlay
   'Drop files here': { hi: 'यहाँ फ़ाइलें छोड़ें', zh: '将文件拖放到此处', es: 'Suelta archivos aquí', fr: 'Déposez des fichiers ici', ar: 'أفلت الملفات هنا' },
@@ -289,5 +290,54 @@ export const UI_TEXT_EXTRAS: Record<string, LocalizedText> = {
     es: 'Agrega al menos 2 archivos PDF para combinar.',
     fr: 'Ajoutez au moins 2 fichiers PDF à fusionner.',
     ar: 'أضف ملفَّي PDF على الأقل للدمج.',
+  },
+  'Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results.': {
+    hi: 'बेसिक इंजन से कन्वर्ट किया गया। बेहतर लेआउट परिणामों के लिए Microsoft Office या LibreOffice इंस्टॉल करें।',
+    zh: '已使用基础引擎转换。如需更好的排版效果，请安装 Microsoft Office 或 LibreOffice。',
+    es: 'Convertido con el motor básico. Instala Microsoft Office o LibreOffice para obtener mejores resultados de diseño.',
+    fr: 'Converti avec le moteur de base. Installez Microsoft Office ou LibreOffice pour un meilleur rendu de mise en page.',
+    ar: 'تم التحويل باستخدام المحرك الأساسي. ثبّت Microsoft Office أو LibreOffice للحصول على نتائج تخطيط أفضل.',
+  },
+  'For better layout results, use the DropPDF desktop app on a computer with Microsoft Office or LibreOffice installed.': {
+    hi: 'बेहतर लेआउट परिणामों के लिए, ऐसे कंप्यूटर पर DropPDF डेस्कटॉप ऐप का उपयोग करें जहाँ Microsoft Office या LibreOffice इंस्टॉल हो।',
+    zh: '如需更好的排版效果，请在已安装 Microsoft Office 或 LibreOffice 的电脑上使用 DropPDF 桌面应用。',
+    es: 'Para obtener mejores resultados de diseño, usa la aplicación de escritorio DropPDF en un equipo con Microsoft Office o LibreOffice instalado.',
+    fr: 'Pour un meilleur rendu de mise en page, utilisez l’application de bureau DropPDF sur un ordinateur équipé de Microsoft Office ou LibreOffice.',
+    ar: 'للحصول على نتائج تخطيط أفضل، استخدم تطبيق سطح المكتب DropPDF على جهاز كمبيوتر مثبّت عليه Microsoft Office أو LibreOffice.',
+  },
+  'Download desktop app': {
+    hi: 'डेस्कटॉप ऐप डाउनलोड करें',
+    zh: '下载桌面应用',
+    es: 'Descargar app de escritorio',
+    fr: 'Télécharger l’application de bureau',
+    ar: 'تنزيل تطبيق سطح المكتب',
+  },
+  'Engine: Microsoft Office': {
+    hi: 'इंजन: Microsoft Office',
+    zh: '引擎：Microsoft Office',
+    es: 'Motor: Microsoft Office',
+    fr: 'Moteur : Microsoft Office',
+    ar: 'المحرك: Microsoft Office',
+  },
+  'Engine: LibreOffice': {
+    hi: 'इंजन: LibreOffice',
+    zh: '引擎：LibreOffice',
+    es: 'Motor: LibreOffice',
+    fr: 'Moteur : LibreOffice',
+    ar: 'المحرك: LibreOffice',
+  },
+  'Engine: Basic built-in engine': {
+    hi: 'इंजन: बेसिक अंतर्निहित इंजन',
+    zh: '引擎：基础内置引擎',
+    es: 'Motor: motor integrado básico',
+    fr: 'Moteur : moteur intégré de base',
+    ar: 'المحرك: المحرك المدمج الأساسي',
+  },
+  'Converted with the built-in engine. Complex layouts may look different from the original.': {
+    hi: 'अंतर्निहित इंजन से कन्वर्ट किया गया। जटिल लेआउट मूल से अलग दिख सकते हैं।',
+    zh: '已使用内置引擎转换。复杂排版可能与原文件有所不同。',
+    es: 'Convertido con el motor integrado. Los diseños complejos pueden verse diferentes del original.',
+    fr: 'Converti avec le moteur intégré. Les mises en page complexes peuvent différer de l’original.',
+    ar: 'تم التحويل باستخدام المحرك المدمج. قد تبدو التخطيطات المعقدة مختلفة عن الأصل.',
   },
 };

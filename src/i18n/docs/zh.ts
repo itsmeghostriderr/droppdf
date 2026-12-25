@@ -80,6 +80,28 @@ export const DOCS_ZH: LocaleDocsBundle = {
       tips: '如果在浏览器中合并大量超大照片（>25 MP），请先调整尺寸。',
       webVsDesktop: '网页版与桌面版使用相同引擎。',
     },
+    powerpointToPdf: {
+      whatItDoes: '在本地将 PowerPoint（.pptx 和 .ppt）演示文稿转换为 PDF；桌面版优先调用本机 Microsoft Office 或 LibreOffice，未安装时自动回退至内置引擎。',
+      whenToUse: [
+        '将幻灯片转为固定排版的 PDF，确保各设备字体与间距一致。',
+        '无需打开演示软件即可打印或归档 PowerPoint 讲义。',
+        '在 Windows 或 Linux 桌面端利用本地 Microsoft Office 或 LibreOffice 离线转换 .pptx 或旧版 .ppt。',
+      ],
+      options: '页面大小（A4、US Letter）、渲染 DPI（150/200）、输出模式（可选文本或精确图像）及可选 OCR 图层。',
+      tips: '桌面端安装 Microsoft Office 或 LibreOffice 可获得更准确的主题与 SmartArt 还原；未安装时会自动使用内置引擎。',
+      webVsDesktop: '浏览器使用内置本地引擎；Windows 与 Linux 桌面版会在禁用宏和外部链接的情况下自动调用本地 Microsoft Office 或 LibreOffice。',
+    },
+    excelToPdf: {
+      whatItDoes: '在本地将 Excel 工作簿（.xlsx、.xls、.csv）转换为整洁的 PDF 页面；桌面版可用时调用本机 Microsoft Office 或 LibreOffice。',
+      whenToUse: [
+        '将财务报表、发票或考勤表整齐导出为 PDF。',
+        '以横向单页宽度适配方式输出宽大的电子表格。',
+        '在不上传敏感数据的前提下本地转换 .xlsx、.xls 或 .csv 文件。',
+      ],
+      options: '工作表选择、适应单页宽度、网格线、重复表头、纸张方向、页面大小及输出模式。',
+      tips: '桌面端安装 Microsoft Office 或 LibreOffice 可更好保留复杂打印区域和图表；否则会自动使用内置引擎。',
+      webVsDesktop: '浏览器使用内置本地 SheetJS 引擎；Windows 和 Linux 桌面端优先在后台使用本地 Microsoft Office 或 LibreOffice。',
+    },
     officeToPdf: {
       whatItDoes: '使用 docx-preview、SheetJS 和内置 Noto/Liberation 字体在本地将 Word、Excel 和文本转换为 PDF。',
       whenToUse: [
@@ -341,7 +363,7 @@ export const DOCS_ZH: LocaleDocsBundle = {
     },
     {
       q: '真的完全免费吗？',
-      a: '是的。全部 22 款离线 PDF 和图片工具均免费使用，无需账号、没有每日数量限制，也没有水印。自愿支持有助于项目持续更新。',
+      a: '是的。全部 24 款离线 PDF 和图片工具均免费使用，无需账号、没有每日数量限制，也没有水印。自愿支持有助于项目持续更新。',
     },
     {
       q: '支持多大的文件？',

@@ -175,14 +175,14 @@ export const DEFAULT_MULTI_FILE_RULES: MultiFileRulesConfig = {
   pdfs: ['merge'],
   images: ['imagesToPdf'],
   mixed: ['merge'],
-  office: ['officeToPdf'],
+  office: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
 };
 
 export const MULTI_FILE_EXTRA_OPTIONS: Record<MultiFileRuleKey, RingToolKey[]> = {
   pdfs: ['merge', 'compress', 'protect', 'pdfToWord', 'ocr', 'rotate'],
   images: ['imagesToPdf', 'imageResize', 'imageConvert', 'imageCompress', 'imageToPng', 'imageToJpg', 'imageToWebp', 'removeBackground'],
   mixed: ['merge', 'imagesToPdf'],
-  office: ['officeToPdf'],
+  office: ['powerpointToPdf', 'excelToPdf', 'officeToPdf'],
 };
 
 /**

@@ -356,6 +356,28 @@ export class TauriPlatformBridge implements PlatformBridge {
     return invokeTauri<string | null>('platform_pick_output_folder');
   }
 
+  async isStoreBuildNative(): Promise<boolean> {
+    return invokeTauri<boolean>('platform_is_store_build');
+  }
+
+  async convertOfficeToPdfNative(
+    fileName: string,
+    bytes: Uint8Array,
+    options?: { fitToPageWidth?: boolean; orientation?: string },
+  ) {
+    return invokeTauri<{
+      status: 'converted' | 'unavailable' | 'failed';
+      engineUsed?: 'microsoft-office' | 'libreoffice' | null;
+      detail?: string | null;
+      pdfBytes?: number[] | null;
+      isStoreBuild?: boolean;
+    }>('platform_convert_office_to_pdf', {
+      fileName,
+      bytes: Array.from(bytes),
+      options: options ?? {},
+    });
+  }
+
   listenRingSettingsChanged(handler: (settings: RingSettings) => void): () => void {
     this.settingsListeners.add(handler);
     const unlistenTauri = listenTauriEvent<RingSettings>('droppdf://ring-settings-changed', (raw) => {

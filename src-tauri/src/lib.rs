@@ -497,6 +497,27 @@ async fn platform_save_output_beside(
 }
 
 #[tauri::command]
+fn platform_is_store_build() -> bool {
+    os::office_converter::is_store_msix_build()
+}
+
+#[tauri::command]
+async fn platform_convert_office_to_pdf(
+    app: AppHandle,
+    file_name: String,
+    bytes: Vec<u8>,
+    options: Option<os::office_converter::NativeOfficeConvertOptions>,
+) -> Result<os::office_converter::NativeOfficeConvertResponse, String> {
+    let data_dir = app_data_dir_or_cwd(&app);
+    let opts = options.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        os::office_converter::convert_office_to_pdf_native(data_dir, &file_name, &bytes, &opts)
+    })
+    .await
+    .map_err(|e| format!("Native Office conversion task failed: {e}"))
+}
+
+#[tauri::command]
 fn platform_set_taskbar_progress(
     app: AppHandle,
     status: String,
@@ -598,6 +619,14 @@ fn is_allowed_external_host(host: &str) -> bool {
             | "github.com"
             | "objects.githubusercontent.com"
             | "release-assets.githubusercontent.com"
+            | "instagram.com"
+            | "www.instagram.com"
+            | "facebook.com"
+            | "www.facebook.com"
+            | "x.com"
+            | "www.x.com"
+            | "threads.com"
+            | "www.threads.com"
     )
 }
 
@@ -1289,6 +1318,8 @@ pub fn run() {
             platform_delete_file_undo,
             platform_pick_output_folder,
             platform_toggle_context_menu,
+            platform_convert_office_to_pdf,
+            platform_is_store_build,
             platform_sidecar_status,
             platform_get_ring_settings,
             platform_save_ring_settings,

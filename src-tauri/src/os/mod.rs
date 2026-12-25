@@ -1,6 +1,7 @@
 pub mod diagnostics;
 pub mod linux_context_menu;
 pub mod linux_drag_watcher;
+pub mod office_converter;
 pub mod overlay_window;
 pub mod ring_state;
 pub mod settings_store;

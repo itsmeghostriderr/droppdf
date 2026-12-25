@@ -486,3 +486,51 @@ export function sanitizeOptionNamesForDiagnostics(
   if (!input || typeof input !== 'object') return [];
   return Object.keys(input).filter((k) => !SENSITIVE_KEY_RE.test(k));
 }
+
+export interface RingPopupLayoutMetrics {
+  compact: boolean;
+  ultraCompact: boolean;
+  width: number;
+  maxMergeRows: number;
+}
+
+const WIDE_RING_POPUP_TOOLS = new Set([
+  'protect',
+  'split',
+  'ocr',
+  'imageResize',
+  'merge',
+]);
+
+export function resolveRingPopupLayoutMetrics(
+  toolId: string,
+  availWidth: number,
+  availHeight: number,
+): RingPopupLayoutMetrics {
+  const safeW = Number.isFinite(availWidth) && availWidth > 0 ? availWidth : 1280;
+  const safeH = Number.isFinite(availHeight) && availHeight > 0 ? availHeight : 800;
+  const compact = safeH <= 740 || safeW <= 1100;
+  const ultraCompact = safeH <= 540;
+  const isWideTool = WIDE_RING_POPUP_TOOLS.has(toolId);
+  const desiredWidth = compact ? (isWideTool ? 440 : 400) : isWideTool ? 420 : 380;
+  const maxWidthAllowed = Math.max(340, Math.floor(safeW - 16));
+  const supported = [440, 420, 400, 380, 360, 340];
+  const width =
+    supported.find((candidate) => candidate <= desiredWidth && candidate <= maxWidthAllowed) ?? 340;
+  const maxMergeRows = ultraCompact ? 3 : compact ? 4 : 5;
+  return { compact, ultraCompact, width, maxMergeRows };
+}
+
+export function partitionMergePaths<T>(
+  paths: readonly T[],
+  maxVisible: number,
+): { visible: T[]; hiddenCount: number } {
+  const limit = Math.max(1, Math.floor(maxVisible));
+  if (paths.length <= limit) {
+    return { visible: [...paths], hiddenCount: 0 };
+  }
+  return {
+    visible: paths.slice(0, limit),
+    hiddenCount: paths.length - limit,
+  };
+}

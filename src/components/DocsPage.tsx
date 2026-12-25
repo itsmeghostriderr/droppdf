@@ -535,7 +535,7 @@ export function DocsPage({
             ) : (
               <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 text-xs text-[var(--color-text-muted)]">
                 {encodeCatalogOffline
-                  ? ui('You appear to be offline. The full /encode sub-tool list loads when connected to the internet; all 22 core tools above work offline.')
+                  ? ui('You appear to be offline. The full /encode sub-tool list loads when connected to the internet; all 24 core tools above work offline.')
                   : ui('Loading /encode sub-tool list...')}
               </div>
             )}

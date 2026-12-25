@@ -36,9 +36,9 @@ import { ENCODE_SUBTOOLS } from '../src/encode/encodeCatalog';
 import { getEncodeText, getEncodeTranslations } from '../src/encode/encodeLocalization';
 import { LANGUAGE_LIST } from '../src/i18n/languages';
 
-test('main offline catalog keeps exactly 22 tools with no base64 entry', () => {
-  assert.equal(TOOL_COUNT, 22);
-  assert.equal(TOOLS_CATALOG.length, 22);
+test('main offline catalog keeps exactly 24 tools with no base64 entry', () => {
+  assert.equal(TOOL_COUNT, 24);
+  assert.equal(TOOLS_CATALOG.length, 24);
   assert.equal(
     TOOLS_CATALOG.some((t) => (t.id as string) === 'base64'),
     false,

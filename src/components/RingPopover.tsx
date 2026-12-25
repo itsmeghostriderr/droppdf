@@ -22,6 +22,8 @@ import { formatBytes } from '../utils/fileUtils';
 import {
   computeResizeDimensions,
   parsePageRangeSpec,
+  partitionMergePaths,
+  resolveRingPopupLayoutMetrics,
   type ResizeMode,
   validateProtectPasswords,
   validateUnlockPassword,
@@ -117,20 +119,42 @@ export function RingPopover({
   const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
   const mergeListRef = useRef<HTMLDivElement>(null);
   const dragPointerIdRef = useRef<number | null>(null);
-  const [compactLayout, setCompactLayout] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return (window.screen?.availHeight || window.innerHeight || 900) <= 720;
+  const [availViewport, setAvailViewport] = useState<{ w: number; h: number }>(() => {
+    if (typeof window === 'undefined') return { w: 1280, h: 800 };
+    return {
+      w: window.screen?.availWidth || window.innerWidth || 1280,
+      h: window.screen?.availHeight || window.innerHeight || 800,
+    };
   });
 
   useEffect(() => {
-    const updateCompact = () => {
-      const avail = window.screen?.availHeight || window.innerHeight || 900;
-      setCompactLayout(avail <= 720);
+    const updateViewport = () => {
+      setAvailViewport({
+        w: window.screen?.availWidth || window.innerWidth || 1280,
+        h: window.screen?.availHeight || window.innerHeight || 800,
+      });
     };
-    updateCompact();
-    window.addEventListener('resize', updateCompact);
-    return () => window.removeEventListener('resize', updateCompact);
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
   }, []);
+
+  const layoutMetrics = useMemo(
+    () => resolveRingPopupLayoutMetrics(toolId, availViewport.w, availViewport.h),
+    [toolId, availViewport.w, availViewport.h],
+  );
+  const compactLayout = layoutMetrics.compact;
+  const ultraCompact = layoutMetrics.ultraCompact;
+  const popupWidth = layoutMetrics.width;
+  const maxWidthClassMap: Record<number, string> = {
+    340: 'max-w-[340px]',
+    360: 'max-w-[360px]',
+    380: 'max-w-[380px]',
+    400: 'max-w-[400px]',
+    420: 'max-w-[420px]',
+    440: 'max-w-[440px]',
+  };
+  const popupMaxWidthClass = maxWidthClassMap[popupWidth] || 'max-w-[400px]';
 
   const primaryName = files.length > 0 ? fileNameOf(files[0]) : '';
   const displayFileLabel =
@@ -322,52 +346,60 @@ export function RingPopover({
       onMouseMove={onActivity}
       panelClassName={
         compactLayout
-          ? 'w-full max-w-[400px] p-3 shadow-2xl border border-[var(--color-border)]'
-          : 'w-full max-w-[360px] p-4 shadow-2xl border border-[var(--color-border)]'
+          ? `w-full ${popupMaxWidthClass} p-3 shadow-2xl border border-[var(--color-border)]`
+          : `w-full ${popupMaxWidthClass} p-4 shadow-2xl border border-[var(--color-border)]`
       }
       contentClassName={
         compactLayout
           ? 'min-h-0 flex-1 overflow-y-auto space-y-2'
-          : 'min-h-0 flex-1 overflow-y-auto space-y-3'
+          : 'min-h-0 flex-1 overflow-y-auto space-y-2.5'
       }
       backdropClassName={isTauriRuntime() ? 'bg-transparent' : 'bg-black/25'}
       nativeWindowDrag={isTauriRuntime()}
-      nativeWidth={isTauriRuntime() ? (compactLayout ? 400 : 360) : undefined}
+      nativeWidth={isTauriRuntime() ? popupWidth : undefined}
       onNativeDragStart={isTauriRuntime() ? onNativeDragStart : undefined}
       onNativeResize={isTauriRuntime() ? onNativeResize : undefined}
     >
       {/* Protect PDF */}
       {toolId === 'protect' && (
         <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
-          <div className="relative">
+          <div
+            className={
+              compactLayout || moreOpen
+                ? 'grid grid-cols-1 min-[380px]:grid-cols-2 gap-2'
+                : 'space-y-2'
+            }
+          >
+            <div className="relative">
+              <input
+                type={showPwd ? 'text' : 'password'}
+                autoFocus
+                value={values.password}
+                onChange={(e) => update({ password: e.target.value })}
+                placeholder={ui("New password")}
+                autoComplete="new-password"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 pe-8 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => !s)}
+                className="absolute end-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+                aria-label={showPwd ? ui('Hide password') : ui('Show password')}
+              >
+                {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
             <input
               type={showPwd ? 'text' : 'password'}
-              autoFocus
-              value={values.password}
-              onChange={(e) => update({ password: e.target.value })}
-              placeholder={ui("New password")}
+              value={values.confirmPassword}
+              onChange={(e) => update({ confirmPassword: e.target.value })}
+              placeholder={ui("Confirm password")}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pe-9 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
             />
-            <button
-              type="button"
-              onClick={() => setShowPwd((s) => !s)}
-              className="absolute end-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
-              aria-label={showPwd ? ui('Hide password') : ui('Show password')}
-            >
-              {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            </button>
           </div>
-          <input
-            type={showPwd ? 'text' : 'password'}
-            value={values.confirmPassword}
-            onChange={(e) => update({ confirmPassword: e.target.value })}
-            placeholder={ui("Confirm password")}
-            autoComplete="new-password"
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
-          />
           {!pwdValidation.valid && (values.password || values.confirmPassword) && (
-            <p className="text-[11px] text-red-600 dark:text-red-400">{pwdValidation.error}</p>
+            <p className="text-[11px] text-red-600 dark:text-red-400 break-words">{pwdValidation.error}</p>
           )}
           <button
             type="button"
@@ -378,7 +410,7 @@ export function RingPopover({
             <span>{ui("More options (AES-256 permissions)")}</span>
           </button>
           {moreOpen && (
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-2.5 space-y-1.5 text-[11px] text-[var(--color-text)]">
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 p-2 grid grid-cols-1 min-[380px]:grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-[var(--color-text)]">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -397,7 +429,7 @@ export function RingPopover({
                 />
                 <span>{ui("Allow copying text & images")}</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex items-center gap-2 cursor-pointer min-[380px]:col-span-2">
                 <input
                   type="checkbox"
                   checked={values.allowModify}
@@ -440,12 +472,12 @@ export function RingPopover({
       {(toolId === 'split' || toolId === 'deletePages') && (
         <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
           {toolId === 'split' && (
-            <div className="space-y-1.5">
+            <div className={ultraCompact ? 'grid grid-cols-2 gap-1.5' : 'space-y-1.5'}>
               {(
                 [
-                  { id: 'ranges', label: ui('Extract these pages as one file') },
-                  { id: 'per-range', label: ui('One file per range') },
-                  { id: 'every-page', label: ui('Every page') },
+                  { id: 'ranges', label: ui('Extract these pages as one file'), wide: true },
+                  { id: 'per-range', label: ui('One file per range'), wide: false },
+                  { id: 'every-page', label: ui('Every page'), wide: false },
                 ] as const
               ).map((m) => (
                 <button
@@ -453,6 +485,8 @@ export function RingPopover({
                   type="button"
                   onClick={() => update({ splitMode: m.id })}
                   className={`w-full text-start rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition ${
+                    ultraCompact && m.wide ? 'col-span-2' : ''
+                  } ${
                     values.splitMode === m.id
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
                       : 'border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-primary)]/60'
@@ -582,9 +616,13 @@ export function RingPopover({
 
       {/* OCR (Automatic language detection) */}
       {toolId === 'ocr' && (
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-[11px] text-[var(--color-text-muted)]">
+        <div
+          className={`rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[11px] text-[var(--color-text-muted)] ${
+            compactLayout ? 'px-2.5 py-1.5' : 'px-3 py-2'
+          }`}
+        >
           <p className="font-semibold text-[var(--color-text)]">{ui('Automatic language detection')}</p>
-          <p className="mt-0.5 leading-relaxed">
+          <p className={`mt-0.5 ${compactLayout ? 'leading-snug' : 'leading-relaxed'}`}>
             {ui('Automatic OCR detects English, Hindi, French, Spanish, Arabic, Simplified Chinese, and Gujarati (including mixed pages), skips pages that already have selectable text, and loads language packs only when needed.')}
           </p>
         </div>
@@ -634,12 +672,13 @@ export function RingPopover({
 
       {/* Resize Image */}
       {toolId === 'imageResize' && (
-        <div className={compactLayout ? 'space-y-1.5' : 'space-y-2.5'}>
+        <div className={compactLayout ? 'space-y-1.5' : 'space-y-2'}>
           {imageMeta && (
-            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums"> {ui("Current:")} <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} {ui("px")}</strong> · {formatBytes(imageMeta.bytes)}
+            <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+              {ui("Current:")} <strong className="text-[var(--color-text)]">{imageMeta.width} × {imageMeta.height} {ui("px")}</strong> · {formatBytes(imageMeta.bytes)}
             </p>
           )}
-          <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1">
             {(
               [
                 { id: 'percent', label: '%' },
@@ -663,8 +702,8 @@ export function RingPopover({
             ))}
           </div>
 
-          {values.resizeMode === 'percent' && (
-            <div className="grid grid-cols-3 gap-1.5">
+          {values.resizeMode === 'percent' && compactLayout ? (
+            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(108px,1.4fr)] gap-1.5 items-center">
               {['25', '50', '75'].map((pct) => (
                 <button
                   key={pct}
@@ -679,44 +718,85 @@ export function RingPopover({
                   {pct}%
                 </button>
               ))}
+              <input
+                type="number"
+                autoFocus
+                min={1}
+                value={values.resizeValue}
+                onChange={(e) => update({ resizeValue: e.target.value })}
+                placeholder={ui('Percent (e.g. 50)')}
+                className="w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs text-[var(--color-text)] tabular-nums"
+              />
             </div>
-          )}
+          ) : (
+            <>
+              {values.resizeMode === 'percent' && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {['25', '50', '75'].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => update({ resizeValue: pct })}
+                      className={`rounded-md border py-1 text-[11px] font-semibold cursor-pointer ${
+                        values.resizeValue === pct
+                          ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                          : 'border-[var(--color-border)] text-[var(--color-text)]'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
+              )}
 
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              autoFocus
-              min={1}
-              value={values.resizeValue}
-              onChange={(e) => update({ resizeValue: e.target.value })}
-              placeholder={values.resizeMode === 'percent' ? ui('Percent (e.g. 50)') : ui('Pixels (e.g. 1920)')}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
-            />
-            {(values.resizeMode === 'width' || values.resizeMode === 'height') && (
-              <button
-                type="button"
-                onClick={() => update({ keepAspectRatio: !values.keepAspectRatio })}
-                title={ui("Keep aspect ratio")}
-                className={`rounded-lg border p-1.5 cursor-pointer shrink-0 ${
-                  values.keepAspectRatio
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
-                    : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
-                }`}
-              >
-                {values.keepAspectRatio ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-              </button>
-            )}
-          </div>
-
-          {!values.keepAspectRatio && (values.resizeMode === 'width' || values.resizeMode === 'height') && (
-            <input
-              type="number"
-              min={1}
-              value={values.resizeSecondaryValue}
-              onChange={(e) => update({ resizeSecondaryValue: e.target.value })}
-              placeholder={values.resizeMode === 'width' ? ui('Height (px)') : ui('Width (px)')}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
-            />
+              <div className="flex items-center gap-1.5">
+                {!values.keepAspectRatio && (values.resizeMode === 'width' || values.resizeMode === 'height') ? (
+                  <div className="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
+                    <input
+                      type="number"
+                      autoFocus
+                      min={1}
+                      value={values.resizeValue}
+                      onChange={(e) => update({ resizeValue: e.target.value })}
+                      placeholder={values.resizeMode === 'width' ? ui('Width') : ui('Height')}
+                      className="w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={values.resizeSecondaryValue}
+                      onChange={(e) => update({ resizeSecondaryValue: e.target.value })}
+                      placeholder={values.resizeMode === 'width' ? ui('Height (px)') : ui('Width (px)')}
+                      className="w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
+                    />
+                  </div>
+                ) : (
+                  <input
+                    type="number"
+                    autoFocus
+                    min={1}
+                    value={values.resizeValue}
+                    onChange={(e) => update({ resizeValue: e.target.value })}
+                    placeholder={values.resizeMode === 'percent' ? ui('Percent (e.g. 50)') : ui('Pixels (e.g. 1920)')}
+                    className="w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)] tabular-nums"
+                  />
+                )}
+                {(values.resizeMode === 'width' || values.resizeMode === 'height') && (
+                  <button
+                    type="button"
+                    onClick={() => update({ keepAspectRatio: !values.keepAspectRatio })}
+                    title={ui("Keep aspect ratio")}
+                    className={`rounded-lg border p-1.5 cursor-pointer shrink-0 ${
+                      values.keepAspectRatio
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary-dark)] dark:text-[var(--color-primary)]'
+                        : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    {values.keepAspectRatio ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
+            </>
           )}
 
           <label className="flex items-center gap-2 text-[11px] text-[var(--color-text)] cursor-pointer">
@@ -730,7 +810,11 @@ export function RingPopover({
           </label>
 
           {resizePreview && imageMeta && (
-            <div className="rounded-lg bg-[var(--color-surface-muted)] px-2.5 py-2 text-[11px] space-y-1">
+            <div
+              className={`rounded-lg bg-[var(--color-surface-muted)] px-2.5 text-[11px] space-y-0.5 ${
+                compactLayout ? 'py-1.5' : 'py-2'
+              }`}
+            >
               {resizePreview.valid ? (
                 <>
                   <p className="font-semibold text-[var(--color-text)] tabular-nums">
@@ -758,94 +842,98 @@ export function RingPopover({
         </div>
       )}
 
-      {/* Merge List with pointer drag reorder */}
-      {toolId === 'merge' && (
-        <div className="space-y-2">
-          <div
-            ref={mergeListRef}
-            className={
-              values.mergePaths.length > (compactLayout ? 6 : 8)
-                ? 'max-h-[240px] overflow-y-auto space-y-1 pe-0.5'
-                : 'space-y-1 pe-0.5'
-            }
-          >
-            {values.mergePaths.map((p, idx) => {
-              const showDropBefore = dragIdx !== null && dropTargetIdx === idx && dragIdx > idx;
-              const showDropAfter = dragIdx !== null && dropTargetIdx === idx && dragIdx < idx;
-              return (
-                <div key={`${p}_${idx}`} data-merge-row className="relative py-0.5">
-                  {showDropBefore && (
+      {/* Merge List with pointer drag reorder (capped with +N more so no scrollbar is needed) */}
+      {toolId === 'merge' && (() => {
+        const { visible: visibleMergePaths, hiddenCount: hiddenMergeCount } = partitionMergePaths(
+          values.mergePaths,
+          layoutMetrics.maxMergeRows,
+        );
+        return (
+          <div className={compactLayout ? 'space-y-1.5' : 'space-y-2'}>
+            <div ref={mergeListRef} className="space-y-1">
+              {visibleMergePaths.map((p, idx) => {
+                const showDropBefore = dragIdx !== null && dropTargetIdx === idx && dragIdx > idx;
+                const showDropAfter = dragIdx !== null && dropTargetIdx === idx && dragIdx < idx;
+                return (
+                  <div key={`${p}_${idx}`} data-merge-row className="relative py-0.5">
+                    {showDropBefore && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-1 -top-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
+                      />
+                    )}
                     <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1 -top-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
-                    />
-                  )}
-                  <div
-                    className={`flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] bg-[var(--color-surface)] ${
-                      dragIdx === idx
-                        ? 'border-[var(--color-primary)] opacity-60'
-                        : 'border-[var(--color-border)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <button
-                        type="button"
-                        onPointerDown={(e) => handleMergeHandlePointerDown(e, idx)}
-                        onPointerMove={handleMergeHandlePointerMove}
-                        onPointerUp={finishMergePointerDrag}
-                        onPointerCancel={finishMergePointerDrag}
-                        onLostPointerCapture={() => {
-                          dragPointerIdRef.current = null;
-                          setDragIdx(null);
-                          setDropTargetIdx(null);
-                        }}
-                        aria-label={ui('Drag to reorder')}
-                        className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] shrink-0 cursor-grab active:cursor-grabbing touch-none"
-                      >
-                        <GripVertical className="w-3 h-3" />
-                      </button>
-                      <span className="truncate text-[var(--color-text)]">{idx + 1}. {fileNameOf(p)}</span>
+                      className={`flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] bg-[var(--color-surface)] ${
+                        dragIdx === idx
+                          ? 'border-[var(--color-primary)] opacity-60'
+                          : 'border-[var(--color-border)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <button
+                          type="button"
+                          onPointerDown={(e) => handleMergeHandlePointerDown(e, idx)}
+                          onPointerMove={handleMergeHandlePointerMove}
+                          onPointerUp={finishMergePointerDrag}
+                          onPointerCancel={finishMergePointerDrag}
+                          onLostPointerCapture={() => {
+                            dragPointerIdRef.current = null;
+                            setDragIdx(null);
+                            setDropTargetIdx(null);
+                          }}
+                          aria-label={ui('Drag to reorder')}
+                          className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] shrink-0 cursor-grab active:cursor-grabbing touch-none"
+                        >
+                          <GripVertical className="w-3 h-3" />
+                        </button>
+                        <span className="truncate text-[var(--color-text)]">{idx + 1}. {fileNameOf(p)}</span>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveMergeItem(idx, idx - 1)}
+                          className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                          aria-label={ui("Move up")}
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === values.mergePaths.length - 1}
+                          onClick={() => moveMergeItem(idx, idx + 1)}
+                          className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
+                          aria-label={ui("Move down")}
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => moveMergeItem(idx, idx - 1)}
-                    className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
-                    aria-label={ui("Move up")}
-                  >
-                    <ArrowUp className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={idx === values.mergePaths.length - 1}
-                    onClick={() => moveMergeItem(idx, idx + 1)}
-                    className="p-0.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30 cursor-pointer"
-                    aria-label={ui("Move down")}
-                  >
-                    <ArrowDown className="w-3 h-3" />
-                  </button>
-                    </div>
+                    {showDropAfter && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
+                      />
+                    )}
                   </div>
-                  {showDropAfter && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-[var(--color-primary)]"
-                    />
-                  )}
+                );
+              })}
+              {hiddenMergeCount > 0 && (
+                <div className="rounded-md border border-dashed border-[var(--color-border)] bg-[var(--color-surface-muted)]/60 px-2.5 py-1 text-center text-[11px] font-medium text-[var(--color-text-muted)] tabular-nums">
+                  {ui('+{count} more').replace('{count}', String(hiddenMergeCount))}
                 </div>
-              );
-            })}
+              )}
+            </div>
+            <input
+              type="text"
+              value={values.mergeOutputName}
+              onChange={(e) => update({ mergeOutputName: e.target.value })}
+              placeholder={ui("Output filename (e.g. combined_merged.pdf)")}
+              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+            />
           </div>
-          <input
-            type="text"
-            value={values.mergeOutputName}
-            onChange={(e) => update({ mergeOutputName: e.target.value })}
-            placeholder={ui("Output filename (e.g. combined_merged.pdf)")}
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
-          />
-        </div>
-      )}
+        );
+      })()}
 
       {mergeNeedsMoreFiles && (
         <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">

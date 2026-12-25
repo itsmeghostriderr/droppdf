@@ -15,9 +15,10 @@ import {
   RESULT_AUTO_HIDE_MS,
 } from '../config/desktopRingMachine';
 import { getRingPopoverSchema } from '../config/ringTools';
+import { isStoreMsixBuild } from '../config/storeBuild';
 import { getPdfEngine } from '../engine';
 import { isTauriRuntime } from '../engine/native';
-import type { EngineFileInput, EngineResult } from '../engine/types';
+import type { EngineFileInput, EngineResult, OfficeConversionEngine } from '../engine/types';
 import { getPlatform } from '../platform';
 import { getLanguageMeta, getTranslations } from '../i18n/translations';
 import { getUiText } from '../i18n/uiText';
@@ -53,6 +54,8 @@ interface ToastState {
   savedPath: string;
   fileName: string;
   summary: string;
+  conversionEngine?: OfficeConversionEngine;
+  usedBasicFallback?: boolean;
 }
 
 const DEFAULT_OVERLAY_SIZE = 460;
@@ -74,6 +77,8 @@ const OUTPUT_SUFFIX: Partial<Record<RingToolKey, string>> = {
   watermark: '_watermarked',
   pageNumbers: '_numbered',
   flatten: '_flattened',
+  powerpointToPdf: '_pdf',
+  excelToPdf: '_pdf',
   officeToPdf: '_pdf',
   imageCompress: '_compressed',
   imageResize: '',
@@ -585,6 +590,8 @@ export function DesktopRingOverlay() {
         let savedPath = '';
         let savedDisplayName = '';
         let summary = '';
+        let conversionEngine: OfficeConversionEngine | undefined;
+        let usedBasicFallback: boolean | undefined;
 
         // Handle batch resize / convert / compress for several images
         if (toolId === 'imageResize' && inputs.length >= 1) {
@@ -791,6 +798,8 @@ export function DesktopRingOverlay() {
               res = await engine.pdfToExcel(inputs[0], { separateSheetsPerPage: true });
               break;
             case 'officeToPdf':
+            case 'powerpointToPdf':
+            case 'excelToPdf':
               res = await engine.officeToPdf(inputs[0], { pageSize: 'a4' });
               break;
             case 'imageCompress':
@@ -830,6 +839,8 @@ export function DesktopRingOverlay() {
           );
           savedDisplayName = savedPath.split(/[\\/]/).pop() || outFile.name;
           summary = res.summary;
+          conversionEngine = res.conversionEngine;
+          usedBasicFallback = res.usedBasicFallback;
         }
 
         // Clear password fields immediately after use
@@ -863,6 +874,8 @@ export function DesktopRingOverlay() {
           savedPath,
           fileName: savedDisplayName,
           summary,
+          conversionEngine,
+          usedBasicFallback,
         });
       } catch (err) {
         const msg = formatFriendlyRingError(err);
@@ -1135,26 +1148,74 @@ export function DesktopRingOverlay() {
       getRingPopoverSchema(popoverToolId)?.title ||
       popoverToolId
     : '';
+  const popoverTitleRef = useRef(popoverTitle);
+  popoverTitleRef.current = popoverTitle;
+
+  const handleNativeDragStart = useCallback(() => {
+    void platform.startOverlayDrag?.();
+  }, [platform]);
+
+  const handleNativeResize = useCallback(
+    (width: number, height: number) => {
+      void platform.setOverlayPopupSize?.(width, height, popoverTitleRef.current);
+    },
+    [platform],
+  );
+
   const showErrorCard = Boolean(errorMsg) && !popoverToolId && !toast && !running;
   const errorCardRef = useRef<HTMLDivElement>(null);
   const toastCardRef = useRef<HTMLDivElement>(null);
+  const lastCardSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
 
   useEffect(() => {
     const el = showErrorCard ? errorCardRef.current : toast ? toastCardRef.current : null;
     if (!el || !platform.setOverlayPopupSize) return;
+    lastCardSizeRef.current = { w: 0, h: 0 };
     const cardTitle = showErrorCard ? ui('Could not finish operation') : toast?.fileName || '';
+    let rafId = 0;
+    let settleTimer: number | null = null;
+    let cancelled = false;
+
     const report = () => {
+      if (cancelled) return;
       const rect = el.getBoundingClientRect();
-      const w = Math.max(300, Math.min(400, Math.ceil(Math.max(el.offsetWidth, rect.width, 340))));
-      const h = Math.ceil(Math.max(el.scrollHeight, rect.height) + 2);
-      void platform.setOverlayPopupSize?.(w, h, cardTitle);
+      const w = Math.max(300, Math.min(400, Math.ceil(Math.max(el.offsetWidth, rect.width, 380))));
+      const h = Math.ceil(Math.max(el.scrollHeight, rect.height) + 6);
+      const prev = lastCardSizeRef.current;
+      if (Math.abs(w - prev.w) >= 1 || Math.abs(h - prev.h) >= 1) {
+        lastCardSizeRef.current = { w, h };
+        void platform.setOverlayPopupSize?.(w, h, cardTitle);
+      }
     };
-    const raf = requestAnimationFrame(report);
-    const ro = new ResizeObserver(report);
+
+    const schedule = () => {
+      if (cancelled) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(report);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(report, 60);
+    };
+
+    report();
+    schedule();
+    const ro = new ResizeObserver(schedule);
     ro.observe(el);
+    const mo = new MutationObserver(schedule);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    window.addEventListener('resize', schedule);
+    const fonts = document.fonts;
+    if (fonts) {
+      void fonts.ready.then(schedule);
+      fonts.addEventListener?.('loadingdone', schedule);
+    }
     return () => {
-      cancelAnimationFrame(raf);
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
       ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener('resize', schedule);
+      fonts?.removeEventListener?.('loadingdone', schedule);
     };
   }, [showErrorCard, toast, errorMsg, platform]);
 
@@ -1188,10 +1249,10 @@ export function DesktopRingOverlay() {
       )}
 
       {showErrorCard && (
-        <div className="fixed inset-0 flex items-center justify-center">
+        <div className="fixed inset-x-0 top-0 flex justify-start">
           <div
             ref={errorCardRef}
-            className="win-card w-full p-4 space-y-3 shadow-none border border-[var(--color-border)]"
+            className="win-card w-[380px] max-w-full overflow-x-hidden p-4 space-y-3 shadow-none border border-[var(--color-border)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
@@ -1253,17 +1314,13 @@ export function DesktopRingOverlay() {
             lastActivityMsRef.current = Date.now();
             platform.recordPopoverActivity?.();
           }}
-          onNativeDragStart={() => {
-            void platform.startOverlayDrag?.();
-          }}
-          onNativeResize={(width, height) => {
-            void platform.setOverlayPopupSize?.(width, height, popoverTitle);
-          }}
+          onNativeDragStart={handleNativeDragStart}
+          onNativeResize={handleNativeResize}
         />
       )}
 
       {toast && (
-        <div className="fixed inset-0 flex items-center justify-center">
+        <div className="fixed inset-x-0 top-0 flex justify-start">
           <div
             ref={toastCardRef}
             onMouseEnter={() => {
@@ -1275,7 +1332,7 @@ export function DesktopRingOverlay() {
               resultShownAtMsRef.current = Date.now();
               platform.setOverlayState?.('result', false);
             }}
-            className="win-card w-full p-4 space-y-3 shadow-none border border-[var(--color-border)]"
+            className="win-card w-[380px] max-w-full overflow-x-hidden p-4 space-y-3 shadow-none border border-[var(--color-border)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 min-w-0">
@@ -1287,6 +1344,24 @@ export function DesktopRingOverlay() {
                   <p className="text-[11px] text-[var(--color-text-muted)] break-words">
                     {toast.summary}
                   </p>
+                  {toast.conversionEngine && (
+                    <p className="text-[11px] font-medium text-[var(--color-text)] mt-1">
+                      {toast.conversionEngine === 'microsoft-office'
+                        ? ui('Engine: Microsoft Office')
+                        : toast.conversionEngine === 'libreoffice'
+                          ? ui('Engine: LibreOffice')
+                          : ui('Engine: Basic built-in engine')}
+                    </p>
+                  )}
+                  {toast.usedBasicFallback && (
+                    <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5 break-words">
+                      {ui(
+                        isStoreMsixBuild()
+                          ? 'Converted with the built-in engine. Complex layouts may look different from the original.'
+                          : 'Converted with the basic engine. Install Microsoft Office or LibreOffice for better layout results.',
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
               <button

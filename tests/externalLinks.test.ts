@@ -18,6 +18,11 @@ test('isAllowedExternalUrl allows approved destinations and rejects unsafe URLs'
   assert.equal(isAllowedExternalUrl(CREATOR_URL), true);
   assert.equal(isAllowedExternalUrl(BMAC_URL), true);
   assert.equal(isAllowedExternalUrl(buildContactMailto()), true);
+  assert.equal(isAllowedExternalUrl('mailto:droppdf.support@gmail.com'), true);
+  assert.equal(isAllowedExternalUrl('https://www.instagram.com/droppdf'), true);
+  assert.equal(isAllowedExternalUrl('https://www.facebook.com/profile.php?id=61597748262223'), true);
+  assert.equal(isAllowedExternalUrl('https://x.com/droppdf/'), true);
+  assert.equal(isAllowedExternalUrl('https://www.threads.com/@droppdf'), true);
   assert.equal(isAllowedExternalUrl('https://github.com/itsmeghostriderr/droppdf/releases'), true);
 
   assert.equal(isAllowedExternalUrl('javascript:alert(1)'), false);
@@ -190,6 +195,10 @@ test('PWA manifest scope, desktop opener capabilities, and installed Encode guar
     'https://github.com/*',
     'https://objects.githubusercontent.com/*',
     'https://release-assets.githubusercontent.com/*',
+    'https://www.instagram.com/*',
+    'https://www.facebook.com/*',
+    'https://x.com/*',
+    'https://www.threads.com/*',
     'mailto:*',
   ]) {
     assert.ok(capabilities.includes(expectedAllow), `Missing ${expectedAllow} in opener:allow-open-url`);
@@ -202,6 +211,14 @@ test('PWA manifest scope, desktop opener capabilities, and installed Encode guar
   assert.ok(libRs.includes('tauri_plugin_opener::init()'));
   assert.ok(libRs.includes('platform_open_external_url'));
   assert.ok(libRs.includes(siteHost));
+  for (const socialHost of [
+    'www.instagram.com',
+    'www.facebook.com',
+    'x.com',
+    'www.threads.com',
+  ]) {
+    assert.ok(libRs.includes(socialHost), `Missing ${socialHost} in Rust is_allowed_external_host`);
+  }
 
   const regSwPath = path.resolve('dist/registerSW.js');
   const manifestPath = path.resolve('dist/manifest.webmanifest');

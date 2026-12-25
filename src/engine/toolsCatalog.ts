@@ -107,6 +107,30 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
     ringOrder: 1,
   },
   {
+    id: 'powerpointToPdf',
+    category: 'convert-to-pdf',
+    name: 'PowerPoint to PDF',
+    shortName: 'PPT to PDF',
+    description: 'Convert PowerPoint (.pptx/.ppt) slides into clean PDF pages locally.',
+    accepts:
+      '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint',
+    acceptKinds: ['office'],
+    allowMultiple: true,
+    ringOrder: 2,
+  },
+  {
+    id: 'excelToPdf',
+    category: 'convert-to-pdf',
+    name: 'Excel to PDF',
+    shortName: 'Excel to PDF',
+    description: 'Convert Excel (.xlsx/.xls/.csv) workbooks into formatted PDF pages locally.',
+    accepts:
+      '.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv',
+    acceptKinds: ['office'],
+    allowMultiple: true,
+    ringOrder: 3,
+  },
+  {
     id: 'officeToPdf',
     category: 'convert-to-pdf',
     name: 'Office to PDF',
@@ -116,7 +140,7 @@ export const TOOLS_CATALOG: ToolDefinition[] = [
       '.docx,.xlsx,.xls,.pptx,.csv,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
     acceptKinds: ['office'],
     allowMultiple: true,
-    ringOrder: 1,
+    ringOrder: 4,
   },
   {
     id: 'pdfToImages',

@@ -1,4 +1,3 @@
-import QRCode from 'qrcode';
 import { SITE_NAME } from './site';
 
 export { SITE_NAME };
@@ -131,6 +130,82 @@ export function buildContactMailto(
   return `mailto:${cleanEmail}?subject=${encodeURIComponent(cleanSubject)}`;
 }
 
+export type SocialPlatformId = 'instagram' | 'facebook' | 'x' | 'threads';
+
+export interface SocialLinkItem {
+  id: SocialPlatformId;
+  name: string;
+  labelKey: string;
+  url: string;
+}
+
+export const SOCIAL_LINKS: readonly SocialLinkItem[] = [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    labelKey: 'Follow DropPDF on Instagram',
+    url: 'https://www.instagram.com/droppdf',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    labelKey: 'Follow DropPDF on Facebook',
+    url: 'https://www.facebook.com/profile.php?id=61597748262223',
+  },
+  {
+    id: 'x',
+    name: 'X (Twitter)',
+    labelKey: 'Follow DropPDF on X (Twitter)',
+    url: 'https://x.com/droppdf/',
+  },
+  {
+    id: 'threads',
+    name: 'Threads',
+    labelKey: 'Follow DropPDF on Threads',
+    url: 'https://www.threads.com/@droppdf',
+  },
+] as const;
+
+const SOCIAL_ALLOWED_HOSTS: Record<SocialPlatformId, readonly string[]> = {
+  instagram: ['instagram.com', 'www.instagram.com'],
+  facebook: ['facebook.com', 'www.facebook.com', 'fb.com', 'www.fb.com'],
+  x: ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'],
+  threads: ['threads.com', 'www.threads.com', 'threads.net', 'www.threads.net'],
+};
+
+export function isSocialUrlConfigured(
+  url: string,
+  platformId?: SocialPlatformId,
+): boolean {
+  const clean = url.trim();
+  if (!clean) return false;
+  if (PLACEHOLDER_TOKEN.test(clean) || /\bplaceholder\b/i.test(clean)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host.includes('.')) return false;
+    if (parsed.pathname.length <= 1 && parsed.search.length <= 1) {
+      return false;
+    }
+    if (platformId) {
+      return SOCIAL_ALLOWED_HOSTS[platformId].includes(host);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getConfiguredSocialLinks(
+  links: readonly SocialLinkItem[] = SOCIAL_LINKS,
+): SocialLinkItem[] {
+  return links.filter((item) => isSocialUrlConfigured(item.url, item.id));
+}
+
 export function isConfigured(
   method: 'bmac' | 'upi' | 'email',
   overrides?: Partial<SupportConfigValues>,
@@ -176,6 +251,7 @@ export async function generateUpiQrSvg(
   if (!upiUri || !upiUri.startsWith('upi://')) {
     throw new Error('Invalid UPI URI');
   }
+  const { default: QRCode } = await import('qrcode');
   return QRCode.toString(upiUri, {
     type: 'svg',
     margin: 1,
@@ -193,6 +269,7 @@ export async function generateUpiQrDataUrl(
   if (!upiUri || !upiUri.startsWith('upi://')) {
     throw new Error('Invalid UPI URI');
   }
+  const { default: QRCode } = await import('qrcode');
   return QRCode.toDataURL(upiUri, {
     margin: 1,
     width: 192,

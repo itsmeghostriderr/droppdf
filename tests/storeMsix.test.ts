@@ -106,3 +106,16 @@ test('msix.yml workflow is manual-only (workflow_dispatch) and builds on windows
   assert.ok(yml.includes("VITE_STORE_MSIX: '1'"));
   assert.ok(yml.includes('actions/upload-artifact@v4'));
 });
+
+test('App descriptions and offline fallback reflect 24 tools instead of 22', () => {
+  const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const metadataJson = fs.readFileSync(path.resolve('metadata.json'), 'utf8');
+  const offlineHtml = fs.readFileSync(path.resolve('public/offline.html'), 'utf8');
+
+  assert.ok(indexHtml.includes('24 offline PDF and image tools'));
+  assert.ok(!indexHtml.includes('22 offline PDF and image tools'));
+  assert.ok(metadataJson.includes('24 client-side tools'));
+  assert.ok(!metadataJson.includes('22 client-side tools'));
+  assert.ok(offlineHtml.includes('The 24 core PDF and image tools'));
+  assert.ok(!offlineHtml.includes('The 22 core PDF and image tools'));
+});

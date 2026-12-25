@@ -1121,6 +1121,8 @@ const LIMIT_NOTE_TOOL_IDS = [
   'imagesToPdf',
   'imageUtilities',
   'removeBackground',
+  'powerpointToPdf',
+  'excelToPdf',
   'officeToPdf',
 ] as const satisfies readonly ToolId[];
 type LimitNoteToolId = (typeof LIMIT_NOTE_TOOL_IDS)[number];
@@ -1137,6 +1139,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: 'Total size/count across all images, plus 25 MP per-image check.',
     imageUtilities: 'Checked per image by resolution (megapixels).',
     removeBackground: 'Preserves full original resolution by upscaling the mask; large images use more RAM.',
+    powerpointToPdf: 'Desktop uses local Microsoft Office or LibreOffice when installed; browser uses built-in engine.',
+    excelToPdf: 'Desktop uses local Microsoft Office or LibreOffice when installed; browser uses SheetJS + built-in engine.',
     officeToPdf: 'Uses local docx-preview, SheetJS styled parsing, and bundled Noto/Liberation fonts.',
   },
   hi: {
@@ -1150,6 +1154,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: 'सभी छवियों का कुल आकार/संख्या और प्रति छवि 25 MP की जाँच।',
     imageUtilities: 'हर छवि का रिज़ॉल्यूशन (मेगापिक्सेल) जाँचा जाता है।',
     removeBackground: 'मास्क को बड़ा करके मूल पूर्ण रिज़ॉल्यूशन बनाए रखता है; बड़ी छवियों में अधिक RAM लगती है।',
+    powerpointToPdf: 'डेस्कटॉप ऐप इंस्टॉल होने पर लोकल Microsoft Office या LibreOffice इस्तेमाल करता है; ब्राउज़र बेसिक इंजन इस्तेमाल करता है।',
+    excelToPdf: 'डेस्कटॉप ऐप इंस्टॉल होने पर लोकल Microsoft Office या LibreOffice इस्तेमाल करता है; ब्राउज़र SheetJS + बेसिक इंजन इस्तेमाल करता है।',
     officeToPdf: 'स्थानीय docx-preview, SheetJS स्टाइल्ड पार्सिंग और बंडल किए गए Noto/Liberation फ़ॉन्ट इस्तेमाल करता है।',
   },
   zh: {
@@ -1163,6 +1169,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: '检查所有图像的总大小/数量，并检查每张图像是否超过 25 MP。',
     imageUtilities: '按每张图像的分辨率（百万像素）进行检查。',
     removeBackground: '通过放大蒙版保留原始完整分辨率；大图像会占用更多 RAM。',
+    powerpointToPdf: '桌面应用在已安装时调用本地 Microsoft Office 或 LibreOffice；浏览器使用内置引擎。',
+    excelToPdf: '桌面应用在已安装时调用本地 Microsoft Office 或 LibreOffice；浏览器使用 SheetJS 与内置引擎。',
     officeToPdf: '使用本地 docx-preview、SheetJS 样式解析以及内置的 Noto/Liberation 字体。',
   },
   es: {
@@ -1176,6 +1184,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: 'Comprueba el tamaño y la cantidad total de imágenes, además de 25 MP por imagen.',
     imageUtilities: 'Comprueba la resolución (megapíxeles) de cada imagen.',
     removeBackground: 'Conserva la resolución original completa ampliando la máscara; las imágenes grandes usan más RAM.',
+    powerpointToPdf: 'La app de escritorio usa Microsoft Office o LibreOffice local si están instalados; el navegador usa el motor básico.',
+    excelToPdf: 'La app de escritorio usa Microsoft Office o LibreOffice local si están instalados; el navegador usa SheetJS y motor básico.',
     officeToPdf: 'Usa docx-preview local, análisis de estilos con SheetJS y fuentes Noto/Liberation incluidas.',
   },
   fr: {
@@ -1189,6 +1199,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: 'Vérifie la taille et le nombre total d’images, ainsi que 25 MP par image.',
     imageUtilities: 'Vérification de la résolution (mégapixels) de chaque image.',
     removeBackground: 'Conserve la résolution d’origine complète en agrandissant le masque ; les grandes images utilisent plus de RAM.',
+    powerpointToPdf: 'L’app bureau utilise Microsoft Office ou LibreOffice local s’ils sont installés ; le navigateur utilise le moteur de base.',
+    excelToPdf: 'L’app bureau utilise Microsoft Office ou LibreOffice local s’ils sont installés ; le navigateur utilise SheetJS et le moteur de base.',
     officeToPdf: 'Utilise docx-preview local, l’analyse de styles SheetJS et les polices Noto/Liberation intégrées.',
   },
   ar: {
@@ -1202,6 +1214,8 @@ const LIMIT_NOTES: Record<UiLanguage, Record<LimitNoteToolId, string>> = {
     imagesToPdf: 'يفحص الحجم/العدد الإجمالي للصور، إضافةً إلى فحص 25 MP لكل صورة.',
     imageUtilities: 'يُفحص كل ملف صورة حسب الدقة (ميغابكسل).',
     removeBackground: 'يحافظ على الدقة الأصلية الكاملة بتكبير القناع؛ وتستهلك الصور الكبيرة مزيداً من RAM.',
+    powerpointToPdf: 'يستخدم تطبيق سطح المكتب Microsoft Office أو LibreOffice محلياً عند توفرهما؛ ويستخدم المتصفح المحرك الأساسي.',
+    excelToPdf: 'يستخدم تطبيق سطح المكتب Microsoft Office أو LibreOffice محلياً عند توفرهما؛ ويستخدم المتصفح SheetJS والمحرك الأساسي.',
     officeToPdf: 'يستخدم docx-preview محلياً وتحليل الأنماط في SheetJS وخطوط Noto/Liberation المضمّنة.',
   },
 };

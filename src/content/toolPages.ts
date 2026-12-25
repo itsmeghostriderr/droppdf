@@ -291,6 +291,64 @@ export const TOOL_PAGE_CONTENT: Record<ToolId, ToolPageContent> = {
       },
     ],
   },
+  powerpointToPdf: {
+    subtitle: 'Convert PowerPoint (.pptx and .ppt) slide decks into PDF locally—using Microsoft Office or LibreOffice on desktop when installed, or the built-in JS engine.',
+    howTo: [
+      'Drop a PowerPoint presentation (.pptx or .ppt) into the workspace above.',
+      'Choose Page Size (A4 or US Letter), Render DPI (150/200), and Output Mode (Selectable Text or Exact Look).',
+      'Click Process Files to export locally on your device without uploading slides.',
+      'Preview the generated PDF slides, check the engine badge or Fidelity Report, and download.',
+    ],
+    tips: [
+      'On Windows or Linux desktop, DropPDF automatically uses local Microsoft Office or LibreOffice when installed for crisp slide layout fidelity.',
+      'In browser mode or when neither suite is installed, the built-in JS engine converts .pptx decks offline with bundled Noto and Liberation fonts.',
+      'Never run macros or external links during conversion—local files stay unmodified on your device.',
+    ],
+    limitsNote: 'Best up to 20 MB per presentation in the browser; desktop app with Microsoft Office or LibreOffice supports heavier slide decks reliably.',
+    faq: [
+      {
+        q: 'Which PowerPoint formats are supported?',
+        a: 'PowerPoint (.pptx) works in both the web app and desktop app. Legacy binary .ppt files require Microsoft Office or LibreOffice installed locally on the desktop app.',
+      },
+      {
+        q: 'Does it use my installed Microsoft Office or LibreOffice?',
+        a: 'Yes, on the Windows and Linux desktop app, DropPDF detects local Microsoft Office (Windows) or LibreOffice and exports safely in the background with macros disabled.',
+      },
+      {
+        q: 'What happens if neither Microsoft Office nor LibreOffice is installed?',
+        a: 'DropPDF automatically falls back to its built-in offline engine and notes that you can install Microsoft Office or LibreOffice for better layout results.',
+      },
+    ],
+  },
+  excelToPdf: {
+    subtitle: 'Convert Excel workbooks (.xlsx, .xls, .csv) into clean PDF pages locally—using Microsoft Office or LibreOffice on desktop or the built-in engine.',
+    howTo: [
+      'Drop an Excel (.xlsx, .xls) or CSV (.csv) spreadsheet into the workspace above.',
+      'Pick sheets to export, toggle Fit to one page wide, gridlines, repeating headers, and Page Size or Orientation.',
+      'Click Process Files to export locally on your device without uploading workbook data.',
+      'Check the rendered PDF preview, engine notice or Fidelity Report, and save your PDF.',
+    ],
+    tips: [
+      'Turn on Fit sheet to one page wide and Landscape orientation for wide financial or attendance tables.',
+      'On Windows or Linux desktop, installed Microsoft Office or LibreOffice preserves print areas, charts, and conditional formatting automatically.',
+      'In the browser or fallback mode, DropPDF converts sheets offline using SheetJS styling and bundled Noto/Liberation fonts.',
+    ],
+    limitsNote: 'Best up to 20 MB per workbook in the browser; use Fit sheet to one page wide to prevent awkward column breaks.',
+    faq: [
+      {
+        q: 'Which Excel and spreadsheet formats work?',
+        a: 'DropPDF accepts .xlsx, .xls, and .csv spreadsheets directly on your device without uploading financial or personal tables.',
+      },
+      {
+        q: 'Can desktop Excel or LibreOffice be used locally?',
+        a: 'Yes. On the non-Store Windows and Linux desktop app, DropPDF exports in the background with local Microsoft Office or LibreOffice while keeping macros and external links off.',
+      },
+      {
+        q: 'What if I am using the web app or have no Office installed?',
+        a: 'The built-in local engine handles conversion directly in memory, and shows a note recommending the desktop app with Microsoft Office or LibreOffice for best layout fidelity.',
+      },
+    ],
+  },
   officeToPdf: {
     subtitle: 'Turn Word (.docx), Excel (.xlsx/.xls/.csv), and text (.txt/.md) files into PDFs locally.',
     howTo: [
@@ -804,6 +862,18 @@ const TOOL_PAGE_BODY_TRANSLATIONS: Record<
       'संयुक्त फ़ाइल आकार और इमेज संख्या (100 MB या 50 इमेज पर चेतावनी) जाँची जाती है; हर फ़ोटो पर 25 MP जाँच भी होती है।',
       [{ q: 'कौन-से इमेज फ़ॉर्मेट स्वीकार किए जाते हैं?', a: 'JPG/JPEG, PNG और WebP स्वीकार हैं; एक PDF में मिश्रित फ़ॉर्मेट भी जोड़ सकते हैं।' }, { q: 'क्या फ़ोटो मेरे तय किए क्रम में रहेंगी?', a: 'हाँ। प्रोसेसिंग से पहले दिखाए क्रम में हर इमेज एक PDF पेज बनेगी।' }, { q: 'PDF बनाने के लिए क्या फ़ोटो कहीं अपलोड होती हैं?', a: 'नहीं। हर इमेज सीधे आपके ब्राउज़र में PDF में जोड़ी जाती है।' }],
     ),
+    powerpointToPdf: localizedBody(
+      ['ऊपर वर्कस्पेस में PowerPoint (.pptx या .ppt) प्रस्तुति जोड़ें।', 'पेज आकार (A4 या US Letter), रेंडर DPI (150/200) और आउटपुट मोड चुनें।', `बिना स्लाइड अपलोड किए डिवाइस पर बदलने के लिए ${PROCESS_LABEL.hi} चुनें।`, 'तैयार PDF स्लाइड देखें, प्रयुक्त इंजन या फ़िडेलिटी रिपोर्ट जांचें और डाउनलोड करें।'],
+      ['Windows या Linux डेस्कटॉप पर इंस्टॉल होने पर Microsoft Office या LibreOffice स्वतः उच्च-निष्ठा लेआउट देता है।', 'ब्राउज़र या फ़ॉलबैक मोड में अंतर्निर्मित इंजन बंडल Noto और Liberation फ़ॉन्ट से .pptx बदलता है।', 'रूपांतरण के दौरान मैक्रो व बाहरी लिंक बंद रहते हैं और मूल फ़ाइल कभी नहीं बदलती।'],
+      'ब्राउज़र में प्रति प्रेज़ेंटेशन 20 MB तक बेहतर है; Microsoft Office या LibreOffice वाले डेस्कटॉप ऐप पर भारी डेक भी आसानी से चलते हैं।',
+      [{ q: 'कौन-से PowerPoint फ़ॉर्मेट काम करते हैं?', a: 'वेब और डेस्कटॉप दोनों में .pptx चलता है; पुरानी .ppt फ़ाइलों के लिए डेस्कटॉप पर स्थानीय Microsoft Office या LibreOffice आवश्यक है।' }, { q: 'क्या यह इंस्टॉल किए Microsoft Office या LibreOffice को उपयोग करता है?', a: 'हाँ, Windows और Linux डेस्कटॉप ऐप मैक्रो बंद रखकर बैकग्राउंड में स्थानीय Microsoft Office या LibreOffice से PDF बनाता है।' }, { q: 'यदि दोनों में से कोई इंस्टॉल न हो तो क्या होगा?', a: 'DropPDF स्वतः अंतर्निर्मित बेसिक इंजन से कन्वर्ट करता है और बेहतर लेआउट के लिए Microsoft Office या LibreOffice इंस्टॉल करने का सुझाव दिखाता है।' }],
+    ),
+    excelToPdf: localizedBody(
+      ['ऊपर वर्कस्पेस में Excel (.xlsx, .xls) या CSV (.csv) फ़ाइल जोड़ें।', 'शीट चुनें और एक पेज चौड़ाई में फ़िट, ग्रिडलाइन, दोहराए हेडर तथा दिशा चुनें।', `डेटा अपलोड किए बिना स्थानीय रूप से निर्यात करने के लिए ${PROCESS_LABEL.hi} चुनें।`, 'रेंडर की गई PDF जांचें, इंजन सूचना या फ़िडेलिटी रिपोर्ट देखें और PDF सेव करें।'],
+      ['चौड़ी वित्तीय या उपस्थिति तालिकाओं के लिए Fit to one page wide और Landscape चुनें।', 'Windows और Linux डेस्कटॉप पर स्थानीय Microsoft Office या LibreOffice प्रिंट क्षेत्र व चार्ट सुरक्षित रखते हैं।', 'ब्राउज़र या बेसिक मोड में SheetJS और बंडल Noto/Liberation फ़ॉन्ट से ऑफ़लाइन निर्यात होता है।'],
+      'ब्राउज़र में प्रति कार्यपुस्तिका 20 MB तक बेहतर है; कॉलम कटने से रोकने हेतु Fit to one page wide आज़माएं।',
+      [{ q: 'कौन-से Excel और स्प्रेडशीट फ़ॉर्मेट समर्थित हैं?', a: 'DropPDF डिवाइस पर सीधे .xlsx, .xls और .csv फ़ाइलें बिना अपलोड किए बदलता है।' }, { q: 'क्या डेस्कटॉप पर स्थानीय Excel या LibreOffice चल सकता है?', a: 'हाँ, मानक Windows और Linux डेस्कटॉप ऐप मैक्रो व बाहरी लिंक बंद रखकर स्थानीय Microsoft Office या LibreOffice उपयोग करता है।' }, { q: 'वेब ऐप या बिना Office वाले सिस्टम में क्या होता है?', a: 'अंतर्निर्मित स्थानीय इंजन सीधे मेमोरी में कन्वर्ट करता है और बेहतर लेआउट के लिए डेस्कटॉप ऐप की सलाह देता है।' }],
+    ),
     officeToPdf: localizedBody(
       ['ऊपर Word, Excel, CSV, TXT या Markdown फ़ाइल जोड़ें।', 'Selectable Text या Exact Look (Image) मोड और A4 या US Letter आकार चुनें।', 'Excel में शीट चुनें और Fit to one page wide, gridlines या repeating headers सेट करें।', 'कन्वर्ज़न चलाएं और PDF डाउनलोड करने से पहले Fidelity Report देखें।'],
       ['गुजराती/हिंदी टेक्स्ट या जटिल CSS प्रभाव वाले पेज रूप सुरक्षित रखने के लिए Exact Look में बदलते हैं।', 'रेंडरिंग में बंडल किए Noto और Liberation फ़ॉन्ट इस्तेमाल होते हैं—बाहरी फ़ॉन्ट CDN नहीं।', 'Exact Look पेज पर वैकल्पिक searchable OCR परत चालू करके टेक्स्ट चयन योग्य रखें।'],
@@ -937,6 +1007,18 @@ const TOOL_PAGE_BODY_TRANSLATIONS: Record<
       ['要保留截图原始尺寸且不加白边，请选 Fit to Image。', 'Auto orientation 会根据纵向或横向照片自动匹配页面。', '一次合并数十张照片前，先用 Image Utilities 缩小超过 25 MP 的大图。'],
       '会检查总文件大小和图像数量（100 MB 或 50 张时警告），每张照片另检查 25 MP。',
       [{ q: '支持哪些图像格式？', a: '支持 JPG/JPEG、PNG 和 WebP，同一 PDF 中也可混用格式。' }, { q: '照片会按我排列的顺序保留吗？', a: '会。每张图像会按处理前显示的顺序成为一个 PDF 页面。' }, { q: '生成 PDF 时照片会上传到哪里吗？', a: '不会。每张图像都直接在浏览器中嵌入 PDF。' }],
+    ),
+    powerpointToPdf: localizedBody(
+      ['在上方工作区添加 PowerPoint（.pptx 或 .ppt）演示文稿。', '选择页面尺寸（A4 或 US Letter）、渲染 DPI（150/200）和输出模式。', `点击${PROCESS_LABEL.zh}，在不上传幻灯片的情况下在本地转换。`, '预览生成的 PDF 页面，查看引擎标识或 Fidelity Report 后下载。'],
+      ['在 Windows 或 Linux 桌面端安装 Microsoft Office 或 LibreOffice 时，会自动获得更高的版面还原度。', '在浏览器或回退模式下，内置引擎会使用内置 Noto 与 Liberation 字体离线转换 .pptx。', '转换过程会禁用宏与外部链接，且绝不修改原始文件。'],
+      '浏览器中每份演示文稿建议不超过 20 MB；安装了 Microsoft Office 或 LibreOffice 的桌面应用可更稳妥地处理大型幻灯片。',
+      [{ q: '支持哪些 PowerPoint 格式？', a: '网页版和桌面版均支持 .pptx；旧版二进制 .ppt 需在桌面端配合本地 Microsoft Office 或 LibreOffice。' }, { q: '会调用本机已安装的 Microsoft Office 或 LibreOffice 吗？', a: '会的，Windows 和 Linux 桌面版会在禁用宏的情况下在后台安全调用本地 Microsoft Office 或 LibreOffice。' }, { q: '如果电脑未安装这两款软件怎么办？', a: 'DropPDF 会自动回退到内置基础引擎，并提示您可安装 Microsoft Office 或 LibreOffice 以获得更好排版。' }],
+    ),
+    excelToPdf: localizedBody(
+      ['在上方工作区添加 Excel（.xlsx、.xls）或 CSV（.csv）表格文件。', '选择要导出的工作表，设置适应单页宽度、网格线、重复表头和纸张方向。', `点击${PROCESS_LABEL.zh}，在本地完成转换而无需上传数据。`, '预览导出的 PDF，查看所用引擎或 Fidelity Report 并保存文件。'],
+      ['较宽的财务表或考勤表建议启用适应单页宽度并选择横向页面。', '在 Windows 和 Linux 桌面端，已安装的 Microsoft Office 或 LibreOffice 可更好保留打印区域和图表。', '在浏览器或基础模式下，将使用 SheetJS 与内置 Noto/Liberation 字体离线渲染。'],
+      '浏览器中每份工作簿建议不超过 20 MB；请开启适应单页宽度防止列被意外拆分。',
+      [{ q: '支持哪些 Excel 和电子表格格式？', a: 'DropPDF 可直接在设备上本地处理 .xlsx、.xls 和 .csv 文件。' }, { q: '桌面版可以使用本地 Excel 或 LibreOffice 吗？', a: '可以，标准 Windows 和 Linux 桌面版会在后台安全调用本地 Microsoft Office 或 LibreOffice，且禁用宏与外部链接。' }, { q: '在网页版或未安装 Office 时如何使用？', a: '内置本地引擎会直接在内存中完成转换，并建议在安装 Microsoft Office 或 LibreOffice 的桌面端使用以获得更佳排版。' }],
     ),
     officeToPdf: localizedBody(
       ['在上方添加 Word、Excel、CSV、TXT 或 Markdown 文件。', '选择 Selectable Text 或 Exact Look (Image) 模式，以及 A4 或 US Letter 页面尺寸。', '处理 Excel 时选择工作表，并设置 Fit to one page wide、网格线或重复表头。', '运行转换，查看 Fidelity Report 后再下载 PDF。'],
@@ -1072,6 +1154,18 @@ const TOOL_PAGE_BODY_TRANSLATIONS: Record<
       'Comprueba el tamaño total y la cantidad (aviso en 100 MB o 50 imágenes), además de 25 MP por foto.',
       [{ q: '¿Qué formatos de imagen se aceptan?', a: 'JPG/JPEG, PNG y WebP; puedes mezclar formatos en el mismo PDF.' }, { q: '¿Se conservará el orden de las fotos?', a: 'Sí. Cada imagen se convierte en una página según el orden mostrado antes del proceso.' }, { q: '¿Se suben mis fotos para crear el PDF?', a: 'No. Cada imagen se inserta en el PDF directamente en tu navegador.' }],
     ),
+    powerpointToPdf: localizedBody(
+      ['Añade arriba una presentación PowerPoint (.pptx o .ppt).', 'Elige tamaño de página (A4 o US Letter), DPI (150/200) y modo de salida.', `Pulsa ${PROCESS_LABEL.es} para exportar localmente sin subir diapositivas.`, 'Revisa la vista previa del PDF, el motor usado o Fidelity Report y descarga el archivo.'],
+      ['En escritorio Windows o Linux, si Microsoft Office o LibreOffice están instalados, se usan automáticamente para mayor fidelidad visual.', 'En navegador o modo básico, el motor integrado convierte .pptx sin conexión con fuentes Noto y Liberation incluidas.', 'Las macros y enlaces externos quedan desactivados y el archivo original nunca se modifica.'],
+      'En el navegador, mejor hasta 20 MB por presentación; la app de escritorio con Microsoft Office o LibreOffice maneja mejor presentaciones pesadas.',
+      [{ q: '¿Qué formatos de PowerPoint funcionan?', a: 'El formato .pptx funciona en web y escritorio; los archivos antiguos .ppt requieren Microsoft Office o LibreOffice locales en escritorio.' }, { q: '¿Usa Microsoft Office o LibreOffice si están instalados?', a: 'Sí, en la app de escritorio para Windows y Linux los ejecuta localmente en segundo plano con las macros desactivadas.' }, { q: '¿Qué ocurre si ninguno está instalado?', a: 'DropPDF cambia automáticamente al motor básico integrado e indica que puedes instalar Microsoft Office o LibreOffice para mejorar el diseño.' }],
+    ),
+    excelToPdf: localizedBody(
+      ['Añade arriba una hoja de cálculo Excel (.xlsx, .xls) o CSV (.csv).', 'Elige las hojas y configura ajustar a una página de ancho, cuadrícula, encabezados repetidos y orientación.', `Pulsa ${PROCESS_LABEL.es} para convertir localmente sin subir tus datos.`, 'Comprueba el PDF generado, el aviso de motor o Fidelity Report y guarda el resultado.'],
+      ['Activa ajustar a una página de ancho y orientación horizontal para tablas anchas.', 'En escritorio Windows o Linux, Microsoft Office o LibreOffice conservan áreas de impresión y gráficos.', 'En el navegador o modo básico, SheetJS y las fuentes Noto/Liberation generan el PDF sin conexión.'],
+      'En el navegador, mejor hasta 20 MB por libro; activa ajustar a una página de ancho para evitar cortes de columnas.',
+      [{ q: '¿Qué formatos de Excel funcionan?', a: 'DropPDF procesa .xlsx, .xls y .csv directamente en tu equipo sin subir hojas de cálculo.' }, { q: '¿Se puede usar Excel o LibreOffice locales en escritorio?', a: 'Sí, en la app de escritorio estándar para Windows y Linux se usan en segundo plano manteniendo desactivadas las macros y enlaces externos.' }, { q: '¿Qué pasa en el navegador o sin Office instalado?', a: 'El motor básico local realiza la conversión en memoria y recomienda la app de escritorio con Office o LibreOffice para mejores resultados.' }],
+    ),
     officeToPdf: localizedBody(
       ['Añade arriba un archivo Word, Excel, CSV, TXT o Markdown.', 'Elige Selectable Text o Exact Look (Image), además de A4 o US Letter.', 'En Excel selecciona hojas y configura Fit to one page wide, cuadrícula o encabezados repetidos.', 'Ejecuta la conversión y revisa Fidelity Report antes de descargar el PDF.'],
       ['Las páginas con escritura gujarati o hindi, o efectos CSS complejos, pasan a Exact Look para conservar su aspecto.', 'El renderizado usa fuentes Noto y Liberation incluidas; no consulta CDN externos.', 'Activa la capa OCR searchable opcional en páginas Exact Look si necesitas texto seleccionable.'],
@@ -1206,6 +1300,18 @@ const TOOL_PAGE_BODY_TRANSLATIONS: Record<
       'Vérifie la taille cumulée et le nombre d’images (alerte à 100 MB ou 50 images), ainsi que 25 MP par photo.',
       [{ q: 'Quels formats d’image sont acceptés ?', a: 'JPG/JPEG, PNG et WebP sont acceptés, même mélangés dans le même PDF.' }, { q: 'Les photos garderont-elles l’ordre choisi ?', a: 'Oui. Chaque image devient une page selon l’ordre affiché avant le traitement.' }, { q: 'Mes photos sont-elles envoyées pour créer le PDF ?', a: 'Non. Chaque image est intégrée directement au PDF dans votre navigateur.' }],
     ),
+    powerpointToPdf: localizedBody(
+      ['Déposez ci-dessus une présentation PowerPoint (.pptx ou .ppt).', 'Choisissez le format (A4 ou US Letter), la résolution DPI (150/200) et le mode de sortie.', `Cliquez sur ${PROCESS_LABEL.fr} pour exporter localement sans rien téléverser.`, 'Vérifiez l’aperçu PDF, le moteur utilisé ou Fidelity Report puis téléchargez.'],
+      ['Sur ordinateur Windows ou Linux, Microsoft Office ou LibreOffice locaux sont utilisés automatiquement pour une fidélité optimale.', 'Dans le navigateur ou en mode de secours, le moteur intégré convertit les .pptx hors ligne avec les polices Noto et Liberation.', 'Les macros et liens externes sont désactivés et le fichier source reste intact.'],
+      'Dans le navigateur, privilégiez 20 Mo maximum par présentation ; l’application bureau avec Microsoft Office ou LibreOffice gère mieux les gros diaporamas.',
+      [{ q: 'Quels formats PowerPoint sont pris en charge ?', a: 'Le format .pptx fonctionne sur web et bureau ; les anciens .ppt nécessitent Microsoft Office ou LibreOffice locaux sur bureau.' }, { q: 'Utilise-t-il Microsoft Office ou LibreOffice installés ?', a: 'Oui, l’application bureau Windows et Linux exécute localement Microsoft Office ou LibreOffice en arrière-plan sans macros.' }, { q: 'Et si aucun des deux n’est installé ?', a: 'DropPDF bascule automatiquement sur le moteur de base intégré et indique qu’installer Office ou LibreOffice améliore la mise en page.' }],
+    ),
+    excelToPdf: localizedBody(
+      ['Déposez ci-dessus un classeur Excel (.xlsx, .xls) ou CSV (.csv).', 'Sélectionnez les feuilles, puis réglez l’ajustement sur une page en largeur, le quadrillage, les en-têtes répétés et l’orientation.', `Cliquez sur ${PROCESS_LABEL.fr} pour convertir localement sans envoyer vos tableaux.`, 'Contrôlez le PDF obtenu, le moteur affiché ou Fidelity Report et enregistrez-le.'],
+      ['Activez l’ajustement sur une page de large et le mode Paysage pour les tableaux financiers larges.', 'Sur ordinateur Windows ou Linux, Microsoft Office ou LibreOffice préservent zones d’impression et graphiques.', 'Sur le web ou en mode de base, SheetJS et les polices Noto/Liberation génèrent le PDF hors ligne.'],
+      'Dans le navigateur, privilégiez 20 Mo maximum par classeur ; ajustez sur une page de large pour éviter la coupure des colonnes.',
+      [{ q: 'Quels formats Excel sont acceptés ?', a: 'DropPDF traite .xlsx, .xls et .csv directement sur votre appareil.' }, { q: 'Excel ou LibreOffice locaux sont-ils utilisables sur bureau ?', a: 'Oui, l’app bureau standard Windows et Linux les exécute en arrière-plan avec macros et liens externes désactivés.' }, { q: 'Que se passe-t-il sur le web ou sans Office ?', a: 'Le moteur local de base assure la conversion en mémoire et recommande l’application bureau avec Office ou LibreOffice pour un meilleur rendu.' }],
+    ),
     officeToPdf: localizedBody(
       ['Déposez ci-dessus un fichier Word, Excel, CSV, TXT ou Markdown.', 'Choisissez Selectable Text ou Exact Look (Image), ainsi que A4 ou US Letter.', 'Pour Excel, sélectionnez les feuilles et réglez Fit to one page wide, le quadrillage ou les en-têtes répétés.', 'Lancez la conversion et consultez Fidelity Report avant de télécharger le PDF.'],
       ['Les pages contenant des caractères gujarati ou hindi, ou des effets CSS complexes, passent en Exact Look pour préserver leur apparence.', 'Le rendu utilise les polices Noto et Liberation intégrées, sans CDN externe.', 'Activez la couche OCR searchable facultative sur les pages Exact Look si vous voulez garder du texte sélectionnable.'],
@@ -1339,6 +1445,18 @@ const TOOL_PAGE_BODY_TRANSLATIONS: Record<
       ['اختر Fit to Image للحفاظ على أبعاد لقطة الشاشة دون هوامش بيضاء.', 'يطابق Auto orientation كل صورة عمودية أو أفقية مع الصفحة.', 'صغّر الصور الأكبر من 25 MP في Image Utilities قبل جمع عشرات الصور.'],
       'يفحص الحجم الإجمالي وعدد الصور (تحذير عند 100 MB أو 50 صورة)، إضافة إلى فحص 25 MP لكل صورة.',
       [{ q: 'ما تنسيقات الصور المقبولة؟', a: 'تُقبل JPG/JPEG وPNG وWebP، ويمكن خلطها في ملف PDF واحد.' }, { q: 'هل تبقى الصور بالترتيب الذي أختاره؟', a: 'نعم. تصبح كل صورة صفحة وفق التسلسل المعروض قبل المعالجة.' }, { q: 'هل تُرفع صوري لإنشاء ملف PDF؟', a: 'لا. تُضمّن كل صورة في PDF مباشرة داخل متصفحك.' }],
+    ),
+    powerpointToPdf: localizedBody(
+      ['أضف عرض PowerPoint التقديمي (.pptx أو .ppt) في المساحة أعلاه.', 'اختر حجم الصفحة (A4 أو US Letter) والدقة (150/200 DPI) ووضع الإخراج.', `انقر ${PROCESS_LABEL.ar} للتصدير محلياً دون رفع الشرائح إلى أي خادم.`, 'عاين ملف PDF الناتج وتفقّد شارة المحرك أو Fidelity Report ثم نزّل الملف.'],
+      ['على سطح مكتب Windows أو Linux، يُستخدم Microsoft Office أو LibreOffice المحليان تلقائياً عند توفرهما لدقة أعلى في التخطيط.', 'في المتصفح أو وضع الطوارئ، يحوّل المحرك المدمج ملفات .pptx دون اتصال مع خطوط Noto وLiberation المضمّنة.', 'تُعطّل وحدات الماكرو والروابط الخارجية دائماً ولا يُمس الملف الأصلي مطلقاً.'],
+      'الأفضل حتى 20 م.ب لكل عرض في المتصفح؛ يدعم تطبيق سطح المكتب مع Microsoft Office أو LibreOffice العروض الكبيرة بثبات أفضل.',
+      [{ q: 'ما تنسيقات PowerPoint المدعومة؟', a: 'يعمل تنسيق .pptx في الويب وسطح المكتب؛ بينما تتطلب ملفات .ppt القديمة وجود Microsoft Office أو LibreOffice محلياً على سطح المكتب.' }, { q: 'هل يستخدم Microsoft Office أو LibreOffice المثبتين؟', a: 'نعم، في تطبيق سطح المكتب لنظامي Windows وLinux يشغّلهما محلياً في الخلفية مع تعطيل الماكرو.' }, { q: 'ماذا يحدث إذا لم يكن أي منهما مثبتاً؟', a: 'ينتقل DropPDF تلقائياً إلى المحرك الأساسي المدمج ويعرض تنبيهاً بإمكانية تثبيت Microsoft Office أو LibreOffice لنتائج أدق.' }],
+    ),
+    excelToPdf: localizedBody(
+      ['أضف ملف Excel (.xlsx أو .xls) أو CSV (.csv) في المساحة أعلاه.', 'اختر الأوراق واضبط الملاءمة لعرض صفحة واحدة وخطوط الشبكة وتكرار العناوين والاتجاه.', `انقر ${PROCESS_LABEL.ar} للتحويل محلياً دون رفع بياناتك.`, 'راجع معاينة PDF ومؤشر المحرك أو Fidelity Report ثم احفظ الملف.'],
+      ['فعّل الملاءمة لعرض صفحة واحدة والاتجاه الأفقي للجداول المالية العريضة.', 'على سطح مكتب Windows وLinux، يحفظ Microsoft Office أو LibreOffice مناطق الطباعة والمخططات تلقائياً.', 'في المتصفح أو الوضع الأساسي، يحوّل SheetJS مع خطوط Noto/Liberation الجداول محلياً دون اتصال.'],
+      'الأفضل حتى 20 م.ب لكل مصنف في المتصفح؛ استخدم الملاءمة لعرض صفحة واحدة لتفادي انقسام الأعمدة.',
+      [{ q: 'ما تنسيقات Excel والجداول المقبولة؟', a: 'يدعم DropPDF ملفات .xlsx و.xls و.csv مباشرة على جهازك دون رفع البيانات.' }, { q: 'هل يمكن استخدام Excel أو LibreOffice المحليين على سطح المكتب؟', a: 'نعم، في تطبيق سطح المكتب القياسي لـ Windows وLinux يعملان في الخلفية مع تعطيل الماكرو والروابط الخارجية.' }, { q: 'ماذا في المتصفح أو عند عدم تثبيت Office؟', a: 'ينفّذ المحرك المحلي الأساسي التحويل داخل الذاكرة ويوصي بتطبيق سطح المكتب مع Office أو LibreOffice لتنسيق أفضل.' }],
     ),
     officeToPdf: localizedBody(
       ['أضف ملف Word أو Excel أو CSV أو TXT أو Markdown أعلاه.', 'اختر Selectable Text أو Exact Look (Image)، وحجم A4 أو US Letter.', 'في Excel، اختر الأوراق واضبط Fit to one page wide أو خطوط الشبكة أو العناوين المتكررة.', 'نفّذ التحويل وراجع Fidelity Report قبل تنزيل PDF.'],
@@ -1509,6 +1627,14 @@ export const TOOL_PAGE_LOCALIZED_HEADERS: Record<
     imagesToPdf: {
       h1: 'इमेज से PDF बनाएं (Images to PDF)',
       subtitle: 'JPG, PNG या WebP फ़ोटो को एक साफ़ और प्रिंट करने योग्य PDF में जोड़ें।',
+    },
+    powerpointToPdf: {
+      h1: 'PowerPoint से PDF बनाएं (.pptx/.ppt)',
+      subtitle: 'PowerPoint (.pptx और .ppt) प्रस्तुतियों को बिना अपलोड किए स्थानीय रूप से PDF में बदलें।',
+    },
+    excelToPdf: {
+      h1: 'Excel से PDF बनाएं (.xlsx/.xls)',
+      subtitle: 'Excel (.xlsx, .xls, .csv) स्प्रेडशीट को बिना अपलोड किए साफ़ PDF में बदलें।',
     },
     officeToPdf: {
       h1: 'Word / Excel से PDF बनाएं',
